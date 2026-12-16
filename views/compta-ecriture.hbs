@@ -58,15 +58,18 @@
         <h2 class="section-subtitle" id="cpPayTitle">{{#if e.estRecette}}Enregistrer l'encaissement{{else}}Enregistrer le paiement{{/if}}</h2>
         <form id="cpPayForm" class="gf-modal-fields" novalidate>
           <div class="dp-grid">
-            <div class="admin-field"><label class="admin-label" for="cpPayDate">Date</label><input class="admin-input" id="cpPayDate" name="date_reglement" type="date" max="{{today}}" value="{{today}}" required></div>
+            <div class="admin-field"><label class="admin-label" for="cpPayDate">Date</label><input class="admin-input" id="cpPayDate" name="date_reglement" type="date" max="{{today}}" value="{{dateReglementDefaut}}" required></div>
             <div class="admin-field">
-              <label class="admin-label" for="cpPayCompte">Compte</label>
+              <label class="admin-label" for="cpPayCompte">{{#if e.estRecette}}Reçue sur{{else}}Payée par{{/if}}</label>
               <select class="admin-input admin-input--select" id="cpPayCompte" name="compte_id" required>
-                {{#each comptesOptions}}{{#if this.actif}}<option value="{{this.id}}"{{#if this.selected}} selected{{/if}}>{{this.nom}}</option>{{/if}}{{/each}}
+                <option value="">Choisir…</option>
+                <optgroup label="Comptes de l'ASBL">{{#each comptesOptions}}{{#if this.actif}}{{#unless (eq this.type "membre")}}<option value="{{this.id}}">{{this.nom}}</option>{{/unless}}{{/if}}{{/each}}</optgroup>
+                {{#unless e.estRecette}}<optgroup label="Un membre, à lui rembourser">{{#each comptesOptions}}{{#if this.actif}}{{#if (eq this.type "membre")}}<option value="{{this.id}}">{{this.nom}}</option>{{/if}}{{/if}}{{/each}}</optgroup>{{/unless}}
               </select>
             </div>
             <div class="admin-field"><label class="admin-label" for="cpPayRef">Référence <span class="admin-label-opt">(optionnel)</span></label><input class="admin-input" id="cpPayRef" name="reference" type="text" maxlength="200" value="{{e.reference}}"></div>
           </div>
+          <p class="page-sub fin-note">Sur un compte bancaire, le mouvement de l'extrait importé est rapproché automatiquement. Une dépense déjà enregistrée ailleurs dans le journal s'annule comme doublon au lieu d'être payée une seconde fois.</p>
           <div class="dp-actions"><button type="submit" class="btn btn-primary" id="cpPaySave">{{#if e.estRecette}}Marquer comme encaissée{{else}}Marquer comme payée{{/if}}</button></div>
         </form>
       </section>

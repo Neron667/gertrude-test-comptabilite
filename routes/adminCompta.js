@@ -222,9 +222,9 @@ router.get('/', isFinance, async (req, res, next) => {
     if (!ctx.exercice) {
       return res.render('comptabilite.hbs', { hideNav: true, noIndex: true, pageTitle: 'Comptabilité', tab: 'apercu', vide: true });
     }
-    const [r, modules, repartition, alertes, reprendre, graph, echeancesList] = await Promise.all([
+    const [r, modules, repartition, alertes, reprendre, echeancesList, budgetEditions] = await Promise.all([
       C.rapport(db, ctx.exercice), C.suiviModules(db, null), C.repartitionEditions(db, ctx.exercice),
-      G.alertes(db), G.aReprendre(db), G.graphiques(db, ctx.exercice), G.echeances(db, { aVenir: true }),
+      G.alertes(db), G.aReprendre(db), G.echeances(db, { aVenir: true }), C.editionsBudgetExercice(db, ctx.exercice),
     ]);
     const nbReprendre = reprendre.notes.length + reprendre.sponsors.length + reprendre.demandes.length;
     const used = r.postes.filter(p => p.actif || p.realise || p.budget || p.non_regle);
@@ -274,10 +274,10 @@ router.get('/', isFinance, async (req, res, next) => {
         reprendre.demandes.length && `${reprendre.demandes.length} demande${reprendre.demandes.length > 1 ? 's' : ''} de paiement`,
       ].filter(Boolean).join(', '),
       echeances: echeancesList.slice(0, 5).map(e => ({ ...e, dateFmt: C.frDate(e.date_iso) })),
-      chartData: graph,
       resteARecevoirFmt: C.euro(r.patrimoine.totalCreances + modules.sponsors.accord + modules.demandes.totalARecevoir),
       resteAPayerFmt: C.euro(r.patrimoine.totalDettes + r.patrimoine.dettesMembres + modules.notes.totalARembourser),
       dettesMembresFmt: r.patrimoine.dettesMembres ? C.euro(r.patrimoine.dettesMembres) : null,
+      budgetEditions,
     });
   } catch (err) { next(err); }
 });
@@ -373,6 +373,39 @@ router.get('/export', isFinance, async (req, res) => {
 
 // ── Écritures ──
 
+// Règlement sur un compte bancaire dont l'extrait est importé : le mouvement doit y figurer.
+// Un seul mouvement libre du même montant → il sera rapproché et donne la date. Aucun alors que l'extrait
+// couvre la période → la pièce est sans doute déjà payée autrement (par un membre, en espèces) ou en
+// double : on demande une confirmation plutôt que de fausser le solde du compte.
+async function mouvementBancaire(client, { compte, sens, montant, pieceIso, confirmer }) {
+  if (!compte || compte.type !== 'banque' || sens === 'virement') return {};
+  const signe = sens === 'recette' ? 1 : -1;
+  const fin = (await client.query(
+    `SELECT to_char(MAX(date_operation), 'YYYY-MM-DD') AS fin FROM compta_banque_lignes WHERE compte_id = $1`, [compte.id])).rows[0].fin;
+  if (!fin) return {};
+  const libres = (await client.query(
+    `SELECT id, to_char(date_operation, 'YYYY-MM-DD') AS date_iso FROM compta_banque_lignes
+      WHERE compte_id = $1 AND statut = 'a_traiter' AND montant = $2::numeric AND date_operation >= $3::date - 30
+      ORDER BY date_operation`,
+    [compte.id, (signe * Number(montant)).toFixed(2), pieceIso])).rows;
+  if (libres.length === 1) return { ligne: libres[0] };
+  if (!libres.length && fin >= pieceIso && !confirmer) {
+    return {
+      confirmer: `Aucun mouvement de ${C.euro(signe * Number(montant))} n'apparaît sur l'extrait de « ${compte.nom} » (importé jusqu'au ${C.frDate(fin)}). `
+        + `Si la dépense a été payée par un membre, choisir son compte ; si elle figure déjà dans le journal, l'annuler comme doublon. `
+        + `L'enregistrer quand même sur « ${compte.nom} » ?`,
+    };
+  }
+  return {};
+}
+
+async function rapprocherLigne(client, ligne, ecritureId, auteur) {
+  await client.query('INSERT INTO compta_rapprochements (ligne_id, ecriture_id) VALUES ($1, $2)', [ligne.id, ecritureId]);
+  await client.query(`UPDATE compta_banque_lignes SET statut = 'rapproche', traite_par_nom = $2 WHERE id = $1`, [ligne.id, auteur]);
+}
+
+const estConfirme = v => v === true || v === 'true' || v === '1' || v === 'on';
+
 async function insertHistorique(client, ecritureId, action, auteur, avant, apres) {
   await client.query(
     'INSERT INTO compta_historique (ecriture_id, action, auteur_nom, avant, apres) VALUES ($1, $2, $3, $4, $5)',
@@ -392,6 +425,14 @@ router.post('/ecritures', isFinance, uploadJustificatif, async (req, res) => {
     if (req.file) stored = storeFile(req.file, await validateFile(req.file));
 
     await client.query('BEGIN');
+    const banque = fields.date_reglement
+      ? await mouvementBancaire(client, { compte: comptes.find(c => c.id === fields.compte_id), sens: fields.sens, montant: fields.montant, pieceIso: fields.date_piece, confirmer: estConfirme(req.body.confirmer) })
+      : {};
+    if (banque.confirmer) {
+      await client.query('ROLLBACK');
+      if (stored) removeFile(stored);
+      return res.json({ confirmer: banque.confirmer });
+    }
     const numero = await C.nextNumero(client, exercice.id);
     const { rows } = await client.query(
       `INSERT INTO compta_ecritures (exercice_id, numero, sens, poste_id, compte_id, compte_dest_id, montant, libelle, tiers, date_piece,
@@ -403,6 +444,7 @@ router.post('/ecritures', isFinance, uploadJustificatif, async (req, res) => {
         stored, req.file ? C.text(req.file.originalname, 200) : null, req.user.id, displayName(req.user)]
     );
     await insertHistorique(client, rows[0].id, 'creation', displayName(req.user), null, C.snapshot(rows[0]));
+    if (banque.ligne) await rapprocherLigne(client, banque.ligne, rows[0].id, displayName(req.user));
     await client.query('COMMIT');
     audit(req, 'compta_ecriture', `${C.pieceLabel(exercice.code, numero)} ${C.SENS[fields.sens].toLowerCase()} « ${fields.libelle} », ${C.euro(fields.montant)}`);
     res.json({ ok: true, id: rows[0].id, piece: C.pieceLabel(exercice.code, numero) });
@@ -467,7 +509,7 @@ router.get('/ecritures/:id(\\d+)', isFinance, async (req, res, next) => {
       e,
       historique: histo,
       today: C.today(),
-      dateReglementDefaut: e.reglement_iso || C.today(),
+      dateReglementDefaut: e.reglement_iso || (e.piece_iso && e.piece_iso < C.today() ? e.piece_iso : C.today()),
     });
   } catch (err) { next(err); }
 });
@@ -522,6 +564,16 @@ router.post('/ecritures/:id(\\d+)', isFinance, uploadJustificatif, async (req, r
     const exercice = C.checkDates(exercices, fields);
     if (exercice.id !== before.exercice_id) throw new Error('La nouvelle date de pièce tombe dans un autre exercice : annuler cette écriture et la ressaisir.');
     if (req.file) stored = storeFile(req.file, await validateFile(req.file));
+    // Pièce qui devient réglée (ou change de compte) sans rapprochement : même contrôle que le règlement.
+    const dejaRapprochee = (await client.query('SELECT 1 FROM compta_rapprochements WHERE ecriture_id = $1', [before.id])).rows.length > 0;
+    const banque = fields.date_reglement && !dejaRapprochee && (!before.reglement_iso || fields.compte_id !== before.compte_id)
+      ? await mouvementBancaire(client, { compte: comptes.find(c => c.id === fields.compte_id), sens: fields.sens, montant: fields.montant, pieceIso: fields.date_piece, confirmer: estConfirme(req.body.confirmer) })
+      : {};
+    if (banque.confirmer) {
+      await client.query('ROLLBACK');
+      if (stored) removeFile(stored);
+      return res.json({ confirmer: banque.confirmer });
+    }
 
     const { rows } = await client.query(
       `UPDATE compta_ecritures
@@ -535,6 +587,7 @@ router.post('/ecritures/:id(\\d+)', isFinance, uploadJustificatif, async (req, r
         stored, req.file ? C.text(req.file.originalname, 200) : null, displayName(req.user)]
     );
     await insertHistorique(client, before.id, 'modification', displayName(req.user), C.snapshot(before), C.snapshot(rows[0]));
+    if (banque.ligne) await rapprocherLigne(client, banque.ligne, before.id, displayName(req.user));
     await client.query('COMMIT');
     // L'ancien justificatif est gardé sur le disque : l'historique peut y renvoyer en cas de contrôle.
     audit(req, 'compta_ecriture_modif', `Écriture #${before.id} « ${fields.libelle} », ${C.euro(fields.montant)}`);
@@ -562,16 +615,25 @@ router.post('/ecritures/:id(\\d+)/regler', isFinance, async (req, res) => {
     if (date > C.today()) throw new Error('Le règlement ne peut pas être daté dans le futur.');
     if (!comptes.some(c => c.id === compteId && c.actif)) throw new Error('Compte de règlement invalide.');
     C.checkDateWritable(exercices, date, 'Date de règlement');
+    const compte = comptes.find(c => c.id === compteId);
+    const banque = await mouvementBancaire(client, { compte, sens: before.sens, montant: before.montant, pieceIso: before.piece_iso, confirmer: estConfirme(req.body.confirmer) });
+    if (banque.confirmer) {
+      await client.query('ROLLBACK');
+      return res.json({ confirmer: banque.confirmer });
+    }
+    const ligne = banque.ligne || null;
+    if (ligne) C.checkDateWritable(exercices, ligne.date_iso, 'Date du mouvement bancaire');
     const reference = C.text(req.body.reference, 200) || before.reference;
     const { rows } = await client.query(
       `UPDATE compta_ecritures SET date_reglement = $2, compte_id = $3, reference = $4, version = version + 1, modifie_par_nom = $5, updated_at = now()
         WHERE id = $1 RETURNING *`,
-      [before.id, date, compteId, reference, displayName(req.user)]
+      [before.id, ligne ? ligne.date_iso : date, compteId, reference, displayName(req.user)]
     );
     await insertHistorique(client, before.id, 'reglement', displayName(req.user), C.snapshot(before), C.snapshot(rows[0]));
+    if (ligne) await rapprocherLigne(client, ligne, before.id, displayName(req.user));
     await client.query('COMMIT');
-    audit(req, 'compta_reglement', `Écriture #${before.id} réglée le ${C.frDate(date)}, ${C.euro(before.montant)}`);
-    flash(res, 'settled');
+    audit(req, 'compta_reglement', `Écriture #${before.id} réglée le ${C.frDate(ligne ? ligne.date_iso : date)}, ${C.euro(before.montant)}${ligne ? ', rapprochée de l\'extrait' : ''}`);
+    res.json({ ok: true, rapprochee: !!ligne });
   } catch (err) {
     await client.query('ROLLBACK').catch(() => {});
     userError(res, err, 'Règlement écriture');
@@ -726,10 +788,6 @@ router.get('/edition', isFinance, async (req, res, next) => {
       seuilPrevu: fmtSeuil(seuilPrevu),
       seuilReel: freq.payants ? fmtSeuil(seuilReel) : null,
       caisses: caissesList.map(k => ({ ...k, ventesFmt: k.ventes === null ? '—' : C.euro(k.ventes), cloturee: k.statut === 'cloturee' })),
-      chartData: {
-        postes: r.lignes.filter(l => l.total || l.budget).map(l => ({ libelle: l.libelle, sens: l.sens, budget: l.budget, reel: l.total, precedent: l.precedent })),
-        precedentNom: previous ? previous.nom : null,
-      },
     });
   } catch (err) { next(err); }
 });
@@ -833,63 +891,32 @@ router.get('/edition/export', isFinance, async (req, res) => {
   }
 });
 
-// ── Budget ──
+// ── Budget : par édition, en versions (budget initial, révisé, scénarios) ──
 
 router.get('/budget', isFinance, async (req, res, next) => {
   try {
     const ctx = await context(req);
-    if (!ctx.exercice) return res.redirect('/admin/comptabilite');
-    const postes = await C.resultatParPoste(db, ctx.exercice);
-    const line = p => ({ ...p, budgetValue: p.budget ? p.budget.toFixed(2).replace('.', ',') : '', realiseFmt: C.euro(p.realise) });
-    const visible = postes.filter(p => p.actif || p.budget);
+    const { list, edition } = selectedEdition(req);
+    const base = { hideNav: true, noIndex: true, pageTitle: 'Budget', tab: 'budget', editionView: true, pickerAction: '/admin/comptabilite/budget' };
+    if (!edition) return res.render('compta-budget.hbs', { ...base, vide: true });
+    const versionsList = await G.versions(db, edition.id);
+    const version = versionsList.find(v => v.id === parseInt(req.query.version, 10)) || versionsList.find(v => v.reference) || null;
+    const r = await C.rapportEdition(db, edition.id, null, version && version.id);
+    const line = l => ({ ...l, budgetValue: l.budget ? l.budget.toFixed(2).replace('.', ',') : '', totalFmt: l.total ? C.euro(l.total) : '—' });
+    const shown = r.lignes.filter(l => l.actif || l.budget || l.total);
     res.render('compta-budget.hbs', {
-      hideNav: true,
-      noIndex: true,
-      pageTitle: 'Budget',
-      tab: 'budget',
+      ...base,
       ...viewOptions(ctx),
-      exercice: exerciceView(ctx.exercice),
-      recettes: visible.filter(p => p.sens === 'recette').map(line),
-      depenses: visible.filter(p => p.sens === 'depense').map(line),
-      ouvert: ctx.exercice.statut === 'ouvert',
+      editionsPicker: list.map(e => ({ id: e.id, nom: e.nom, selected: e.id === edition.id })),
+      edition: { ...edition, dateFmt: edition.date_event ? new Date(edition.date_event).toLocaleDateString('fr-BE', { day: 'numeric', month: 'long', year: 'numeric' }) : '' },
+      versions: versionsList.map(v => ({ ...v, selected: version && v.id === version.id, recettesFmt: C.euro(v.recettes), depensesFmt: C.euro(v.depenses),
+        resultatFmt: C.euro(v.resultat), negatif: v.resultat < 0 })),
+      version,
+      recettes: shown.filter(l => l.sens === 'recette').map(line),
+      depenses: shown.filter(l => l.sens === 'depense').map(line),
+      totaux: { recettesFmt: C.euro(r.recettes.total), depensesFmt: C.euro(r.depenses.total), resultatFmt: C.euro(r.resultat.total), negatif: r.resultat.total < 0 },
     });
   } catch (err) { next(err); }
-});
-
-router.post('/budget', isFinance, async (req, res) => {
-  const client = await db.connect();
-  try {
-    const exercices = await C.listExercices(db);
-    const exercice = exercices.find(e => e.id === parseInt(req.body.exercice_id, 10));
-    if (!exercice) throw new Error('Exercice introuvable.');
-    if (exercice.statut === 'cloture') throw new Error('L\'exercice est clôturé : son budget ne change plus.');
-    const postes = await loadPostes();
-    const montants = req.body.montants && typeof req.body.montants === 'object' ? req.body.montants : {};
-    const lines = [];
-    for (const [id, raw] of Object.entries(montants)) {
-      const poste = postes.find(p => p.id === parseInt(id, 10));
-      if (!poste) continue;
-      const value = String(raw).trim() === '' ? '0.00' : C.parseAmount(raw, { allowZero: true });
-      if (value === null) throw new Error(`Montant invalide pour « ${poste.libelle} ».`);
-      lines.push([poste.id, value]);
-    }
-    await client.query('BEGIN');
-    for (const [posteId, value] of lines) {
-      await client.query(
-        `INSERT INTO compta_budgets (exercice_id, poste_id, montant) VALUES ($1, $2, $3)
-         ON CONFLICT (exercice_id, poste_id) DO UPDATE SET montant = EXCLUDED.montant`,
-        [exercice.id, posteId, value]
-      );
-    }
-    await client.query('COMMIT');
-    audit(req, 'compta_budget', `Budget « ${exercice.libelle} » (${lines.length} postes)`);
-    flash(res, 'budget');
-  } catch (err) {
-    await client.query('ROLLBACK').catch(() => {});
-    userError(res, err, 'Budget');
-  } finally {
-    client.release();
-  }
 });
 
 // ── Paramètres ──

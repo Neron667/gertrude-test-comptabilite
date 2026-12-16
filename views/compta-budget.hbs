@@ -9,48 +9,102 @@
 <div class="jourj-page">
   {{> compta_tabs}}
 
-  <form id="cpBudgetForm" data-exercice="{{exercice.id}}" novalidate>
-    <p class="page-sub">Budget voté pour l'exercice. Il sert de référence au compte de résultat de la vue d'ensemble.{{#unless ouvert}} L'exercice est clôturé : le budget est en lecture seule.{{/unless}}</p>
+  {{#if vide}}
+    <div class="empty-state"><p>Aucune édition du festival n'est encore créée sur le site.</p></div>
+  {{else}}
+  <p class="page-sub">Le budget se prépare par édition du festival. Une édition peut avoir plusieurs versions (budget initial, révisé, scénarios) ; la version de référence sert aux comparaisons de la vue par édition, aux alertes de dépassement et au budget de l'exercice qui contient l'édition.</p>
+
+  <h2 class="section-subtitle">Versions du budget · {{edition.nom}}</h2>
+  <div class="admin-table-card">
+    <table class="admin-table admin-table--cards fin-table">
+      <thead><tr><th scope="col">Version</th><th scope="col">Participants</th><th scope="col">Recettes</th><th scope="col">Dépenses</th><th scope="col">Résultat</th><th scope="col"><span class="visually-hidden">Actions</span></th></tr></thead>
+      <tbody>
+        {{#each versions}}
+        <tr>
+          <td data-label="Version"><strong>{{this.nom}}</strong>{{#if this.reference}} <span class="badge badge-success">Référence</span>{{/if}}{{#if this.selected}} <span class="badge badge-neutral">Affichée</span>{{/if}}{{#if this.note}}<br><span class="text-muted">{{this.note}}</span>{{/if}}</td>
+          <td data-label="Participants">{{#if this.participants}}{{this.participants}}{{else}}—{{/if}}</td>
+          <td data-label="Recettes">{{this.recettesFmt}}</td><td data-label="Dépenses">{{this.depensesFmt}}</td>
+          <td data-label="Résultat"{{#if this.negatif}} class="fin-negative"{{/if}}><strong>{{this.resultatFmt}}</strong></td>
+          <td class="py-actions">
+            {{#unless this.selected}}<a class="btn btn-sm btn-secondary" href="?edition={{../edition.id}}&version={{this.id}}">Afficher</a>{{/unless}}
+            {{#unless this.reference}}<button type="button" class="btn btn-sm btn-secondary" data-version="{{this.id}}" data-action="reference">Référence</button>{{/unless}}
+            <button type="button" class="btn btn-sm btn-secondary" data-version-edit="{{safeJson this}}">Renommer</button>
+            {{#unless this.reference}}<button type="button" class="btn btn-sm btn-secondary" data-version="{{this.id}}" data-action="supprimer">Supprimer</button>{{/unless}}
+          </td>
+        </tr>
+        {{else}}
+        <tr><td colspan="6" class="text-muted">Aucune version pour cette édition : le budget enregistré ci-dessous devient la version de référence.</td></tr>
+        {{/each}}
+      </tbody>
+    </table>
+  </div>
+
+  <h2 class="section-subtitle">{{#if version}}Budget « {{version.nom}} »{{else}}Budget de l'édition{{/if}}</h2>
+  <form id="cpEditionBudget" data-edition="{{edition.id}}" data-version="{{version.id}}" novalidate>
     <div class="cp-columns">
       <section>
-        <h2 class="section-subtitle">Recettes</h2>
         <div class="admin-table-card">
           <table class="admin-table fin-table cp-budget">
-            <thead><tr><th scope="col">Poste</th><th scope="col">Budget (€)</th><th scope="col">Réalisé</th></tr></thead>
+            <thead><tr><th scope="col">Recettes</th><th scope="col">Budget (€)</th><th scope="col">Réalisé</th></tr></thead>
             <tbody>
               {{#each recettes}}
-              <tr><td><label for="cpB{{this.id}}">{{this.libelle}}</label>{{#unless this.actif}} <span class="text-muted">(désactivé)</span>{{/unless}}</td>
-                <td><input class="admin-input cp-amount" id="cpB{{this.id}}" name="{{this.id}}" type="text" inputmode="decimal" maxlength="14" value="{{this.budgetValue}}" data-sens="recette"{{#unless ../ouvert}} disabled{{/unless}}></td>
-                <td class="text-muted">{{this.realiseFmt}}</td></tr>
+              <tr><td><label for="cpEB{{this.id}}">{{this.libelle}}</label>{{#if this.variable}} <span class="text-muted">(variable)</span>{{/if}}</td>
+                <td><input class="admin-input cp-amount" id="cpEB{{this.id}}" name="{{this.id}}" type="text" inputmode="decimal" maxlength="14" value="{{this.budgetValue}}" data-sens="recette"></td>
+                <td class="text-muted">{{this.totalFmt}}</td></tr>
               {{/each}}
-              <tr class="fin-total"><td>Total</td><td id="cpBTotalR"></td><td></td></tr>
+              <tr class="fin-total"><td>Total</td><td id="cpBTotalR"></td><td>{{totaux.recettesFmt}}</td></tr>
             </tbody>
           </table>
         </div>
       </section>
       <section>
-        <h2 class="section-subtitle">Dépenses</h2>
         <div class="admin-table-card">
           <table class="admin-table fin-table cp-budget">
-            <thead><tr><th scope="col">Poste</th><th scope="col">Budget (€)</th><th scope="col">Réalisé</th></tr></thead>
+            <thead><tr><th scope="col">Dépenses</th><th scope="col">Budget (€)</th><th scope="col">Réalisé</th></tr></thead>
             <tbody>
               {{#each depenses}}
-              <tr><td><label for="cpB{{this.id}}">{{this.libelle}}</label>{{#unless this.actif}} <span class="text-muted">(désactivé)</span>{{/unless}}</td>
-                <td><input class="admin-input cp-amount" id="cpB{{this.id}}" name="{{this.id}}" type="text" inputmode="decimal" maxlength="14" value="{{this.budgetValue}}" data-sens="depense"{{#unless ../ouvert}} disabled{{/unless}}></td>
-                <td class="text-muted">{{this.realiseFmt}}</td></tr>
+              <tr><td><label for="cpEB{{this.id}}">{{this.libelle}}</label>{{#if this.variable}} <span class="text-muted">(variable)</span>{{/if}}</td>
+                <td><input class="admin-input cp-amount" id="cpEB{{this.id}}" name="{{this.id}}" type="text" inputmode="decimal" maxlength="14" value="{{this.budgetValue}}" data-sens="depense"></td>
+                <td class="text-muted">{{this.totalFmt}}</td></tr>
               {{/each}}
-              <tr class="fin-total"><td>Total</td><td id="cpBTotalD"></td><td></td></tr>
+              <tr class="fin-total"><td>Total</td><td id="cpBTotalD"></td><td>{{totaux.depensesFmt}}</td></tr>
             </tbody>
           </table>
         </div>
       </section>
     </div>
     <div class="cp-budget-foot">
-      <p class="cp-budget-result">Résultat budgété : <strong id="cpBResult"></strong></p>
-      {{#if ouvert}}<button type="submit" class="btn btn-primary" id="cpBudgetSave">Enregistrer le budget</button>{{/if}}
+      <p class="cp-budget-result">Résultat budgété : <strong id="cpBResult"></strong> · réalisé : <strong{{#if totaux.negatif}} class="cp-neg"{{/if}}>{{totaux.resultatFmt}}</strong></p>
+      <button type="submit" class="btn btn-primary" id="cpBudgetSave">Enregistrer {{#if version}}« {{version.nom}} »{{else}}le budget{{/if}}</button>
     </div>
   </form>
+  <p class="page-sub fin-note">« Réalisé » : toutes les écritures rattachées à l'édition, quel que soit l'exercice, réglées ou non, plus les montants hors journal. Détail et écarts dans l'onglet « Par édition ».</p>
+
+  <h2 class="section-subtitle">Nouvelle version</h2>
+  <form id="cpVersionForm" class="cp-row-form cp-card" data-edition="{{edition.id}}" novalidate>
+    <div class="admin-field"><label class="admin-label" for="cpVNom">Nom</label><input class="admin-input" id="cpVNom" name="nom" type="text" maxlength="120" placeholder="Budget révisé, scénario 600 personnes…"></div>
+    <div class="admin-field"><label class="admin-label" for="cpVMode">Type</label><select class="admin-input admin-input--select" id="cpVMode" name="mode"><option value="copie">Copie d'une version</option><option value="scenario">Scénario (participants)</option><option value="vide">Version vide</option></select></div>
+    <div class="admin-field"><label class="admin-label" for="cpVSource">À partir de</label><select class="admin-input admin-input--select" id="cpVSource" name="source_id">{{#each versions}}<option value="{{this.id}}"{{#if this.selected}} selected{{/if}}>{{this.nom}}</option>{{/each}}</select></div>
+    <div class="admin-field"><label class="admin-label" for="cpVPart">Participants</label><input class="admin-input" id="cpVPart" name="participants" type="number" min="0" step="1"></div>
+    <button type="submit" class="btn btn-secondary" id="cpVSave">Créer</button>
+  </form>
+  <p class="page-sub fin-note">Un scénario recalcule les postes variables (billetterie, bar, achats du bar : réglables dans les Paramètres) au prorata du nombre de participants ; les autres postes restent identiques.</p>
+  {{/if}}
 </div>
 </main>
 </div>
+
+<div id="cpVersionModal" class="gf-modal-backdrop">
+  <div class="gf-modal">
+    <button type="button" class="gf-modal-close" data-cp-close aria-label="Fermer"><svg class="ic" aria-hidden="true"><use href="#i-x"/></svg></button>
+    <h3>Modifier la version</h3>
+    <form id="cpVersionEdit" class="gf-modal-fields" novalidate>
+      <div class="admin-field"><label class="admin-label" for="cpVENom">Nom</label><input class="admin-input" id="cpVENom" name="nom" type="text" maxlength="120"></div>
+      <div class="admin-field"><label class="admin-label" for="cpVEPart">Participants prévus</label><input class="admin-input" id="cpVEPart" name="participants" type="number" min="0" step="1"></div>
+      <p class="gf-modal-err" id="cpVersionError" role="alert"></p>
+      <div class="gf-modal-actions"><button type="button" class="btn btn-secondary" data-cp-close>Annuler</button><button type="submit" class="btn btn-primary" id="cpVESave">Enregistrer</button></div>
+    </form>
+  </div>
+</div>
 <script src="/javascripts/compta.js?v={{buildId}}"></script>
+<script src="/javascripts/compta-gestion.js?v={{buildId}}"></script>

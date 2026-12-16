@@ -91,7 +91,7 @@
       </tbody>
     </table>
   </div>
-  <p class="page-sub fin-note">Comptabilité de caisse : une recette ou une dépense compte à sa date de règlement. « Non réglé » : pièces de l'exercice encore à payer ou à encaisser.</p>
+  <p class="page-sub fin-note">Comptabilité de caisse : une recette ou une dépense compte à sa date de règlement. « Non réglé » : pièces de l'exercice encore à payer ou à encaisser. Budget : {{#if budgetEditions.length}}{{#each budgetEditions}}{{#unless @first}}, {{/unless}}{{this.nom}} ({{#if this.version_nom}}« {{this.version_nom}} »{{else}}pas de budget{{/if}}){{/each}}{{else}}aucune édition pendant l'exercice{{/if}}, à modifier dans l'onglet <a class="dp-link" href="/admin/comptabilite/budget">Budget</a>. Les frais de fonctionnement hors édition n'ont pas de budget.</p>
 
   {{#if repartition.length}}
   <h2 class="section-subtitle">Résultat par édition</h2>
@@ -149,14 +149,6 @@
     </section>
   </div>
 
-  <h2 class="section-subtitle">Graphiques</h2>
-  <div class="cp-charts">
-    <div class="cp-chart"><canvas id="cpChartTreso" role="img" aria-label="Solde des comptes bancaires"></canvas></div>
-    <div class="cp-chart"><canvas id="cpChartMois" role="img" aria-label="Recettes et dépenses par mois"></canvas></div>
-  </div>
-  {{#if chartData.editions.length}}<div class="cp-chart" style="margin-top:16px"><canvas id="cpChartEditions" role="img" aria-label="Comparaison des éditions"></canvas></div>{{/if}}
-  <script type="application/json" id="cpChartData">{{{safeJson chartData}}}</script>
-
   <h2 class="section-subtitle">Trésorerie</h2>
   <div class="admin-table-card">
     <table class="admin-table admin-table--cards fin-table">
@@ -206,6 +198,5 @@
 </div>
 </main>
 </div>
-<script src="/vendor/chartjs/chart.umd.js?v={{buildId}}"></script>
 <script src="/javascripts/compta.js?v={{buildId}}"></script>
 <script src="/javascripts/compta-gestion.js?v={{buildId}}"></script>

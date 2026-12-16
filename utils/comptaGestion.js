@@ -510,40 +510,8 @@ async function alertes(db) {
   return out.sort((a, b) => (a.niveau === b.niveau ? 0 : a.niveau === 'danger' ? -1 : 1));
 }
 
-// ── Données des graphiques ──
-async function graphiques(db, exercice) {
-  const [mois, treso, editionsRows] = await Promise.all([
-    db.query(
-      `SELECT to_char(date_trunc('month', e.date_reglement), 'YYYY-MM') AS mois,
-              COALESCE(SUM(e.montant) FILTER (WHERE e.sens = 'recette'), 0)::float AS recettes,
-              COALESCE(SUM(e.montant) FILTER (WHERE e.sens = 'depense'), 0)::float AS depenses
-         FROM compta_ecritures e WHERE NOT e.annulee AND e.date_reglement BETWEEN $1 AND $2 GROUP BY 1 ORDER BY 1`,
-      [exercice.debut, exercice.fin]
-    ),
-    db.query(
-      `WITH c AS (SELECT id FROM compta_comptes WHERE type = 'banque' AND actif),
-            o AS (SELECT COALESCE(SUM(montant), 0) AS ouverture FROM compta_soldes_ouverture WHERE exercice_id = $3 AND compte_id IN (SELECT id FROM c)),
-            m AS (SELECT e.date_reglement AS jour,
-                         SUM(CASE WHEN e.sens = 'recette' AND e.compte_id IN (SELECT id FROM c) THEN e.montant
-                                  WHEN e.sens = 'depense' AND e.compte_id IN (SELECT id FROM c) THEN -e.montant
-                                  WHEN e.sens = 'virement' AND e.compte_dest_id IN (SELECT id FROM c) AND e.compte_id NOT IN (SELECT id FROM c) THEN e.montant
-                                  WHEN e.sens = 'virement' AND e.compte_id IN (SELECT id FROM c) AND e.compte_dest_id NOT IN (SELECT id FROM c) THEN -e.montant ELSE 0 END) AS delta
-                    FROM compta_ecritures e WHERE NOT e.annulee AND e.date_reglement BETWEEN $1 AND $2 GROUP BY e.date_reglement)
-       SELECT to_char(jour, 'YYYY-MM-DD') AS jour, ((SELECT ouverture FROM o) + SUM(delta) OVER (ORDER BY jour))::float AS solde FROM m ORDER BY jour`,
-      [exercice.debut, exercice.fin, exercice.id]
-    ),
-    db.query('SELECT id, nom, annee FROM editions ORDER BY annee'),
-  ]);
-  const parEdition = [];
-  for (const ed of editionsRows.rows) {
-    const r = await C.rapportEdition(db, ed.id, null);
-    if (r.recettes.total || r.depenses.total) parEdition.push({ nom: ed.nom, recettes: r.recettes.total, depenses: r.depenses.total, resultat: r.resultat.total });
-  }
-  return { mois: mois.rows, tresorerie: treso.rows, editions: parEdition };
-}
-
 module.exports = {
   parametre, setParametre, posteIds, insererEcriture, transaction, aReprendre, reprendreModules, CATEGORIES_NOTES,
   creerMembre, membres, caisses, cloturerCaisse, CANAUX, frequentation, SUBSIDE_STATUTS, subsides,
-  versions, referenceId, lignesVersion, creerScenario, seuil, echeancesLegales, genererEcheances, echeances, alertes, graphiques,
+  versions, referenceId, lignesVersion, creerScenario, seuil, echeancesLegales, genererEcheances, echeances, alertes,
 };

@@ -92,16 +92,12 @@
 .cp-alertes li.cp-alerte-danger strong { color: var(--danger-tx); }
 .cp-alertes a { color: inherit; }
 
-/* Graphiques */
-.cp-chart { position: relative; height: 260px; padding: 12px; background: var(--card-bg); border: 1px solid var(--card-border); border-radius: var(--radius); }
-.cp-charts { display: grid; grid-template-columns: repeat(2, minmax(0, 1fr)); gap: 16px; }
-
 /* Petits formulaires en ligne */
 .cp-row-form { display: flex; flex-wrap: wrap; gap: 8px; align-items: flex-end; }
 .cp-row-form .admin-field { margin: 0; }
 .cp-row-form .admin-input { min-width: 120px; }
 .cp-muted-row td { color: var(--text-muted); }
-@media (max-width: 900px) { .cp-charts, .cp-solde-cmp { grid-template-columns: 1fr; } }
+@media (max-width: 900px) { .cp-solde-cmp { grid-template-columns: 1fr; } }
 .cp-head--sub { margin: 18px 0 10px; align-items: center; }
 .cp-head--sub .segmented { margin: 0; }
 .cp-caisse { margin-bottom: 16px; }

@@ -124,7 +124,7 @@ L'application tourne sur `http://localhost:3000`.
 | `billets_utilisateurs` | Statut d'utilisation par billet/utilisateur |
 | `artistes` | Lineup (photo recto/verso, heure de passage) |
 | `app_settings` | Paramètres persistants (mode restreint, etc.) |
-| `compta_*` | Comptabilité : exercices, comptes, postes, écritures, budgets (par exercice et par édition), soldes d'ouverture, historique |
+| `compta_*` | Comptabilité : exercices, comptes, postes, écritures, budgets par édition (versions), soldes d'ouverture, historique |
 
 ### Migrations
 
@@ -201,8 +201,8 @@ Comptabilité simplifiée de l'ASBL, réservée aux rôles `admin` et `tresorier
 - **Journal** : numéro de pièce continu par exercice (`2026-27/0001`), justificatif (PDF ou image, contenu vérifié), tiers, référence, étiquette (ex. un subside à justifier), édition du festival. Filtres et totaux à l'écran
 - **Traçabilité** : rien ne se supprime. Une écriture se modifie tant que son exercice est ouvert (contrôle de version contre les modifications simultanées) ; une annulation exige un motif et laisse la pièce au journal. Chaque version est gardée dans `compta_historique` et l'action dans le journal d'audit
 - **Vue d'ensemble** : résultat, trésorerie, à encaisser, à payer ; compte de résultat par poste avec budget et écart ; état des recettes et dépenses par rubrique ; état du patrimoine ; contrôles (dépenses sans justificatif, pièces échues, écart entre trésorerie et résultat)
-- **Budget** par poste et par exercice
-- **Par édition** : coût complet d'une édition du festival, quel que soit l'exercice (une édition peut chevaucher une clôture) : recettes et dépenses réglées ou non, budget propre à l'édition, comparaison avec l'édition précédente, pièces à régler et export Excel. Le journal se filtre aussi par édition
+- **Budget** par édition, en versions (initial, révisé, scénarios) dont une de référence ; le budget d'un exercice est la somme des versions de référence des éditions qui y ont lieu
+- **Par édition** : coût complet d'une édition du festival, quel que soit l'exercice (une édition peut chevaucher une clôture) : recettes et dépenses réglées ou non, comparaison avec une version de son budget et avec l'édition précédente, pièces à régler et export Excel. Le journal se filtre aussi par édition
 - **Exports** : journal CSV et classeur Excel des comptes (état des recettes et dépenses, compte de résultat, trésorerie, patrimoine, créances et dettes, journal)
 - Pièces justificatives stockées dans `DATA_DIR/compta`, hors de tout dossier public
 

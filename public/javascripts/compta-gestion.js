@@ -1,5 +1,5 @@
 /* Comptabilité, deuxième vague : banque, membres, subsides, caisses, échéances, versions de budget,
-   fréquentation, reprise des modules et graphiques. Chaque bloc ne s'active que si sa page le contient. */
+   fréquentation, et reprise des modules. Chaque bloc ne s'active que si sa page le contient. */
 (function () {
   'use strict';
 
@@ -45,61 +45,6 @@
         setTimeout(() => location.reload(), 900);
       } catch (err) { gfToast(err.message, 'error'); }
     }));
-  }
-
-  // ── Graphiques ──
-  const css = name => getComputedStyle(document.documentElement).getPropertyValue(name).trim() || '#00007C';
-  const chartDefaults = () => {
-    if (!window.Chart) return false;
-    Chart.defaults.font.family = 'inherit';
-    Chart.defaults.color = css('--text-muted');
-    return true;
-  };
-  const moisLabel = m => new Date(`${m}-15T12:00:00Z`).toLocaleDateString('fr-BE', { month: 'short', year: '2-digit', timeZone: 'UTC' });
-  if ($('cpChartData') && chartDefaults()) {
-    const d = JSON.parse($('cpChartData').textContent);
-    if ($('cpChartTreso') && d.tresorerie.length) {
-      new Chart($('cpChartTreso'), {
-        type: 'line',
-        data: { labels: d.tresorerie.map(x => x.jour.split('-').reverse().join('/')), datasets: [{ label: 'Comptes bancaires', data: d.tresorerie.map(x => x.solde), borderColor: css('--accent'), stepped: true, pointRadius: 0, fill: false }] },
-        options: { maintainAspectRatio: false, plugins: { title: { display: true, text: 'Solde des comptes bancaires' }, legend: { display: false } }, scales: { x: { ticks: { maxTicksLimit: 8 } } } },
-      });
-    }
-    if ($('cpChartMois') && d.mois.length) {
-      new Chart($('cpChartMois'), {
-        type: 'bar',
-        data: { labels: d.mois.map(x => moisLabel(x.mois)), datasets: [
-          { label: 'Recettes', data: d.mois.map(x => x.recettes), backgroundColor: css('--success-tx') },
-          { label: 'Dépenses', data: d.mois.map(x => x.depenses), backgroundColor: css('--danger-tx') },
-        ] },
-        options: { maintainAspectRatio: false, plugins: { title: { display: true, text: 'Recettes et dépenses par mois' } } },
-      });
-    }
-    if ($('cpChartEditions') && d.editions.length) {
-      new Chart($('cpChartEditions'), {
-        type: 'bar',
-        data: { labels: d.editions.map(x => x.nom), datasets: [
-          { label: 'Recettes', data: d.editions.map(x => x.recettes), backgroundColor: css('--success-tx') },
-          { label: 'Dépenses', data: d.editions.map(x => x.depenses), backgroundColor: css('--danger-tx') },
-          { label: 'Résultat', data: d.editions.map(x => x.resultat), backgroundColor: css('--accent') },
-        ] },
-        options: { maintainAspectRatio: false, plugins: { title: { display: true, text: 'Comparaison des éditions' } } },
-      });
-    }
-  }
-  if ($('cpChartEditionData') && chartDefaults()) {
-    const d = JSON.parse($('cpChartEditionData').textContent);
-    const sets = [
-      { label: 'Budget', data: d.postes.map(x => x.budget), backgroundColor: css('--neutral-tx') || '#999' },
-      { label: 'Réalisé', data: d.postes.map(x => x.reel), backgroundColor: css('--accent') },
-    ];
-    if (d.precedentNom) sets.push({ label: d.precedentNom, data: d.postes.map(x => x.precedent), backgroundColor: css('--warn-tx') || '#c80' });
-    $('cpChartEditionData').previousElementSibling.style.height = `${Math.max(260, d.postes.length * 34)}px`;
-    new Chart($('cpChartEdition'), {
-      type: 'bar',
-      data: { labels: d.postes.map(x => `${x.sens === 'recette' ? '+ ' : '− '}${x.libelle}`), datasets: sets },
-      options: { indexAxis: 'y', maintainAspectRatio: false, plugins: { title: { display: true, text: 'Recettes (+) et dépenses (−) par poste' } } },
-    });
   }
 
   // ── Banque ──

@@ -9,6 +9,7 @@
     settled: 'Règlement enregistré.',
     cancelled: 'Écriture annulée.',
     budget: 'Budget enregistré.',
+    settledMatched: 'Règlement enregistré et rapproché du mouvement de l\'extrait bancaire.',
     saved: 'Paramètres enregistrés.',
     closed: 'Exercice clôturé.',
     reopened: 'Exercice rouvert.',
@@ -88,7 +89,14 @@
       $('cpError').textContent = '';
       gfApi.busy($('cpSave'), async () => {
         try {
-          const result = await gfApi(form.dataset.action, { method: 'POST', body: new FormData(form) });
+          let result = await gfApi(form.dataset.action, { method: 'POST', body: new FormData(form) });
+          if (result && result.confirmer) {
+            const go = await gfConfirm({ title: 'Mouvement introuvable sur l\'extrait', message: result.confirmer, confirmLabel: 'Enregistrer quand même', cancelLabel: 'Revenir' });
+            if (!go) return;
+            const again = new FormData(form);
+            again.set('confirmer', '1');
+            result = await gfApi(form.dataset.action, { method: 'POST', body: again });
+          }
           gfModal.close(modal, { force: true });
           if (!$('cpNew')) return reloadWith('updated');
           if ($('cpAgain') && $('cpAgain').checked) return reloadWith('created', '&nouvelle=1');
@@ -153,8 +161,15 @@
         event.preventDefault();
         gfApi.busy($('cpPaySave'), async () => {
           try {
-            await gfApi(`${base}/regler`, { method: 'POST', json: { ...Object.fromEntries(new FormData(payForm)), version } });
-            reloadWith('settled');
+            const data = { ...Object.fromEntries(new FormData(payForm)), version };
+            if (!data.compte_id) throw new Error('Choisir le compte qui a payé.');
+            let r = await gfApi(`${base}/regler`, { method: 'POST', json: data });
+            if (r && r.confirmer) {
+              const go = await gfConfirm({ title: 'Mouvement introuvable sur l\'extrait', message: r.confirmer, confirmLabel: 'Enregistrer quand même', cancelLabel: 'Revenir' });
+              if (!go) return;
+              r = await gfApi(`${base}/regler`, { method: 'POST', json: { ...data, confirmer: true } });
+            }
+            reloadWith(r && r.rapprochee ? 'settledMatched' : 'settled');
           } catch (err) {
             gfToast(err.message, 'error');
           }
@@ -183,7 +198,7 @@
     }
   }
 
-  // ── Budget (exercice ou édition) ──
+  // ── Budget d'une édition (version affichée) ──
   function budgetForm(form, url, payload) {
     const inputs = [...form.querySelectorAll('.cp-amount')];
     const totals = () => {
@@ -203,14 +218,13 @@
         try {
           const montants = Object.fromEntries(inputs.map(i => [i.name, i.value]));
           await gfApi(url, { method: 'POST', json: { ...payload, montants } });
-          reloadWith('budget', form.dataset.edition ? `&edition=${form.dataset.edition}` : '');
+          reloadWith('budget', `&edition=${form.dataset.edition}${form.dataset.version ? `&version=${form.dataset.version}` : ''}`);
         } catch (err) {
           gfToast(err.message, 'error');
         }
       });
     });
   }
-  if ($('cpBudgetForm')) budgetForm($('cpBudgetForm'), '/admin/comptabilite/budget', { exercice_id: $('cpBudgetForm').dataset.exercice });
   if ($('cpEditionBudget')) budgetForm($('cpEditionBudget'), '/admin/comptabilite/edition/budget', { edition_id: $('cpEditionBudget').dataset.edition, version_id: $('cpEditionBudget').dataset.version || null });
 
   // Montants hors journal d'une édition

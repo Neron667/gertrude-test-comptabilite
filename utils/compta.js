@@ -189,21 +189,43 @@ function snapshot(row) {
 
 // ── Rapports ──
 
-// Mouvements réglés de l'exercice, hors annulations, agrégés par poste.
+// Éditions comptées dans le budget d'un exercice : celles dont le festival a lieu pendant l'exercice
+// (à défaut de date, le 1er juillet de l'année de l'édition).
+const EDITION_DANS_EXERCICE = "COALESCE(ed.date_event, make_date(ed.annee, 7, 1)) BETWEEN $1 AND $2";
+
+async function editionsBudgetExercice(db, exercice) {
+  const { rows } = await db.query(
+    `SELECT ed.id, ed.nom, v.id AS version_id, v.nom AS version_nom
+       FROM editions ed
+       LEFT JOIN compta_budget_versions v ON v.edition_id = ed.id AND v.reference
+      WHERE ${EDITION_DANS_EXERCICE}
+      ORDER BY COALESCE(ed.date_event, make_date(ed.annee, 7, 1))`,
+    [exercice.debut, exercice.fin]
+  );
+  return rows;
+}
+
+// Mouvements réglés de l'exercice, hors annulations, agrégés par poste. Le budget est la somme des
+// versions de référence des éditions qui ont lieu pendant l'exercice : il se prépare par édition.
 async function resultatParPoste(db, exercice) {
   const { rows } = await db.query(
     `SELECT p.id, p.code, p.libelle, p.sens, p.rubrique, p.actif, p.ordre,
-            COALESCE(SUM(e.montant) FILTER (WHERE e.date_reglement BETWEEN $2 AND $3), 0)::float AS realise,
-            COALESCE(SUM(e.montant) FILTER (WHERE e.date_reglement IS NULL OR e.date_reglement > $3), 0)::float AS non_regle,
-            COUNT(e.id) FILTER (WHERE e.date_reglement BETWEEN $2 AND $3)::int AS nb,
+            COALESCE(SUM(e.montant) FILTER (WHERE e.date_reglement BETWEEN $1 AND $2), 0)::float AS realise,
+            COALESCE(SUM(e.montant) FILTER (WHERE e.date_reglement IS NULL OR e.date_reglement > $2), 0)::float AS non_regle,
+            COUNT(e.id) FILTER (WHERE e.date_reglement BETWEEN $1 AND $2)::int AS nb,
             COALESCE(b.montant, 0)::float AS budget
        FROM compta_postes p
        LEFT JOIN compta_ecritures e ON e.poste_id = p.id AND NOT e.annulee
-            AND (e.date_reglement BETWEEN $2 AND $3 OR ((e.date_reglement IS NULL OR e.date_reglement > $3) AND e.date_piece BETWEEN $2 AND $3))
-       LEFT JOIN compta_budgets b ON b.poste_id = p.id AND b.exercice_id = $1
+            AND (e.date_reglement BETWEEN $1 AND $2 OR ((e.date_reglement IS NULL OR e.date_reglement > $2) AND e.date_piece BETWEEN $1 AND $2))
+       LEFT JOIN (SELECT l.poste_id, SUM(l.montant) AS montant
+                    FROM compta_budget_lignes l
+                    JOIN compta_budget_versions v ON v.id = l.version_id AND v.reference
+                    JOIN editions ed ON ed.id = v.edition_id
+                   WHERE ${EDITION_DANS_EXERCICE}
+                   GROUP BY l.poste_id) b ON b.poste_id = p.id
       GROUP BY p.id, b.montant
       ORDER BY p.sens DESC, p.ordre, p.libelle`,
-    [exercice.id, exercice.debut, exercice.fin]
+    [exercice.debut, exercice.fin]
   );
   return rows.map(r => ({ ...r, realise: round(r.realise), non_regle: round(r.non_regle), budget: round(r.budget) }));
 }
@@ -505,6 +527,7 @@ async function suiviModules(db, editionId) {
 }
 
 module.exports = {
+  editionsBudgetExercice,
   TZ, RUBRIQUES, TYPES_COMPTE, SENS,
   round, euro, frDate, today, text, isRealDate, parseAmount, shiftDate, addYearsMinusDay,
   EXERCICE_SELECT, listExercices, containing, selectedExercice, pieceLabel, nextNumero, checkDateWritable,
