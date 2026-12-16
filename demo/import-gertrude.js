@@ -90,7 +90,7 @@ const DEPENSES_2026 = [
   [JOUR_J_2026, 70, 'D-LOC', 'Générateur de secours', 'PROLOC'],
   [JOUR_J_2026, 100, 'D-LOC', 'Défraiement de la Ferme Sainte-Gertrude', 'Ferme Sainte-Gertrude'],
   [JOUR_J_2026, 1275.34, 'D-TECH', 'Location du matériel son', 'VVP Solutions'],
-  [JOUR_J_2026, 400, 'D-TECH', 'Équipe Tuidara', 'Tuidara'],
+  [JOUR_J_2026, 400, 'D-TECH', 'Prestation son et lumière de Paul (équipe Tuidara)', 'Paul (équipe Tuidara)'],
   [JOUR_J_2026, 484, 'D-LOG', 'Toilettes', 'WC Namurois'],
   ['2026-06-25', 28.57, 'D-LOG', 'Carburant camion', null],
   ['2026-06-29', 32.45, 'D-LOG', 'Carburant camion', null],
@@ -279,4 +279,39 @@ async function importGertrude(client) {
   }
 }
 
-module.exports = { importGertrude };
+// Corrections et points à vérifier, appliqués à chaque démarrage (sans effet une fois faits) :
+// elles valent aussi pour une base déjà importée avant qu'elles existent.
+const A_VERIFIER = [
+  ['Carrefour Express (AK One SRL)', 'À vérifier : ce versement du 02/10/2025 paie-t-il le sponsoring 2025 (noté impayé au 05/07/2025) ou celui de 2026 ? Les deux fichiers comptent chacun 300 € de Carrefour pour un seul virement.'],
+  ['Frontal GAC', 'À vérifier : supposé être le sponsoring 2026 de Coiffeur Paul (seul sponsor à 200 €).'],
+];
+const SPONSORS_A_VERIFIER = {
+  'Carrefour Express': 'À vérifier : un seul virement d\'AK One (300 € le 02/10/2025) pour les sponsorings 2025 et 2026.',
+  'Café de Paris': 'À vérifier : sponsoring 2025 non reçu au 05/07/2025. Toujours attendu ou abandonné ?',
+  'Araucaria': 'À vérifier : sponsoring 2025 non reçu au 05/07/2025. Toujours attendu ou abandonné ?',
+};
+
+async function correctifs(client) {
+  await client.query(
+    `UPDATE compta_ecritures SET libelle = 'Prestation son et lumière de Paul (équipe Tuidara)', tiers = 'Paul (équipe Tuidara)'
+      WHERE source = 'import' AND libelle = 'Équipe Tuidara'`
+  );
+  for (const [tiers, note] of A_VERIFIER) {
+    await client.query(
+      `UPDATE compta_ecritures SET note = $2 WHERE source = 'import' AND tiers = $1 AND note NOT LIKE 'À vérifier%'`,
+      [tiers, note]
+    );
+  }
+  for (const [nom, note] of Object.entries(SPONSORS_A_VERIFIER)) {
+    await client.query(
+      `UPDATE sponsor_fiches SET notes = $2 WHERE LOWER(TRIM(nom)) = LOWER(TRIM($1)) AND (notes IS NULL OR notes = '')`,
+      [nom, note]
+    );
+  }
+  await client.query(
+    `UPDATE depenses SET note = 'À vérifier : situation au 22/09/2026 selon le fichier du trésorier. Marquer comme remboursée si c''est fait.'
+      WHERE fournisseur = 'Avances diverses' AND note NOT LIKE 'À vérifier%'`
+  );
+}
+
+module.exports = { importGertrude, correctifs };

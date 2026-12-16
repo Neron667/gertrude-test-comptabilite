@@ -63,8 +63,9 @@ async function ensureAdmin() {
 // Comptes réels du festival (bilan 2025-2026, éditions 2025 et 2026) : une seule fois, sauf DEMO_IMPORT=false.
 async function importDonnees() {
   if (process.env.DEMO_IMPORT === 'false') return;
-  const { importGertrude } = require('./import-gertrude');
+  const { importGertrude, correctifs } = require('./import-gertrude');
   const imported = await withClient(client => importGertrude(client));
+  await withClient(client => correctifs(client));
   if (imported) {
     await require(path.join(root, 'utils/editions')).refresh();
     console.log('🧪 Démo : comptes du festival importés (bilan 2025-2026, éditions 2025 et 2026)');
