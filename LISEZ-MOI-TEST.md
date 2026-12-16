@@ -13,8 +13,8 @@ Différences avec le vrai site :
 Après le premier démarrage, onglet Banque :
 
 1. importer les deux extraits CSV d'ING (ils ne sont pas dans le dépôt, exprès) ;
-2. cliquer « Rapprocher automatiquement » : 110 lignes environ se rapprochent seules ;
-3. traiter à la main les 3 restantes : le versement SumUp de 2 841,54 € (« Autre ou plusieurs » : entrées 858 + bar 1 990,59 − commissions 7,05) et les deux régularisations de l'exercice précédent (−47,77 € OVH et +0,18 € SumUp) ;
+2. cliquer « Rapprocher automatiquement » : les 113 mouvements non nuls se rapprochent seuls (y compris le versement SumUp de 2 841,54 € et les deux régularisations) ;
+3. vérifier que la page Banque n'affiche aucune « écriture absente de l'extrait » ;
 4. saisir le solde indiqué par ING : 1 124,32 €. L'écart doit être nul.
 
 Variables Railway du service du site :

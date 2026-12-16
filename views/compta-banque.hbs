@@ -57,6 +57,17 @@
     </section>
   </div>
 
+  {{#if horsExtrait.length}}
+  <h2 class="section-subtitle">Écritures du journal absentes de l'extrait</h2>
+  <p class="dp-notice cp-alert">{{horsExtrait.length}} écriture{{#if (gt horsExtrait.length 1)}}s{{/if}} réglée{{#if (gt horsExtrait.length 1)}}s{{/if}} sur « {{compte.nom}} » pendant la période de l'extrait n'{{#if (gt horsExtrait.length 1)}}ont{{else}}a{{/if}} aucun mouvement bancaire associé (effet sur le solde : {{horsExtraitTotalFmt}}). Soit le mouvement est encore « à traiter » ci-dessous et il suffit de l'associer, soit la pièce a été payée autrement : la modifier pour choisir le bon compte (un membre, la caisse) ou l'annuler si c'est un doublon.</p>
+  {{> compta_hors_extrait lignes=horsExtrait}}
+  {{/if}}
+  {{#if apresExtrait.length}}
+  <h2 class="section-subtitle">Réglées après le dernier extrait importé ({{finExtraitFmt}})</h2>
+  <p class="page-sub">{{apresExtrait.length}} écriture{{#if (gt apresExtrait.length 1)}}s{{/if}} (effet sur le solde : {{apresExtraitTotalFmt}}) à retrouver dans le prochain extrait. Une pièce ancienne marquée payée aujourd'hui sur la banque, sans virement réel, fausse le solde : la corriger.</p>
+  {{> compta_hors_extrait lignes=apresExtrait}}
+  {{/if}}
+
   <div class="cp-head cp-head--sub">
     <nav class="segmented" aria-label="Filtrer les mouvements">
       {{#each filtres}}<a class="segmented-btn{{#if this.on}} is-on{{/if}}" href="?compte={{../compte.id}}&statut={{this.k}}">{{this.label}}</a>{{/each}}

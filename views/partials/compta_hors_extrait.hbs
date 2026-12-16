@@ -1,0 +1,11 @@
+<div class="admin-table-card">
+  <table class="admin-table admin-table--cards fin-table">
+    <thead><tr><th scope="col">Pièce</th><th scope="col">Réglée le</th><th scope="col">Effet sur le compte</th></tr></thead>
+    <tbody>
+      {{#each lignes}}
+      <tr><td data-label="Pièce"><a class="dp-link" href="/admin/comptabilite/ecritures/{{this.id}}">{{this.piece}}</a> · {{this.libelle}}{{#if this.tiers}}<br><span class="text-muted">{{this.tiers}}</span>{{/if}}</td>
+        <td data-label="Réglée le">{{this.dateFmt}}</td><td data-label="Effet" class="nowrap{{#if (gt this.effet 0)}} cp-in{{/if}}">{{this.effetFmt}}</td></tr>
+      {{/each}}
+    </tbody>
+  </table>
+</div>

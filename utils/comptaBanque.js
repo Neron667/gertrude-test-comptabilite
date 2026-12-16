@@ -327,6 +327,60 @@ async function rapprochementAuto(db, { compteId, auteur, exercices }) {
     }
     if (faits === avant) break;
   }
+  faits += await rapprochementComplement(db, { compteId, auteur, exercices });
+  return faits;
+}
+
+// Dernière passe, pour les cas que le score ne tranche pas :
+// 1. une écriture déjà réglée sur ce compte, sans mouvement, seule de ce montant dans les 45 jours, face à
+//    un mouvement seul de ce montant (ex. régularisation passée au début de l'exercice suivant) ;
+// 2. un versement unique qui couvre plusieurs écritures réglées sur ce compte le même jour (ex. versement
+//    SumUp = entrées + bar − commissions), quand une seule combinaison de 2 à 4 écritures donne le montant.
+async function rapprochementComplement(db, { compteId, auteur, exercices }) {
+  let faits = 0;
+  const lignesLibres = async () => (await db.query(
+    `SELECT id, montant::float AS montant, to_char(date_operation, 'YYYY-MM-DD') AS date_iso FROM compta_banque_lignes
+      WHERE compte_id = $1 AND statut = 'a_traiter' AND montant <> 0 ORDER BY date_operation, id`, [compteId])).rows;
+  const ecrituresLibres = async () => (await db.query(
+    `SELECT e.id, to_char(e.date_reglement, 'YYYY-MM-DD') AS date_iso,
+            (CASE WHEN e.sens = 'recette' OR (e.sens = 'virement' AND e.compte_dest_id = $1) THEN e.montant ELSE -e.montant END)::float AS effet
+       FROM compta_ecritures e
+      WHERE NOT e.annulee AND e.date_reglement IS NOT NULL AND (e.compte_id = $1 OR e.compte_dest_id = $1)
+        AND NOT EXISTS (SELECT 1 FROM compta_rapprochements r WHERE r.ecriture_id = e.id)`, [compteId])).rows;
+  const cents = v => Math.round(v * 100);
+  const ecart = (a, b) => Math.abs(new Date(`${a}T12:00:00Z`) - new Date(`${b}T12:00:00Z`)) / 86400000;
+  const essayer = async (ligne, ids) => {
+    try { await rapprocher(db, { ligneId: ligne.id, ecritureIds: ids, auteur, exercices }); faits++; } catch { /* laissée à la main */ }
+  };
+
+  // 1. Montant unique de part et d'autre
+  let lignes = await lignesLibres();
+  let ecritures = await ecrituresLibres();
+  for (const ligne of lignes) {
+    const memesLignes = lignes.filter(l => cents(l.montant) === cents(ligne.montant));
+    const cands = ecritures.filter(e => cents(e.effet) === cents(ligne.montant) && ecart(e.date_iso, ligne.date_iso) <= 45);
+    if (memesLignes.length === 1 && cands.length === 1) await essayer(ligne, [cands[0].id]);
+  }
+
+  // 2. Un versement pour plusieurs écritures du même jour
+  lignes = await lignesLibres();
+  ecritures = await ecrituresLibres();
+  for (const ligne of lignes) {
+    const jour = ecritures.filter(e => ecart(e.date_iso, ligne.date_iso) <= 1);
+    if (jour.length < 2 || jour.length > 12) continue;
+    const trouvees = [];
+    const n = jour.length;
+    for (let masque = 1; masque < (1 << n) && trouvees.length < 2; masque++) {
+      const taille = masque.toString(2).replace(/0/g, '').length;
+      if (taille < 2 || taille > 4) continue;
+      const choix = jour.filter((_, i) => masque & (1 << i));
+      if (cents(choix.reduce((t, e) => t + e.effet, 0)) === cents(ligne.montant)) trouvees.push(choix);
+    }
+    if (trouvees.length === 1) {
+      await essayer(ligne, trouvees[0].map(e => e.id));
+      ecritures = await ecrituresLibres();
+    }
+  }
   return faits;
 }
 
@@ -344,4 +398,38 @@ async function etat(db, compteId) {
   return rows[0];
 }
 
-module.exports = { parseCsv, parseMontant, parseDate, readExtrait, importer, suggestions, rapprocher, defaire, rapprochementAuto, etat, ressemblance };
+// Écritures réglées sur le compte pendant la période couverte par l'extrait importé, mais associées à
+// aucun mouvement : un paiement enregistré sur la banque qu'elle n'a jamais fait (payé en réalité par un
+// membre, en espèces, ou saisi en double). C'est la cause d'un écart entre le solde comptable et la banque.
+async function horsExtrait(db, compteId) {
+  const { rows } = await db.query(
+    `WITH p AS (SELECT MIN(date_operation) AS debut, MAX(date_operation) AS fin FROM compta_banque_lignes WHERE compte_id = $1)
+     SELECT e.id, e.sens, e.montant::float AS montant, e.libelle, e.tiers, x.code AS exercice_code, e.numero,
+            to_char(e.date_reglement, 'YYYY-MM-DD') AS date_iso, e.date_reglement > p.fin AS apres,
+            CASE WHEN e.sens = 'recette' OR (e.sens = 'virement' AND e.compte_dest_id = $1) THEN e.montant ELSE -e.montant END::float AS effet
+       FROM compta_ecritures e
+       JOIN compta_exercices x ON x.id = e.exercice_id, p
+      WHERE NOT e.annulee AND e.date_reglement >= p.debut
+        AND (e.compte_id = $1 OR e.compte_dest_id = $1)
+        AND NOT EXISTS (SELECT 1 FROM compta_rapprochements r WHERE r.ecriture_id = e.id)
+      ORDER BY e.date_reglement DESC, e.id DESC`,
+    [compteId]
+  );
+  return rows.map(e => ({ ...e, piece: C.pieceLabel(e.exercice_code, e.numero) }));
+}
+
+// Une écriture annulée ou modifiée (montant, compte, règlement) n'est plus le reflet du mouvement :
+// le rapprochement est défait et le mouvement redevient « à traiter ».
+async function liberer(client, ecritureId, auteur) {
+  const { rows } = await client.query('DELETE FROM compta_rapprochements WHERE ecriture_id = $1 RETURNING ligne_id', [ecritureId]);
+  for (const { ligne_id: ligneId } of rows) {
+    await client.query(
+      `UPDATE compta_banque_lignes SET statut = 'a_traiter', traite_par_nom = $2
+        WHERE id = $1 AND NOT EXISTS (SELECT 1 FROM compta_rapprochements WHERE ligne_id = $1)`,
+      [ligneId, auteur]
+    );
+  }
+  return rows.length;
+}
+
+module.exports = { horsExtrait, liberer, parseCsv, parseMontant, parseDate, readExtrait, importer, suggestions, rapprocher, defaire, rapprochementAuto, etat, ressemblance };

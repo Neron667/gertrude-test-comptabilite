@@ -19,6 +19,7 @@ const { sendCsv } = require('../utils/csvSafe');
 const { normalizeIban, isValidIban, formatIban } = require('../utils/iban');
 const C = require('../utils/compta');
 const G = require('../utils/comptaGestion');
+const B = require('../utils/comptaBanque');
 const { buildComptaWorkbook, buildEditionWorkbook } = require('../utils/comptaWorkbook');
 
 // Hors de /files : une pièce justificative n'est lisible que par la route protégée.
@@ -588,6 +589,11 @@ router.post('/ecritures/:id(\\d+)', isFinance, uploadJustificatif, async (req, r
     );
     await insertHistorique(client, before.id, 'modification', displayName(req.user), C.snapshot(before), C.snapshot(rows[0]));
     if (banque.ligne) await rapprocherLigne(client, banque.ligne, before.id, displayName(req.user));
+    // Rapprochée, puis modifiée sur ce qui la relie au mouvement : le rapprochement est défait
+    if (dejaRapprochee && (!fields.date_reglement || fields.compte_id !== before.compte_id || fields.compte_dest_id !== before.compte_dest_id
+        || Math.round(Number(fields.montant) * 100) !== Math.round(Number(before.montant) * 100))) {
+      await B.liberer(client, before.id, displayName(req.user));
+    }
     await client.query('COMMIT');
     // L'ancien justificatif est gardé sur le disque : l'historique peut y renvoyer en cas de contrôle.
     audit(req, 'compta_ecriture_modif', `Écriture #${before.id} « ${fields.libelle} », ${C.euro(fields.montant)}`);
@@ -658,6 +664,7 @@ router.post('/ecritures/:id(\\d+)/annuler', isFinance, async (req, res) => {
       [before.id, motif, displayName(req.user)]
     );
     await insertHistorique(client, before.id, 'annulation', displayName(req.user), C.snapshot(before), C.snapshot(rows[0]));
+    await B.liberer(client, before.id, displayName(req.user));
     await client.query('COMMIT');
     audit(req, 'compta_annulation', `Écriture #${before.id} « ${before.libelle} », motif : ${motif}`);
     flash(res, 'cancelled');

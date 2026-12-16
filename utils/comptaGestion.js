@@ -496,6 +496,15 @@ async function alertes(db) {
                            WHERE l.statut = 'a_traiter' GROUP BY c.nom`)) {
     add('attention', `Mouvements bancaires à rapprocher : ${b.nom}`, `${b.n} mouvement${b.n > 1 ? 's' : ''} à associer au journal.`, '/admin/comptabilite/banque');
   }
+  // Écritures réglées sur une banque pendant la période de l'extrait, sans mouvement associé
+  for (const b of await q(`SELECT c.nom, COUNT(*)::int AS n FROM compta_ecritures e
+                             JOIN compta_comptes c ON c.id IN (e.compte_id, e.compte_dest_id)
+                             JOIN (SELECT compte_id, MIN(date_operation) AS debut, MAX(date_operation) AS fin FROM compta_banque_lignes GROUP BY compte_id) p ON p.compte_id = c.id
+                            WHERE NOT e.annulee AND e.date_reglement BETWEEN p.debut AND p.fin
+                              AND NOT EXISTS (SELECT 1 FROM compta_rapprochements r WHERE r.ecriture_id = e.id)
+                            GROUP BY c.nom`)) {
+    add('danger', `Absentes de l'extrait : ${b.nom}`, `${b.n} écriture${b.n > 1 ? 's' : ''} réglée${b.n > 1 ? 's' : ''} sur ce compte sans mouvement bancaire : le solde comptable s'écarte de la banque.`, '/admin/comptabilite/banque');
+  }
   // Dépenses payées sans justificatif
   const sj = (await q(`SELECT COUNT(*)::int AS n FROM compta_ecritures e WHERE NOT e.annulee AND e.sens = 'depense' AND e.date_reglement IS NOT NULL AND e.justificatif_fichier IS NULL AND e.source <> 'import'`))[0];
   if (sj && sj.n) add('attention', 'Justificatifs manquants', `${sj.n} dépense${sj.n > 1 ? 's' : ''} payée${sj.n > 1 ? 's' : ''} sans pièce justificative.`, '/admin/comptabilite/journal?filtre=sans_justificatif');
