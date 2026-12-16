@@ -18,7 +18,7 @@ const editions = require('../utils/editions');
 const { sendCsv } = require('../utils/csvSafe');
 const { normalizeIban, isValidIban, formatIban } = require('../utils/iban');
 const C = require('../utils/compta');
-const { buildComptaWorkbook } = require('../utils/comptaWorkbook');
+const { buildComptaWorkbook, buildEditionWorkbook } = require('../utils/comptaWorkbook');
 
 // Hors de /files : une pièce justificative n'est lisible que par la route protégée.
 const FILE_DIR = path.join(process.env.DATA_DIR || path.join(__dirname, '../data'), 'compta');
@@ -175,6 +175,30 @@ router.post('/exercice', isFinance, async (req, res) => {
   res.redirect(303, /^\/admin\/comptabilite(\/[\w/-]*)?$/.test(back) ? back : '/admin/comptabilite');
 });
 
+// Suivi des modules du site, formaté pour les vues (état des comptes et vue par édition).
+function presentSuivi(m) {
+  const money = v => C.euro(v || 0);
+  return {
+    ...m,
+    sponsors: {
+      ...m.sponsors,
+      liste: m.sponsors.liste.map(x => ({ ...x, montantFmt: x.montant === null ? '—' : money(x.montant) })),
+      payeFmt: money(m.sponsors.paye), accordFmt: money(m.sponsors.accord), pipelineFmt: money(m.sponsors.pipeline),
+    },
+    notes: {
+      ...m.notes,
+      aRembourser: m.notes.aRembourser.map(x => ({ ...x, montantFmt: money(x.montant), dateFmt: C.frDate(x.date_depense), numero: `D-${String(x.id).padStart(4, '0')}` })),
+      totalARembourserFmt: money(m.notes.totalARembourser), totalRembourseFmt: money(m.notes.totalRembourse),
+    },
+    demandes: {
+      ...m.demandes,
+      aRecevoir: m.demandes.aRecevoir.map(x => ({ ...x, montantFmt: money(x.montant), echeanceFmt: C.frDate(x.echeance), declare: x.statut === 'declare_paye', numero: `P-${String(x.id).padStart(4, '0')}` })),
+      totalARecevoirFmt: money(m.demandes.totalARecevoir), totalRecuFmt: money(m.demandes.totalRecu),
+    },
+    billetterie: m.billetterie && { ...m.billetterie, netFmt: money(m.billetterie.net) },
+  };
+}
+
 // ── Vue d'ensemble ──
 
 const fmtPoste = p => {
@@ -197,8 +221,9 @@ router.get('/', isFinance, async (req, res, next) => {
     if (!ctx.exercice) {
       return res.render('comptabilite.hbs', { hideNav: true, noIndex: true, pageTitle: 'Comptabilité', tab: 'apercu', vide: true });
     }
-    const r = await C.rapport(db, ctx.exercice);
+    const [r, modules, repartition] = await Promise.all([C.rapport(db, ctx.exercice), C.suiviModules(db, null), C.repartitionEditions(db, ctx.exercice)]);
     const used = r.postes.filter(p => p.actif || p.realise || p.budget || p.non_regle);
+    const suivi = presentSuivi(modules);
     res.render('comptabilite.hbs', {
       hideNav: true,
       noIndex: true,
@@ -232,6 +257,11 @@ router.get('/', isFinance, async (req, res, next) => {
       },
       ecartTresorerie: r.ecartTresorerie ? C.euro(r.ecartTresorerie) : null,
       controles: r.controles,
+      suivi,
+      repartition: repartition.map(x => ({ ...x, recettesFmt: C.euro(x.recettes), depensesFmt: C.euro(x.depenses), resultatFmt: C.euro(x.resultat), negatif: x.resultat < 0 })),
+      plusieursEditions: repartition.filter(x => x.edition_id).length > 1,
+      resteARecevoirFmt: C.euro(r.patrimoine.totalCreances + modules.sponsors.accord + modules.demandes.totalARecevoir),
+      resteAPayerFmt: C.euro(r.patrimoine.totalDettes + modules.notes.totalARembourser),
     });
   } catch (err) { next(err); }
 });
@@ -558,6 +588,191 @@ router.post('/ecritures/:id(\\d+)/annuler', isFinance, async (req, res) => {
     userError(res, err, 'Annulation écriture');
   } finally {
     client.release();
+  }
+});
+
+// ── Vue par édition ──
+
+// Édition consultée : choisie dans la page, sinon la dernière consultée, sinon l'édition courante.
+function selectedEdition(req) {
+  const list = editions.list();
+  const wanted = parseInt(req.query.edition, 10) || req.session.comptaEditionId;
+  const edition = list.find(e => e.id === wanted) || list.find(e => e.courante) || list[0] || null;
+  if (edition) req.session.comptaEditionId = edition.id;
+  const previous = edition
+    ? list.filter(e => e.annee < edition.annee).sort((a, b) => b.annee - a.annee || b.id - a.id)[0] || null
+    : null;
+  return { list, edition, previous };
+}
+
+function fmtEditionLine(l, withPrevious) {
+  const ecart = C.round(l.total - l.budget);
+  const variation = withPrevious && l.precedent ? Math.round(((l.total - l.precedent) / l.precedent) * 100) : null;
+  return {
+    ...l,
+    regleFmt: C.euro(l.regle),
+    aReglerFmt: l.a_regler ? C.euro(l.a_regler) : '',
+    horsJournalFmt: l.hors_journal ? C.euro(l.hors_journal) : '',
+    horsJournalValue: l.hors_journal ? l.hors_journal.toFixed(2).replace('.', ',') : '',
+    totalFmt: C.euro(l.total),
+    budgetFmt: l.budget ? C.euro(l.budget) : '—',
+    budgetValue: l.budget ? l.budget.toFixed(2).replace('.', ',') : '',
+    ecartFmt: l.budget ? `${ecart > 0 ? '+' : ''}${C.euro(ecart)}` : '—',
+    ecartMauvais: l.budget > 0 && (l.sens === 'depense' ? ecart > 0 : ecart < 0),
+    taux: l.budget > 0 ? Math.round((l.total / l.budget) * 100) : null,
+    precedentFmt: withPrevious ? (l.precedent ? C.euro(l.precedent) : '—') : '',
+    variationFmt: variation === null ? '' : `${variation > 0 ? '+' : ''}${variation} %`,
+  };
+}
+
+const fmtTotals = (t, withPrevious) => ({
+  ...t,
+  regleFmt: C.euro(t.regle), aReglerFmt: C.euro(t.a_regler), horsJournalFmt: C.euro(t.hors_journal || 0), totalFmt: C.euro(t.total), budgetFmt: C.euro(t.budget),
+  precedentFmt: withPrevious ? C.euro(t.precedent) : '', negatif: t.total < 0, budgetNegatif: t.budget < 0,
+});
+
+router.get('/edition', isFinance, async (req, res, next) => {
+  try {
+    const ctx = await context(req);
+    const { list, edition, previous } = selectedEdition(req);
+    if (!edition) {
+      return res.render('compta-edition.hbs', { hideNav: true, noIndex: true, pageTitle: 'Comptes par édition', tab: 'edition', editionView: true, vide: true });
+    }
+    const [r, modules] = await Promise.all([C.rapportEdition(db, edition.id, previous && previous.id), C.suiviModules(db, edition.id)]);
+    const withPrevious = !!previous;
+    const suivi = presentSuivi(modules);
+    const posteTotal = code => (r.lignes.find(l => l.code === code) || { total: 0 }).total;
+    const sponsoringCompta = posteTotal('R-SPON');
+    const billetterieCompta = posteTotal('R-BILL');
+    const shown = r.lignes.filter(l => l.actif || l.total || l.budget || l.precedent);
+    const pieceLine = p => ({
+      ...p, montantFmt: `${p.sens === 'depense' ? '−' : ''}${C.euro(p.montant)}`, dateFmt: C.frDate(p.date_piece),
+      reglementFmt: C.frDate(p.date_reglement), echeanceFmt: C.frDate(p.date_echeance), echue: !p.date_reglement && p.date_echeance && p.date_echeance < C.today(),
+    });
+    res.render('compta-edition.hbs', {
+      hideNav: true,
+      noIndex: true,
+      pageTitle: `Comptes · ${edition.nom}`,
+      tab: 'edition',
+      editionView: true,
+      ...viewOptions(ctx),
+      editionsPicker: list.map(e => ({ id: e.id, nom: e.nom, selected: e.id === edition.id })),
+      edition: { ...edition, dateFmt: edition.date_event ? new Date(edition.date_event).toLocaleDateString('fr-BE', { day: 'numeric', month: 'long', year: 'numeric' }) : '' },
+      previous,
+      withPrevious,
+      recettesLignes: shown.filter(l => l.sens === 'recette').map(l => fmtEditionLine(l, withPrevious)),
+      depensesLignes: shown.filter(l => l.sens === 'depense').map(l => fmtEditionLine(l, withPrevious)),
+      recettes: fmtTotals(r.recettes, withPrevious),
+      depenses: fmtTotals(r.depenses, withPrevious),
+      resultat: fmtTotals(r.resultat, withPrevious),
+      pieces: r.pieces.map(pieceLine),
+      aRegler: r.aRegler.map(pieceLine),
+      sansJustificatif: r.sansJustificatif,
+      exercicesCouverts: r.exercices.join(', '),
+      hasBudget: r.recettes.budget > 0 || r.depenses.budget > 0,
+      horsJournal: r.horsJournal,
+      noteHorsJournal: (r.lignes.find(l => l.note_hors_journal) || {}).note_hors_journal || '',
+      colonnes: 6 + (r.horsJournal ? 1 : 0) + (withPrevious ? 2 : 0),
+      suivi,
+      resteARecevoirFmt: C.euro(r.recettes.a_regler + modules.sponsors.accord + modules.demandes.totalARecevoir),
+      resteAPayerFmt: C.euro(r.depenses.a_regler + modules.notes.totalARembourser),
+      creancesComptaFmt: C.euro(r.recettes.a_regler),
+      dettesComptaFmt: C.euro(r.depenses.a_regler),
+      sponsoringComptaFmt: C.euro(sponsoringCompta),
+      ecartSponsoring: modules.sponsors.paye !== sponsoringCompta ? C.euro(C.round(modules.sponsors.paye - sponsoringCompta)) : null,
+      billetterieComptaFmt: C.euro(billetterieCompta),
+    });
+  } catch (err) { next(err); }
+});
+
+router.post('/edition/budget', isFinance, async (req, res) => {
+  const client = await db.connect();
+  try {
+    const edition = editions.list().find(e => e.id === parseInt(req.body.edition_id, 10));
+    if (!edition) throw new Error('Édition introuvable.');
+    const postes = await loadPostes();
+    const montants = req.body.montants && typeof req.body.montants === 'object' ? req.body.montants : {};
+    const lines = [];
+    for (const [id, raw] of Object.entries(montants)) {
+      const poste = postes.find(p => p.id === parseInt(id, 10));
+      if (!poste) continue;
+      const value = String(raw).trim() === '' ? '0.00' : C.parseAmount(raw, { allowZero: true });
+      if (value === null) throw new Error(`Montant invalide pour « ${poste.libelle} ».`);
+      lines.push([poste.id, value]);
+    }
+    await client.query('BEGIN');
+    for (const [posteId, value] of lines) {
+      await client.query(
+        `INSERT INTO compta_budgets_edition (edition_id, poste_id, montant) VALUES ($1, $2, $3)
+         ON CONFLICT (edition_id, poste_id) DO UPDATE SET montant = EXCLUDED.montant`,
+        [edition.id, posteId, value]
+      );
+    }
+    await client.query('COMMIT');
+    audit(req, 'compta_budget_edition', `Budget « ${edition.nom} » (${lines.length} postes)`);
+    flash(res, 'budget');
+  } catch (err) {
+    await client.query('ROLLBACK').catch(() => {});
+    userError(res, err, 'Budget édition');
+  } finally {
+    client.release();
+  }
+});
+
+// Montants hors journal d'une édition, par poste (édition antérieure à la comptabilité du site, ou
+// argent passé par des avances et du liquide sans toucher le compte de l'ASBL).
+router.post('/edition/hors-journal', isFinance, async (req, res) => {
+  const client = await db.connect();
+  try {
+    const edition = editions.list().find(e => e.id === parseInt(req.body.edition_id, 10));
+    if (!edition) throw new Error('Édition introuvable.');
+    const postes = await loadPostes();
+    const montants = req.body.montants && typeof req.body.montants === 'object' ? req.body.montants : {};
+    const note = C.text(req.body.note, 1000) || null;
+    const lines = [];
+    for (const [id, raw] of Object.entries(montants)) {
+      const poste = postes.find(p => p.id === parseInt(id, 10));
+      if (!poste) continue;
+      const value = String(raw).trim() === '' ? '0.00' : C.parseAmount(raw, { allowZero: true });
+      if (value === null) throw new Error(`Montant invalide pour « ${poste.libelle} ».`);
+      lines.push([poste.id, value]);
+    }
+    await client.query('BEGIN');
+    for (const [posteId, value] of lines) {
+      await client.query(
+        `INSERT INTO compta_edition_hors_journal (edition_id, poste_id, montant, note) VALUES ($1, $2, $3, $4)
+         ON CONFLICT (edition_id, poste_id) DO UPDATE SET montant = EXCLUDED.montant, note = EXCLUDED.note`,
+        [edition.id, posteId, value, note]
+      );
+    }
+    await client.query('DELETE FROM compta_edition_hors_journal WHERE edition_id = $1 AND montant = 0', [edition.id]);
+    await client.query('COMMIT');
+    audit(req, 'compta_hors_journal', `Montants hors journal « ${edition.nom} » (${lines.length} postes)`);
+    flash(res, 'saved');
+  } catch (err) {
+    await client.query('ROLLBACK').catch(() => {});
+    userError(res, err, 'Hors journal édition');
+  } finally {
+    client.release();
+  }
+});
+
+router.get('/edition/export', isFinance, async (req, res) => {
+  try {
+    const { edition, previous } = selectedEdition(req);
+    if (!edition) return res.redirect('/admin/comptabilite/edition');
+    const [r, modules] = await Promise.all([C.rapportEdition(db, edition.id, previous && previous.id), C.suiviModules(db, edition.id)]);
+    const workbook = buildEditionWorkbook({ edition, previous, rapport: r, modules });
+    audit(req, 'export', `Comptes de l'édition « ${edition.nom} » (${r.pieces.length} pièces)`);
+    res.setHeader('Content-Type', 'application/vnd.openxmlformats-officedocument.spreadsheetml.sheet');
+    res.setHeader('Content-Disposition', `attachment; filename="gertrude_comptes_edition_${edition.annee}.xlsx"`);
+    await workbook.xlsx.write(res);
+    res.end();
+  } catch (err) {
+    console.error('❌ Export édition:', err.message);
+    errorLog.record('internal', `Export édition — ${err.message || err}`, req.originalUrl);
+    if (res.headersSent) return res.destroy();
+    res.status(500).send('Action impossible. Le détail figure dans le journal des erreurs.');
   }
 });
 

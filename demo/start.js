@@ -43,7 +43,7 @@ async function ensureAdmin() {
   }
   for (let attempt = 0; attempt < 60; attempt++) {
     const ready = await withClient(c => c.query(
-      `SELECT to_regclass('compta_historique') IS NOT NULL AS compta,
+      `SELECT to_regclass('compta_edition_hors_journal') IS NOT NULL AND to_regclass('settings') IS NOT NULL AS compta,
               EXISTS (SELECT 1 FROM information_schema.columns WHERE table_name = 'users' AND column_name = 'email_verified') AS verified`
     )).then(r => r.rows[0]).catch(() => ({}));
     if (ready.compta && ready.verified) break;
@@ -60,10 +60,23 @@ async function ensureAdmin() {
   console.log(`🧪 Démo : compte administrateur « ${username} » prêt. Connexion sur /auth/login puis /admin/comptabilite`);
 }
 
+// Comptes réels du festival (bilan 2025-2026, éditions 2025 et 2026) : une seule fois, sauf DEMO_IMPORT=false.
+async function importDonnees() {
+  if (process.env.DEMO_IMPORT === 'false') return;
+  const { importGertrude } = require('./import-gertrude');
+  const imported = await withClient(client => importGertrude(client));
+  if (imported) {
+    await require(path.join(root, 'utils/editions')).refresh();
+    console.log('🧪 Démo : comptes du festival importés (bilan 2025-2026, éditions 2025 et 2026)');
+  }
+}
+
 (async () => {
   await prepareBase();
   require(path.join(root, 'app.js'));
-  ensureAdmin().catch(err => console.error('🧪 Démo : création du compte impossible —', err.message));
+  ensureAdmin()
+    .then(importDonnees)
+    .catch(err => console.error('🧪 Démo : préparation incomplète —', err.message));
 })().catch(err => {
   console.error('🧪 Démo : démarrage impossible —', err);
   process.exit(1);

@@ -7,6 +7,7 @@ Différences avec le vrai site :
 - `npm start` lance `demo/start.js`, qui crée les tables de départ sur une base vide, démarre le site, puis crée le compte administrateur de test
 - les photos du festival ont été retirées (images manquantes sur les pages publiques, sans importance pour le test)
 - aucune clé réelle : pas de paiement Stripe, pas d'email, pas de messagerie
+- au premier démarrage, `demo/import-gertrude.js` importe une seule fois les comptes réels : bilan 2025-2026 (exercice clôturé), édition 2025 hors journal, édition 2026 avec son budget, ses sponsors et les avances à rembourser. Pour ne pas importer : variable `DEMO_IMPORT=false`
 
 Variables Railway du service du site :
 

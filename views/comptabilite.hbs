@@ -41,6 +41,9 @@
     </div>
   </div>
 
+  <h2 class="section-subtitle">État des comptes</h2>
+  {{> compta_etat creances=patrimoine.creancesFmt dettes=patrimoine.dettesFmt}}
+
   {{#if controles.sans_justificatif}}<p class="dp-notice cp-alert"><a href="/admin/comptabilite/journal?filtre=sans_justificatif">{{controles.sans_justificatif}} dépense{{#if (gt controles.sans_justificatif 1)}}s{{/if}} payée{{#if (gt controles.sans_justificatif 1)}}s{{/if}} sans justificatif.</a></p>{{/if}}
   {{#if controles.echues}}<p class="dp-notice cp-alert cp-alert--danger"><a href="/admin/comptabilite/journal?filtre=a_regler">{{controles.echues}} pièce{{#if (gt controles.echues 1)}}s{{/if}} non réglée{{#if (gt controles.echues 1)}}s{{/if}} après l'échéance.</a></p>{{/if}}
   {{#if ecartTresorerie}}<p class="dp-notice cp-alert">La trésorerie d'ouverture plus le résultat diffère de {{ecartTresorerie}} de la trésorerie actuelle. Vérifier les soldes d'ouverture dans les paramètres.</p>{{/if}}
@@ -71,6 +74,26 @@
     </table>
   </div>
   <p class="page-sub fin-note">Comptabilité de caisse : une recette ou une dépense compte à sa date de règlement. « Non réglé » : pièces de l'exercice encore à payer ou à encaisser.</p>
+
+  {{#if repartition.length}}
+  <h2 class="section-subtitle">Résultat par édition</h2>
+  <div class="admin-table-card">
+    <table class="admin-table admin-table--cards fin-table fin-bilan">
+      <thead><tr><th scope="col">Édition</th><th scope="col">Recettes</th><th scope="col">Dépenses</th><th scope="col">Résultat</th></tr></thead>
+      <tbody>
+        {{#each repartition}}
+        <tr>
+          <td data-label="Édition">{{#if this.edition_id}}<a class="dp-link" href="/admin/comptabilite/edition?edition={{this.edition_id}}">{{this.nom}}</a>{{else}}{{this.nom}}{{/if}}</td>
+          <td data-label="Recettes">{{this.recettesFmt}}</td><td data-label="Dépenses">{{this.depensesFmt}}</td>
+          <td data-label="Résultat"{{#if this.negatif}} class="fin-negative"{{/if}}><strong>{{this.resultatFmt}}</strong></td>
+        </tr>
+        {{/each}}
+        <tr class="fin-total"><td>Exercice</td><td>{{recettes.realiseFmt}}</td><td>{{depenses.realiseFmt}}</td><td{{#if resultat.negatif}} class="fin-negative"{{/if}}>{{resultat.realiseFmt}}</td></tr>
+      </tbody>
+    </table>
+  </div>
+  <p class="page-sub fin-note">Mouvements réglés pendant l'exercice, rangés selon l'édition indiquée sur chaque écriture.{{#if plusieursEditions}} Cet exercice couvre plusieurs éditions : le détail complet de chacune, y compris ce qui est réglé dans un autre exercice, est dans l'onglet « Par édition ».{{/if}}</p>
+  {{/if}}
 
   <div class="cp-columns">
     <section>

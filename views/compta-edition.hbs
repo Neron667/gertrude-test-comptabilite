@@ -1,0 +1,231 @@
+{{> admin_theme}}
+<link rel="stylesheet" href="/stylesheets/admin.css?v={{buildId}}">
+<link rel="stylesheet" href="/stylesheets/depenses.css?v={{buildId}}">
+<link rel="stylesheet" href="/stylesheets/compta.css?v={{buildId}}">
+
+<div class="admin-layout">
+{{> admin_sidebar active="comptabilite"}}
+<main class="admin-main admin-main--page" id="adminMain" tabindex="-1">
+<div class="jourj-page">
+  {{> compta_tabs}}
+
+  {{#if vide}}
+    <div class="empty-state"><p>Aucune édition du festival n'est encore créée sur le site.</p></div>
+  {{else}}
+
+  <div class="page-actions cp-actions">
+    <a class="btn btn-secondary" href="/admin/comptabilite/edition/export?edition={{edition.id}}"><svg class="ic" aria-hidden="true"><use href="#i-download"/></svg> Comptes de l'édition</a>
+    <a class="btn btn-primary" href="/admin/comptabilite/journal?nouvelle=1"><svg class="ic" aria-hidden="true"><use href="#i-plus"/></svg> Nouvelle écriture</a>
+  </div>
+
+  <div class="kpi-grid">
+    <div class="kpi kpi--main">
+      <span class="kpi-label">Résultat de l'édition</span>
+      <span class="kpi-value{{#if resultat.negatif}} cp-neg{{/if}}">{{resultat.totalFmt}}</span>
+      <span class="kpi-note">{{#if hasBudget}}Budget : {{resultat.budgetFmt}}{{else}}Pas de budget saisi{{/if}}{{#if withPrevious}} · {{previous.nom}} : {{resultat.precedentFmt}}{{/if}}</span>
+    </div>
+    <div class="kpi">
+      <span class="kpi-label">Recettes</span>
+      <span class="kpi-value">{{recettes.totalFmt}}</span>
+      <span class="kpi-note">dont {{recettes.aReglerFmt}} à encaisser</span>
+    </div>
+    <div class="kpi">
+      <span class="kpi-label">Dépenses</span>
+      <span class="kpi-value">{{depenses.totalFmt}}</span>
+      <span class="kpi-note">dont {{depenses.aReglerFmt}} à payer</span>
+    </div>
+    <div class="kpi">
+      <span class="kpi-label">Pièces</span>
+      <span class="kpi-value">{{pieces.length}}</span>
+      <span class="kpi-note">{{#if exercicesCouverts}}Exercice{{#if (gt exercicesCouverts.length 7)}}s{{/if}} {{exercicesCouverts}}{{else}}Aucune écriture{{/if}}</span>
+    </div>
+  </div>
+
+  {{#if sansJustificatif}}<p class="dp-notice cp-alert">{{sansJustificatif}} dépense{{#if (gt sansJustificatif 1)}}s{{/if}} de cette édition sans justificatif.</p>{{/if}}
+  {{#unless pieces.length}}<p class="dp-notice cp-alert">Aucune écriture n'est rattachée à cette édition. À la saisie, le champ « Édition du festival » (dans « Référence, étiquette, édition et note ») relie une recette ou une dépense à une édition.</p>{{/unless}}
+
+  <h2 class="section-subtitle">État de l'édition</h2>
+  {{> compta_etat creances=creancesComptaFmt dettes=dettesComptaFmt}}
+
+  <h2 class="section-subtitle">Comptes de l'édition</h2>
+  <div class="admin-table-card">
+    <table class="admin-table fin-table fin-bilan cp-resultat">
+      <thead><tr>
+        <th scope="col">Poste</th><th scope="col">Budget</th><th scope="col">Réglé</th><th scope="col">À régler</th>{{#if horsJournal}}<th scope="col">Hors journal</th>{{/if}}<th scope="col">Total</th><th scope="col">Écart</th>
+        {{#if withPrevious}}<th scope="col">{{previous.nom}}</th><th scope="col">Évolution</th>{{/if}}
+      </tr></thead>
+      <tbody>
+        <tr class="cp-group"><td colspan="{{colonnes}}">Recettes</td></tr>
+        {{#each recettesLignes}}
+        <tr>
+          <td>{{this.libelle}}{{#if this.taux}}<span class="cp-bar" aria-hidden="true"><span style="width: {{this.taux}}%"></span></span>{{/if}}</td>
+          <td>{{this.budgetFmt}}</td><td>{{this.regleFmt}}</td><td class="text-muted">{{this.aReglerFmt}}</td>{{#if ../horsJournal}}<td class="text-muted">{{this.horsJournalFmt}}</td>{{/if}}<td><strong>{{this.totalFmt}}</strong></td>
+          <td{{#if this.ecartMauvais}} class="fin-negative"{{/if}}>{{this.ecartFmt}}</td>
+          {{#if ../withPrevious}}<td class="text-muted">{{this.precedentFmt}}</td><td class="text-muted">{{this.variationFmt}}</td>{{/if}}
+        </tr>
+        {{/each}}
+        <tr class="fin-total"><td>Total des recettes</td><td>{{recettes.budgetFmt}}</td><td>{{recettes.regleFmt}}</td><td>{{recettes.aReglerFmt}}</td>{{#if horsJournal}}<td>{{recettes.horsJournalFmt}}</td>{{/if}}<td>{{recettes.totalFmt}}</td><td></td>{{#if withPrevious}}<td>{{recettes.precedentFmt}}</td><td></td>{{/if}}</tr>
+        <tr class="cp-group"><td colspan="{{colonnes}}">Dépenses</td></tr>
+        {{#each depensesLignes}}
+        <tr>
+          <td>{{this.libelle}}{{#if this.taux}}<span class="cp-bar{{#if this.ecartMauvais}} cp-bar--over{{/if}}" aria-hidden="true"><span style="width: {{this.taux}}%"></span></span>{{/if}}</td>
+          <td>{{this.budgetFmt}}</td><td>{{this.regleFmt}}</td><td class="text-muted">{{this.aReglerFmt}}</td>{{#if ../horsJournal}}<td class="text-muted">{{this.horsJournalFmt}}</td>{{/if}}<td><strong>{{this.totalFmt}}</strong></td>
+          <td{{#if this.ecartMauvais}} class="fin-negative"{{/if}}>{{this.ecartFmt}}</td>
+          {{#if ../withPrevious}}<td class="text-muted">{{this.precedentFmt}}</td><td class="text-muted">{{this.variationFmt}}</td>{{/if}}
+        </tr>
+        {{/each}}
+        <tr class="fin-total"><td>Total des dépenses</td><td>{{depenses.budgetFmt}}</td><td>{{depenses.regleFmt}}</td><td>{{depenses.aReglerFmt}}</td>{{#if horsJournal}}<td>{{depenses.horsJournalFmt}}</td>{{/if}}<td>{{depenses.totalFmt}}</td><td></td>{{#if withPrevious}}<td>{{depenses.precedentFmt}}</td><td></td>{{/if}}</tr>
+        <tr class="fin-total"><td>Résultat</td><td{{#if resultat.budgetNegatif}} class="fin-negative"{{/if}}>{{resultat.budgetFmt}}</td><td>{{resultat.regleFmt}}</td><td>{{resultat.aReglerFmt}}</td>{{#if horsJournal}}<td>{{resultat.horsJournalFmt}}</td>{{/if}}<td{{#if resultat.negatif}} class="fin-negative"{{/if}}>{{resultat.totalFmt}}</td><td></td>{{#if withPrevious}}<td>{{resultat.precedentFmt}}</td><td></td>{{/if}}</tr>
+      </tbody>
+    </table>
+  </div>
+  <p class="page-sub fin-note">Toutes les écritures rattachées à l'édition, quel que soit l'exercice comptable, réglées ou non.{{#if horsJournal}} « Hors journal » : montants de l'édition passés hors du compte de l'ASBL{{#if noteHorsJournal}} ({{noteHorsJournal}}){{/if}}, comptés dans l'édition mais jamais dans un exercice ni dans la trésorerie.{{/if}} Les frais de fonctionnement de l'ASBL sans édition n'y figurent pas.</p>
+
+  <details class="cp-more cp-card"{{#unless hasBudget}} open{{/unless}}>
+    <summary>Budget de l'édition</summary>
+    <form id="cpEditionBudget" data-edition="{{edition.id}}" novalidate>
+      <div class="cp-columns">
+        <table class="admin-table fin-table cp-budget">
+          <thead><tr><th scope="col">Recettes</th><th scope="col">Budget (€)</th></tr></thead>
+          <tbody>
+            {{#each recettesLignes}}<tr><td><label for="cpEB{{this.id}}">{{this.libelle}}</label></td><td><input class="admin-input cp-amount" id="cpEB{{this.id}}" name="{{this.id}}" type="text" inputmode="decimal" maxlength="14" value="{{this.budgetValue}}" data-sens="recette"></td></tr>{{/each}}
+            <tr class="fin-total"><td>Total</td><td id="cpBTotalR"></td></tr>
+          </tbody>
+        </table>
+        <table class="admin-table fin-table cp-budget">
+          <thead><tr><th scope="col">Dépenses</th><th scope="col">Budget (€)</th></tr></thead>
+          <tbody>
+            {{#each depensesLignes}}<tr><td><label for="cpEB{{this.id}}">{{this.libelle}}</label></td><td><input class="admin-input cp-amount" id="cpEB{{this.id}}" name="{{this.id}}" type="text" inputmode="decimal" maxlength="14" value="{{this.budgetValue}}" data-sens="depense"></td></tr>{{/each}}
+            <tr class="fin-total"><td>Total</td><td id="cpBTotalD"></td></tr>
+          </tbody>
+        </table>
+      </div>
+      <div class="cp-budget-foot">
+        <p class="cp-budget-result">Résultat budgété : <strong id="cpBResult"></strong></p>
+        <button type="submit" class="btn btn-primary" id="cpBudgetSave">Enregistrer le budget de l'édition</button>
+      </div>
+    </form>
+  </details>
+
+  <details class="cp-more cp-card"{{#if horsJournal}}{{else}}{{#unless pieces.length}} open{{/unless}}{{/if}}>
+    <summary>Montants hors journal</summary>
+    <p class="page-sub">Pour une édition dont l'argent n'est pas passé par le compte de l'ASBL (avances de membres, liquide, édition antérieure à la comptabilité du site) : le total par poste, repris des comptes de l'époque. Ces montants s'ajoutent aux écritures de l'édition, mais jamais au résultat d'un exercice.</p>
+    <form id="cpHorsJournal" data-edition="{{edition.id}}" novalidate>
+      <div class="cp-columns">
+        <table class="admin-table fin-table cp-budget">
+          <thead><tr><th scope="col">Recettes</th><th scope="col">Montant (€)</th></tr></thead>
+          <tbody>{{#each recettesLignes}}<tr><td><label for="cpHJ{{this.id}}">{{this.libelle}}</label></td><td><input class="admin-input cp-hj" id="cpHJ{{this.id}}" name="{{this.id}}" type="text" inputmode="decimal" maxlength="14" value="{{this.horsJournalValue}}"></td></tr>{{/each}}</tbody>
+        </table>
+        <table class="admin-table fin-table cp-budget">
+          <thead><tr><th scope="col">Dépenses</th><th scope="col">Montant (€)</th></tr></thead>
+          <tbody>{{#each depensesLignes}}<tr><td><label for="cpHJ{{this.id}}">{{this.libelle}}</label></td><td><input class="admin-input cp-hj" id="cpHJ{{this.id}}" name="{{this.id}}" type="text" inputmode="decimal" maxlength="14" value="{{this.horsJournalValue}}"></td></tr>{{/each}}</tbody>
+        </table>
+      </div>
+      <div class="admin-field"><label class="admin-label" for="cpHJNote">Source <span class="admin-label-opt">(ex. comptes du festival tenus par le trésorier)</span></label><input class="admin-input" id="cpHJNote" name="note" type="text" maxlength="1000" value="{{noteHorsJournal}}"></div>
+      <div class="cp-budget-foot"><button type="submit" class="btn btn-primary" id="cpHJSave">Enregistrer les montants hors journal</button></div>
+    </form>
+  </details>
+
+  {{#if suivi.disponible.sponsors}}
+  <h2 class="section-subtitle">Sponsors de l'édition</h2>
+  <div class="kpi-grid cp-kpi-3">
+    <div class="kpi"><span class="kpi-label">Payés</span><span class="kpi-value">{{suivi.sponsors.payeFmt}}</span><span class="kpi-note">{{suivi.sponsors.nbPayes}} sponsor{{#if (gt suivi.sponsors.nbPayes 1)}}s{{/if}}</span></div>
+    <div class="kpi"><span class="kpi-label">En accord, à encaisser</span><span class="kpi-value">{{suivi.sponsors.accordFmt}}</span><span class="kpi-note">{{suivi.sponsors.nbAccords}} sponsor{{#if (gt suivi.sponsors.nbAccords 1)}}s{{/if}}</span></div>
+    <div class="kpi"><span class="kpi-label">En discussion</span><span class="kpi-value">{{suivi.sponsors.pipelineFmt}}</span><span class="kpi-note">Non compté dans les totaux</span></div>
+  </div>
+  {{#if ecartSponsoring}}<p class="dp-notice cp-alert">Sponsors marqués payés : {{suivi.sponsors.payeFmt}}, sponsoring dans le journal de l'édition : {{sponsoringComptaFmt}} (écart {{ecartSponsoring}}). Vérifier qu'un paiement reçu a bien son écriture.</p>{{/if}}
+  {{#if suivi.sponsors.liste.length}}
+  <div class="admin-table-card">
+    <table class="admin-table admin-table--cards">
+      <thead><tr><th scope="col">Sponsor</th><th scope="col">Statut</th><th scope="col" class="cp-num">Montant</th><th scope="col">Contreparties</th></tr></thead>
+      <tbody>
+        {{#each suivi.sponsors.liste}}
+        <tr>
+          <td data-label="Sponsor"><a class="dp-link" href="/admin/sponsors/{{this.fiche_id}}">{{this.nom}}</a></td>
+          <td data-label="Statut"><span class="badge {{this.badge}}">{{this.statutLabel}}</span>{{#if this.auJournal}}{{#if (eq this.statut "accord")}}<br><span class="text-muted">à encaisser, déjà au journal</span>{{/if}}{{/if}}</td>
+          <td data-label="Montant" class="cp-num nowrap">{{this.montantFmt}}</td>
+          <td data-label="Contreparties" class="text-muted">{{this.contreparties}}</td>
+        </tr>
+        {{/each}}
+      </tbody>
+    </table>
+  </div>
+  {{else}}<p class="page-sub">Aucun sponsor suivi pour cette édition.</p>{{/if}}
+  {{/if}}
+
+  {{#if suivi.billetterie}}
+  <h2 class="section-subtitle">Billetterie en ligne</h2>
+  <p class="page-sub">{{suivi.billetterie.billets}} billet{{#if (gt suivi.billetterie.billets 1)}}s{{/if}} vendu{{#if (gt suivi.billetterie.billets 1)}}s{{/if}} sur le site, {{suivi.billetterie.netFmt}} net des remboursements (frais Stripe non déduits). Billetterie dans le journal de l'édition : {{billetterieComptaFmt}}, qui comprend aussi les entrées payées sur place.</p>
+  {{/if}}
+
+  {{#if suivi.notes.aRembourser.length}}
+  <h2 class="section-subtitle">Notes de frais à rembourser</h2>
+  <div class="admin-table-card">
+    <table class="admin-table admin-table--cards fin-table">
+      <thead><tr><th scope="col">Note</th><th scope="col">Date</th><th scope="col">Montant</th></tr></thead>
+      <tbody>
+        {{#each suivi.notes.aRembourser}}
+        <tr><td data-label="Note"><a class="dp-link" href="/admin/depenses/{{this.id}}">{{this.numero}}</a> · {{this.objet}}<br><span class="text-muted">{{this.demandeur_nom}} · {{this.fournisseur}}</span></td>
+          <td data-label="Date">{{this.dateFmt}}</td><td data-label="Montant">{{this.montantFmt}}</td></tr>
+        {{/each}}
+      </tbody>
+    </table>
+  </div>
+  {{/if}}
+
+  {{#if suivi.demandes.aRecevoir.length}}
+  <h2 class="section-subtitle">Demandes de paiement à recevoir</h2>
+  <div class="admin-table-card">
+    <table class="admin-table admin-table--cards fin-table">
+      <thead><tr><th scope="col">Demande</th><th scope="col">Échéance</th><th scope="col">Montant</th></tr></thead>
+      <tbody>
+        {{#each suivi.demandes.aRecevoir}}
+        <tr><td data-label="Demande">{{this.numero}} · {{this.objet}}<br><span class="text-muted">{{this.destinataire_nom}}{{#if this.declare}} · paiement déclaré, à confirmer{{/if}}</span></td>
+          <td data-label="Échéance">{{this.echeanceFmt}}</td><td data-label="Montant">{{this.montantFmt}}</td></tr>
+        {{/each}}
+      </tbody>
+    </table>
+  </div>
+  {{/if}}
+
+  {{#if aRegler.length}}
+  <h2 class="section-subtitle">Pièces du journal à régler</h2>
+  <div class="admin-table-card">
+    <table class="admin-table admin-table--cards fin-table">
+      <thead><tr><th scope="col">Pièce</th><th scope="col">Échéance</th><th scope="col">Montant</th></tr></thead>
+      <tbody>
+        {{#each aRegler}}
+        <tr><td data-label="Pièce"><a class="dp-link" href="/admin/comptabilite/ecritures/{{this.id}}">{{this.piece}}</a> · {{this.libelle}}<br><span class="text-muted">{{this.poste}}{{#if this.tiers}} · {{this.tiers}}{{/if}}</span></td>
+          <td data-label="Échéance"{{#if this.echue}} class="fin-negative"{{/if}}>{{this.echeanceFmt}}</td><td data-label="Montant">{{this.montantFmt}}</td></tr>
+        {{/each}}
+      </tbody>
+    </table>
+  </div>
+  {{/if}}
+
+  {{#if pieces.length}}
+  <details class="cp-more cp-pieces">
+    <summary>Toutes les pièces de l'édition ({{pieces.length}})</summary>
+    <div class="admin-table-card">
+      <table class="admin-table admin-table--cards">
+        <thead><tr><th scope="col">Pièce</th><th scope="col">Date</th><th scope="col">Écriture</th><th scope="col" class="cp-num">Montant</th><th scope="col">Réglée</th></tr></thead>
+        <tbody>
+          {{#each pieces}}
+          <tr>
+            <td data-label="Pièce" class="nowrap"><a class="dp-link" href="/admin/comptabilite/ecritures/{{this.id}}">{{this.piece}}</a></td>
+            <td data-label="Date" class="nowrap">{{this.dateFmt}}</td>
+            <td data-label="Écriture"><strong>{{this.libelle}}</strong><br><span class="text-muted">{{this.poste}}{{#if this.tiers}} · {{this.tiers}}{{/if}}{{#unless this.justificatif}}{{#if (eq this.sens "depense")}} · sans justificatif{{/if}}{{/unless}}</span></td>
+            <td data-label="Montant" class="nowrap cp-num{{#if (eq this.sens "recette")}} cp-in{{/if}}">{{this.montantFmt}}</td>
+            <td data-label="Réglée">{{#if this.reglementFmt}}{{this.reglementFmt}}{{else}}<span class="badge badge-pending">À régler</span>{{/if}}</td>
+          </tr>
+          {{/each}}
+        </tbody>
+      </table>
+    </div>
+  </details>
+  {{/if}}
+  {{/if}}
+</div>
+</main>
+</div>
+<script src="/javascripts/compta.js?v={{buildId}}"></script>

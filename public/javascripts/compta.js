@@ -112,6 +112,7 @@
       const fStatut = $('cpFStatut').value;
       const fPoste = $('cpFPoste').value;
       const fMois = $('cpFMois').value;
+      const fEdition = $('cpFEdition') ? $('cpFEdition').value : '';
       let visible = 0;
       let recettes = 0;
       let depenses = 0;
@@ -121,6 +122,7 @@
           || (fStatut === 'sans_justificatif' ? d.sens === 'depense' && !d.justif && d.statut !== 'annulee' : d.statut === fStatut);
         const shown = (!term || d.recherche.includes(term)) && (!fSens || d.sens === fSens) && statutOk
           && (!fPoste || d.poste === fPoste) && (!fMois || d.mois === fMois)
+          && (!fEdition || (fEdition === 'aucune' ? !d.edition : d.edition === fEdition))
           // Les annulées ne s'affichent que sur demande : elles brouillent la lecture du journal
           && (fStatut === 'annulee' || d.statut !== 'annulee' || term);
         row.hidden = !shown;
@@ -135,7 +137,7 @@
         $('cpTotals').textContent = `${visible} écriture${visible > 1 ? 's' : ''} affichée${visible > 1 ? 's' : ''} · recettes ${euro(recettes)} · dépenses ${euro(depenses)} · solde ${euro(recettes - depenses)}`;
       }
     };
-    ['cpSearch', 'cpFSens', 'cpFStatut', 'cpFPoste', 'cpFMois'].forEach(id => $(id).addEventListener(id === 'cpSearch' ? 'input' : 'change', apply));
+    ['cpSearch', 'cpFSens', 'cpFStatut', 'cpFPoste', 'cpFMois', 'cpFEdition'].filter($).forEach(id => $(id).addEventListener(id === 'cpSearch' ? 'input' : 'change', apply));
     apply();
   }
 
@@ -181,10 +183,9 @@
     }
   }
 
-  // ── Budget ──
-  const budget = $('cpBudgetForm');
-  if (budget) {
-    const inputs = [...budget.querySelectorAll('.cp-amount')];
+  // ── Budget (exercice ou édition) ──
+  function budgetForm(form, url, payload) {
+    const inputs = [...form.querySelectorAll('.cp-amount')];
     const totals = () => {
       const sum = s => inputs.filter(i => i.dataset.sens === s).reduce((t, i) => t + parse(i.value), 0);
       const r = sum('recette');
@@ -196,19 +197,41 @@
     };
     inputs.forEach(i => i.addEventListener('input', totals));
     totals();
-    budget.addEventListener('submit', event => {
+    form.addEventListener('submit', event => {
       event.preventDefault();
       gfApi.busy($('cpBudgetSave'), async () => {
         try {
           const montants = Object.fromEntries(inputs.map(i => [i.name, i.value]));
-          await gfApi('/admin/comptabilite/budget', { method: 'POST', json: { exercice_id: budget.dataset.exercice, montants } });
-          reloadWith('budget');
+          await gfApi(url, { method: 'POST', json: { ...payload, montants } });
+          reloadWith('budget', form.dataset.edition ? `&edition=${form.dataset.edition}` : '');
         } catch (err) {
           gfToast(err.message, 'error');
         }
       });
     });
   }
+  if ($('cpBudgetForm')) budgetForm($('cpBudgetForm'), '/admin/comptabilite/budget', { exercice_id: $('cpBudgetForm').dataset.exercice });
+  if ($('cpEditionBudget')) budgetForm($('cpEditionBudget'), '/admin/comptabilite/edition/budget', { edition_id: $('cpEditionBudget').dataset.edition });
+
+  // Montants hors journal d'une édition
+  const horsJournal = $('cpHorsJournal');
+  if (horsJournal) {
+    horsJournal.addEventListener('submit', event => {
+      event.preventDefault();
+      gfApi.busy($('cpHJSave'), async () => {
+        try {
+          const montants = Object.fromEntries([...horsJournal.querySelectorAll('.cp-hj')].map(i => [i.name, i.value]));
+          await gfApi('/admin/comptabilite/edition/hors-journal', { method: 'POST', json: { edition_id: horsJournal.dataset.edition, note: $('cpHJNote').value, montants } });
+          reloadWith('saved', `&edition=${horsJournal.dataset.edition}`);
+        } catch (err) {
+          gfToast(err.message, 'error');
+        }
+      });
+    });
+  }
+
+  // Choix de l'édition consultée
+  document.querySelectorAll('[data-autosubmit]').forEach(select => select.addEventListener('change', () => select.form.submit()));
 
   // ── Paramètres ──
   if (!$('cpSettings')) return;

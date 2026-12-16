@@ -311,10 +311,191 @@ async function rapport(db, exercice) {
   };
 }
 
+// Résultat d'un exercice réparti par édition : un exercice peut contenir plusieurs éditions (l'exercice
+// transitoire de 16 mois en contient deux), plus le fonctionnement de l'ASBL hors festival.
+async function repartitionEditions(db, exercice) {
+  const { rows } = await db.query(
+    `SELECT e.edition_id, ed.nom, ed.annee,
+            COALESCE(SUM(e.montant) FILTER (WHERE e.sens = 'recette'), 0)::float AS recettes,
+            COALESCE(SUM(e.montant) FILTER (WHERE e.sens = 'depense'), 0)::float AS depenses
+       FROM compta_ecritures e LEFT JOIN editions ed ON ed.id = e.edition_id
+      WHERE NOT e.annulee AND e.sens IN ('recette', 'depense') AND e.date_reglement BETWEEN $1 AND $2
+      GROUP BY e.edition_id, ed.nom, ed.annee
+      ORDER BY ed.annee NULLS LAST, e.edition_id`,
+    [exercice.debut, exercice.fin]
+  );
+  return rows.map(r => ({
+    edition_id: r.edition_id,
+    nom: r.edition_id ? r.nom : 'Fonctionnement de l\'ASBL',
+    recettes: round(r.recettes),
+    depenses: round(r.depenses),
+    resultat: round(r.recettes - r.depenses),
+  }));
+}
+
+// ── Vue par édition ──
+// Coût complet d'une édition, quel que soit l'exercice : tout ce qui y est rattaché, réglé ou non.
+// Les écritures sans édition (fonctionnement de l'ASBL) n'y figurent pas.
+async function rapportEdition(db, editionId, previousId) {
+  const [postes, pieces] = await Promise.all([
+    db.query(
+      `SELECT p.id, p.code, p.libelle, p.sens, p.rubrique, p.actif, p.ordre,
+              COALESCE(SUM(e.montant) FILTER (WHERE e.edition_id = $1 AND e.date_reglement IS NOT NULL), 0)::float AS regle,
+              COALESCE(SUM(e.montant) FILTER (WHERE e.edition_id = $1 AND e.date_reglement IS NULL), 0)::float AS a_regler,
+              COUNT(e.id) FILTER (WHERE e.edition_id = $1)::int AS nb,
+              COALESCE(SUM(e.montant) FILTER (WHERE e.edition_id = $2), 0)::float AS precedent_journal,
+              COALESCE(MAX(b.montant), 0)::float AS budget,
+              COALESCE(MAX(h.montant), 0)::float AS hors_journal,
+              MAX(h.note) AS note_hors_journal,
+              COALESCE(MAX(hp.montant), 0)::float AS precedent_hors_journal
+         FROM compta_postes p
+         LEFT JOIN compta_ecritures e ON e.poste_id = p.id AND NOT e.annulee AND e.edition_id IN ($1, $2)
+         LEFT JOIN compta_budgets_edition b ON b.poste_id = p.id AND b.edition_id = $1
+         LEFT JOIN compta_edition_hors_journal h ON h.poste_id = p.id AND h.edition_id = $1
+         LEFT JOIN compta_edition_hors_journal hp ON hp.poste_id = p.id AND hp.edition_id = $2
+        GROUP BY p.id
+        ORDER BY p.sens DESC, p.ordre, p.libelle`,
+      [editionId, previousId || 0]
+    ),
+    db.query(
+      `SELECT e.id, e.sens, e.numero, x.code AS exercice_code, e.libelle, e.tiers, e.montant::float AS montant, p.libelle AS poste,
+              to_char(e.date_piece, 'YYYY-MM-DD') AS date_piece, to_char(e.date_reglement, 'YYYY-MM-DD') AS date_reglement,
+              to_char(e.date_echeance, 'YYYY-MM-DD') AS date_echeance, e.justificatif_fichier IS NOT NULL AS justificatif
+         FROM compta_ecritures e
+         JOIN compta_exercices x ON x.id = e.exercice_id
+         LEFT JOIN compta_postes p ON p.id = e.poste_id
+        WHERE e.edition_id = $1 AND NOT e.annulee AND e.sens IN ('recette', 'depense')
+        ORDER BY e.date_piece, e.id`,
+      [editionId]
+    ),
+  ]);
+
+  // Total d'un poste : écritures du journal (réglées ou non) plus montants tenus hors journal.
+  const lignes = postes.rows.map(r => {
+    const total = round(r.regle + r.a_regler + r.hors_journal);
+    return {
+      ...r, regle: round(r.regle), a_regler: round(r.a_regler), hors_journal: round(r.hors_journal), total, budget: round(r.budget),
+      precedent: round(r.precedent_journal + r.precedent_hors_journal),
+    };
+  });
+  const sum = (sens, key) => round(lignes.filter(l => l.sens === sens).reduce((t, l) => t + l[key], 0));
+  const bloc = sens => ({
+    regle: sum(sens, 'regle'), a_regler: sum(sens, 'a_regler'), hors_journal: sum(sens, 'hors_journal'), total: sum(sens, 'total'),
+    budget: sum(sens, 'budget'), precedent: sum(sens, 'precedent'),
+  });
+  const recettes = bloc('recette');
+  const depenses = bloc('depense');
+  const diff = key => round(recettes[key] - depenses[key]);
+  const resultat = { regle: diff('regle'), a_regler: diff('a_regler'), hors_journal: diff('hors_journal'), total: diff('total'), budget: diff('budget'), precedent: diff('precedent') };
+
+  return {
+    lignes,
+    horsJournal: lignes.some(l => l.hors_journal),
+    recettes,
+    depenses,
+    resultat,
+    pieces: pieces.rows.map(r => ({ ...r, piece: pieceLabel(r.exercice_code, r.numero) })),
+    aRegler: pieces.rows.filter(r => !r.date_reglement).map(r => ({ ...r, piece: pieceLabel(r.exercice_code, r.numero) })),
+    sansJustificatif: pieces.rows.filter(r => r.sens === 'depense' && !r.justificatif).length,
+    exercices: [...new Set(pieces.rows.map(r => r.exercice_code))],
+  };
+}
+
+// ── Suivi des autres modules du site ──
+// Sponsors, notes de frais, demandes de paiement et billetterie en ligne sont gérés ailleurs dans le panel.
+// Ils sont lus ici tels quels, sans être recopiés dans le journal. Une table absente (installation
+// partielle) donne une section vide plutôt qu'une erreur.
+const { PAYANT, NET } = require('./ventes');
+
+const SPONSOR_STATUTS = {
+  paye: { label: 'Payé', badge: 'badge-success', ordre: 1 },
+  accord: { label: 'Accord', badge: 'badge-pending', ordre: 2 },
+  en_discussion: { label: 'En discussion', badge: 'badge-neutral', ordre: 3 },
+  contacte: { label: 'Contacté', badge: 'badge-neutral', ordre: 4 },
+  a_contacter: { label: 'À contacter', badge: 'badge-neutral', ordre: 5 },
+  refuse: { label: 'Refusé', badge: 'badge-danger', ordre: 6 },
+};
+
+async function safeRows(db, sql, params) {
+  try {
+    return (await db.query(sql, params)).rows;
+  } catch (err) {
+    if (err.code === '42P01' || err.code === '42703') return null; // table ou colonne absente
+    throw err;
+  }
+}
+
+const filtre = (editionId, alias) => (editionId ? `${alias}.edition_id = $1` : 'true');
+
+// editionId absent : toutes les éditions (état général des comptes).
+async function suiviModules(db, editionId) {
+  const params = editionId ? [editionId] : [];
+  const [sponsors, notes, demandes, billetterie, sponsorsJournal] = await Promise.all([
+    safeRows(db,
+      `SELECT f.id AS fiche_id, f.nom, se.edition_id, se.statut, se.montant::float AS montant, COALESCE(se.contreparties, '') AS contreparties, e.nom AS edition
+         FROM sponsor_editions se JOIN sponsor_fiches f ON f.id = se.fiche_id JOIN editions e ON e.id = se.edition_id
+        WHERE ${filtre(editionId, 'se')} ORDER BY f.nom`, params),
+    safeRows(db,
+      `SELECT d.id, d.objet, d.fournisseur, d.demandeur_nom, d.montant::float AS montant, d.statut,
+              d.montant_rembourse::float AS montant_rembourse, to_char(d.date_depense, 'YYYY-MM-DD') AS date_depense, e.nom AS edition
+         FROM depenses d LEFT JOIN editions e ON e.id = d.edition_id
+        WHERE ${filtre(editionId, 'd')} AND d.statut <> 'refuse' ORDER BY d.date_depense`, params),
+    safeRows(db,
+      `SELECT p.id, p.objet, p.destinataire_nom, p.montant::float AS montant, p.statut,
+              to_char(p.echeance, 'YYYY-MM-DD') AS echeance, e.nom AS edition
+         FROM demandes_paiement p LEFT JOIN editions e ON e.id = p.edition_id
+        WHERE ${filtre(editionId, 'p')} AND p.statut <> 'annule' ORDER BY p.echeance NULLS LAST, p.id`, params),
+    safeRows(db,
+      `SELECT COUNT(*) FILTER (WHERE ${PAYANT})::int AS billets,
+              COALESCE(SUM(${NET}) FILTER (WHERE ${PAYANT}), 0)::float AS net
+         FROM billets_emis be JOIN billets b ON b.id = be.billet_id WHERE ${filtre(editionId, 'b')}`, params),
+    // Sponsoring déjà saisi au journal : un sponsor en accord dont la recette y figure (payée ou à
+    // encaisser) n'est pas compté une seconde fois dans le reste à recevoir.
+    safeRows(db,
+      `SELECT DISTINCT e.edition_id, LOWER(TRIM(e.tiers)) AS tiers
+         FROM compta_ecritures e JOIN compta_postes p ON p.id = e.poste_id
+        WHERE p.code = 'R-SPON' AND NOT e.annulee AND e.tiers IS NOT NULL AND ${filtre(editionId, 'e')}`, params),
+  ]);
+  const normalise = v => String(v || '').toLowerCase().normalize('NFD').replace(/[\u0300-\u036f]/g, '').replace(/[^a-z0-9]+/g, ' ').trim();
+  const auJournal = sponsor => (sponsorsJournal || []).some(j => j.edition_id === sponsor.edition_id
+    && normalise(j.tiers) && (normalise(j.tiers).includes(normalise(sponsor.nom)) || normalise(sponsor.nom).includes(normalise(j.tiers))));
+
+  const sumOf = (rows, keep, value = r => r.montant) => round((rows || []).filter(keep).reduce((t, r) => t + (value(r) || 0), 0));
+  const listSponsors = (sponsors || []).map(r => ({ ...r, ...SPONSOR_STATUTS[r.statut], statutLabel: (SPONSOR_STATUTS[r.statut] || {}).label || r.statut, auJournal: auJournal(r) }))
+    .sort((a, b) => (a.ordre - b.ordre) || ((b.montant || 0) - (a.montant || 0)) || a.nom.localeCompare(b.nom));
+  const aRembourser = (notes || []).filter(r => r.statut === 'a_rembourser');
+  const aRecevoir = (demandes || []).filter(r => r.statut === 'a_payer' || r.statut === 'declare_paye');
+
+  return {
+    disponible: { sponsors: sponsors !== null, notes: notes !== null, demandes: demandes !== null, billetterie: billetterie !== null },
+    sponsors: {
+      liste: listSponsors,
+      paye: sumOf(sponsors, r => r.statut === 'paye'),
+      accord: sumOf(listSponsors, r => r.statut === 'accord' && !r.auJournal),
+      accordAuJournal: sumOf(listSponsors, r => r.statut === 'accord' && r.auJournal),
+      pipeline: sumOf(sponsors, r => r.statut === 'en_discussion' || r.statut === 'contacte'),
+      nbPayes: listSponsors.filter(r => r.statut === 'paye').length,
+      nbAccords: listSponsors.filter(r => r.statut === 'accord' && !r.auJournal).length,
+      sansMontant: listSponsors.filter(r => (r.statut === 'accord' || r.statut === 'paye') && r.montant === null).length,
+    },
+    notes: {
+      aRembourser,
+      totalARembourser: sumOf(notes, r => r.statut === 'a_rembourser'),
+      totalRembourse: sumOf(notes, r => r.statut === 'rembourse', r => r.montant_rembourse ?? r.montant),
+    },
+    demandes: {
+      aRecevoir,
+      totalARecevoir: sumOf(demandes, r => r.statut === 'a_payer' || r.statut === 'declare_paye'),
+      totalRecu: sumOf(demandes, r => r.statut === 'recu'),
+    },
+    billetterie: billetterie ? { billets: billetterie[0].billets, net: round(billetterie[0].net) } : null,
+  };
+}
+
 module.exports = {
   TZ, RUBRIQUES, TYPES_COMPTE, SENS,
   round, euro, frDate, today, text, isRealDate, parseAmount, shiftDate, addYearsMinusDay,
   EXERCICE_SELECT, listExercices, containing, selectedExercice, pieceLabel, nextNumero, checkDateWritable,
   parseEcriture, checkDates, snapshot,
-  resultatParPoste, soldesComptes, nonRegles, controles, rapport,
+  resultatParPoste, soldesComptes, nonRegles, controles, rapport, rapportEdition, repartitionEditions, suiviModules, SPONSOR_STATUTS,
 };

@@ -28,6 +28,11 @@
       <option value="">Tous les postes</option>
       {{#each postesOptions}}<option value="{{this.id}}">{{this.libelle}}</option>{{/each}}
     </select>
+    <select class="admin-input admin-input--select" id="cpFEdition" aria-label="Filtrer par édition">
+      <option value="">Toutes les éditions</option>
+      {{#each editionsOptions}}<option value="{{this.id}}">{{this.nom}}</option>{{/each}}
+      <option value="aucune">Sans édition (fonctionnement)</option>
+    </select>
     <select class="admin-input admin-input--select" id="cpFMois" aria-label="Filtrer par mois">
       <option value="">Tous les mois</option>
       {{#each mois}}<option value="{{this.value}}">{{this.label}}</option>{{/each}}
@@ -40,7 +45,7 @@
       <thead><tr><th scope="col">Pièce</th><th scope="col">Date</th><th scope="col">Écriture</th><th scope="col">Compte</th><th scope="col" class="cp-num">Montant</th><th scope="col">Statut</th></tr></thead>
       <tbody id="cpRows">
         {{#each ecritures}}
-        <tr data-recherche="{{this.recherche}}" data-sens="{{this.sens}}" data-statut="{{this.statutKey}}" data-poste="{{this.poste_id}}" data-mois="{{this.mois}}"
+        <tr data-recherche="{{this.recherche}}" data-sens="{{this.sens}}" data-statut="{{this.statutKey}}" data-poste="{{this.poste_id}}" data-edition="{{this.edition_id}}" data-mois="{{this.mois}}"
             data-justif="{{#if this.justificatif_fichier}}1{{/if}}" data-montant="{{this.montant}}"{{#if this.annulee}} class="cp-annulee"{{/if}}>
           <td data-label="Pièce" class="nowrap"><a class="dp-link" href="/admin/comptabilite/ecritures/{{this.id}}">{{this.piece}}</a></td>
           <td data-label="Date" class="nowrap">{{this.pieceFmt}}</td>

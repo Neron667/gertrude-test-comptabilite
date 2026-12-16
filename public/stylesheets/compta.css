@@ -60,3 +60,11 @@
   .cp-exercice { min-width: 0; width: 100%; }
   .cp-actions { justify-content: flex-start; margin-top: 0; }
 }
+
+/* État des comptes */
+.cp-etat .section-subtitle { display: flex; align-items: baseline; justify-content: space-between; gap: 12px; margin-top: 0; }
+.cp-etat-total { font-size: 18px; font-weight: 700; font-variant-numeric: tabular-nums; color: var(--text-heading); }
+.cp-etat-list dd { text-align: right; font-variant-numeric: tabular-nums; font-weight: 600; }
+.cp-etat-list dt a { color: inherit; text-decoration: underline; }
+.kpi-grid.cp-kpi-3 { grid-template-columns: repeat(3, minmax(0, 1fr)); }
+@media (max-width: 900px) { .kpi-grid.cp-kpi-3 { grid-template-columns: 1fr; } }

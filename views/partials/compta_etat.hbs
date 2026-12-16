@@ -1,0 +1,19 @@
+{{!-- État des comptes : ce qui reste à recevoir et à payer, journal et autres modules du site réunis --}}
+<div class="cp-columns cp-etat">
+  <section class="cp-card">
+    <h2 class="section-subtitle">Reste à recevoir <span class="cp-etat-total">{{resteARecevoirFmt}}</span></h2>
+    <dl class="page-info cp-etat-list">
+      <dt>Recettes à encaisser (journal)</dt><dd>{{creances}}</dd>
+      {{#if suivi.disponible.sponsors}}<dt><a href="/admin/sponsors">Sponsors en accord, non payés</a><br><span class="text-muted">{{suivi.sponsors.nbAccords}} sponsor{{#if (gt suivi.sponsors.nbAccords 1)}}s{{/if}}{{#if suivi.sponsors.sansMontant}} · {{suivi.sponsors.sansMontant}} sans montant{{/if}}</span></dt><dd>{{suivi.sponsors.accordFmt}}</dd>{{/if}}
+      {{#if suivi.disponible.demandes}}<dt><a href="/admin/depenses/paiements">Demandes de paiement en attente</a><br><span class="text-muted">{{suivi.demandes.aRecevoir.length}} demande{{#if (gt suivi.demandes.aRecevoir.length 1)}}s{{/if}}</span></dt><dd>{{suivi.demandes.totalARecevoirFmt}}</dd>{{/if}}
+    </dl>
+  </section>
+  <section class="cp-card">
+    <h2 class="section-subtitle">Reste à payer <span class="cp-etat-total">{{resteAPayerFmt}}</span></h2>
+    <dl class="page-info cp-etat-list">
+      <dt>Factures à payer (journal)</dt><dd>{{dettes}}</dd>
+      {{#if suivi.disponible.notes}}<dt><a href="/admin/depenses">Notes de frais à rembourser</a><br><span class="text-muted">{{suivi.notes.aRembourser.length}} note{{#if (gt suivi.notes.aRembourser.length 1)}}s{{/if}} · déjà remboursé : {{suivi.notes.totalRembourseFmt}}</span></dt><dd>{{suivi.notes.totalARembourserFmt}}</dd>{{/if}}
+    </dl>
+  </section>
+</div>
+<p class="page-sub fin-note">Sponsors, notes de frais et demandes de paiement viennent de leurs modules du site. Un montant aussi saisi dans le journal compte deux fois : à éviter jusqu'à la synchronisation automatique.</p>
