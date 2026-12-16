@@ -1,0 +1,17 @@
+.agenda-subscribe { padding: 4px 0 8px; }
+.agenda-subscribe .section-subtitle { margin-top: 0; }
+.agenda-link-row { display: flex; gap: 8px; max-width: 760px; }
+.agenda-link-row .admin-input { flex: 1; min-width: 0; font-size: 13px; }
+.agenda-apps { display: flex; flex-wrap: wrap; align-items: center; gap: 8px; margin: 10px 0 8px; }
+.agenda-date::first-letter { text-transform: uppercase; }
+.agenda-desc { margin: 4px 0 0; font-size: 13px; color: var(--text-muted); white-space: pre-line; overflow-wrap: anywhere; }
+.agenda-actions { white-space: nowrap; text-align: right; }
+.agenda-actions .row-menu { vertical-align: middle; }
+.agenda-check { display: flex; align-items: center; gap: 8px; font-size: 14px; color: var(--text-body); cursor: pointer; }
+.agenda-dates { display: grid; grid-template-columns: 1fr 1fr; gap: 12px; }
+
+@media (max-width: 560px) {
+  .agenda-link-row { flex-direction: column; }
+  .agenda-dates { grid-template-columns: 1fr; }
+  .agenda-actions { text-align: left; }
+}

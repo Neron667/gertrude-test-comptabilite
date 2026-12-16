@@ -1,0 +1,114 @@
+<link rel="stylesheet" href="/stylesheets/login.css?v={{buildId}}">
+<link rel="stylesheet" href="/stylesheets/register.css?v={{buildId}}">
+
+<div class="reg-page">
+  <div class="reg-colorstrip"></div>
+  <div class="reg-layout">
+    {{> auth_brand eyebrow=tr.auth.register_eyebrow}}
+
+    <div class="reg-form-panel">
+      <a href="/" class="reg-mobile-logo-wrap">
+        <img src="/images/logoheader3.png" alt="Gertrude Festival" class="reg-mobile-logo">
+      </a>
+
+      {{#if error}}<p class="login-error reg-alert" role="alert">{{error}}</p>{{/if}}
+      {{#if (eq redirect '/billets')}}<p class="login-context reg-alert">🎟️ {{tr.auth.register_context}}</p>{{/if}}
+
+      <div class="reg-card">
+        <div class="reg-card-header">
+          <h1 class="reg-card-title">{{tr.auth.register_title}}</h1>
+        </div>
+
+        <form class="reg-form" action="/auth/register" method="POST" id="registerForm" data-check-required>
+          {{#if invite}}<input type="hidden" name="invite" value="{{invite}}">{{/if}}
+          <input type="hidden" name="redirect" value="{{redirect}}">
+
+          <div class="reg-row">
+            <div class="reg-field">
+              <label for="reg-full-name">{{tr.auth.full_name}}</label>
+              <input type="text" id="reg-full-name" name="full_name" value="{{form.full_name}}" placeholder="Jules Janssens" required maxlength="100" autocomplete="name">
+            </div>
+            <div class="reg-field">
+              <label for="reg-username">{{tr.auth.username}} *</label>
+              <input type="text" id="reg-username" name="username" value="{{form.username}}" placeholder="jjanssens" required minlength="3" maxlength="30" pattern="[a-zA-Z0-9._\-]{3,30}" title="{{tr.auth.username_hint}}" autocomplete="username" autocapitalize="none" autocorrect="off" spellcheck="false">
+            </div>
+          </div>
+
+          <div class="reg-field">
+            <label for="reg-email">{{tr.auth.email}}</label>
+            <input type="email" id="reg-email" name="email" value="{{form.email}}" placeholder="jules@email.com" required maxlength="255" autocomplete="email"{{#if inviteEmail}} readonly{{/if}}>
+          </div>
+
+          <div class="reg-row">
+            <div class="reg-field">
+              <label for="reg-phone">{{tr.auth.phone}}</label>
+              <input type="tel" id="reg-phone" name="phone" value="{{form.phone}}" placeholder="+32 4xx xxx xxx" maxlength="30" autocomplete="tel">
+            </div>
+            <div class="reg-field">
+              <label for="reg-password">{{tr.auth.password}} *</label>
+              <div class="reg-password-wrap">
+                <input type="password" id="reg-password" name="password" placeholder="••••••••" required minlength="8" autocomplete="new-password">
+                <button type="button" class="reg-eye" data-password-toggle="reg-password" aria-label="{{tr.auth.show_password}}" tabindex="-1"></button>
+              </div>
+            </div>
+            <div class="pwd-rules" data-password-rules="reg-password">
+              <span class="pwd-rule" data-rule="len">{{tr.auth.rule_len}}</span>
+              <span class="pwd-rule" data-rule="upper">{{tr.auth.rule_upper}}</span>
+              <span class="pwd-rule" data-rule="digit">{{tr.auth.rule_digit}}</span>
+            </div>
+          </div>
+
+          <div class="reg-cgv" data-check-bar data-shake-target>
+            <label class="reg-cgv-label">
+              <input type="checkbox" name="cgv" required>
+              <span>{{tr.auth.cgv_accept}} <a href="/cgv" target="_blank" rel="noopener" class="reg-cgv-link">{{tr.auth.cgv_label}}</a> *</span>
+            </label>
+            <span class="reg-cgv-check">
+              <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.5" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true">
+                <circle cx="12" cy="12" r="10"/><polyline points="7 12 10.5 15.5 17 9"/>
+              </svg>
+            </span>
+          </div>
+
+          <div class="reg-cgv reg-cgv--newsletter" data-check-bar>
+            <label class="reg-cgv-label">
+              <input type="checkbox" name="newsletter"{{#if form.newsletter}} checked{{/if}}>
+              <span>{{tr.auth.newsletter_label}}</span>
+            </label>
+            <span class="reg-cgv-check">
+              <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.5" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true">
+                <circle cx="12" cy="12" r="10"/><polyline points="7 12 10.5 15.5 17 9"/>
+              </svg>
+            </span>
+          </div>
+
+          <button type="submit" class="reg-submit">{{tr.auth.register_btn}}</button>
+        </form>
+
+        <div class="reg-or"><span>{{tr.auth.or_separator}}</span></div>
+
+        <a class="reg-google" href="/auth/google?mode=signup{{#if redirect}}&redirect={{redirect}}{{/if}}">
+          {{> google_icon}}
+          <span>{{tr.auth.google_signup}}</span>
+        </a>
+
+        <p class="reg-login-link">
+          <a href="/auth/login{{#if redirect}}?redirect={{redirect}}{{/if}}">{{tr.auth.already_registered}}</a>
+        </p>
+      </div>
+    </div>
+  </div>
+</div>
+
+<script src="/javascripts/password-field.js?v={{buildId}}" defer></script>
+<script>
+  document.querySelectorAll('[data-check-bar]').forEach(bar => {
+    const box = bar.querySelector('input[type=checkbox]');
+    const sync = () => {
+      bar.classList.toggle('cgv-accepted', box.checked);
+      bar.querySelector('.reg-cgv-check').classList.toggle('visible', box.checked);
+    };
+    box.addEventListener('change', sync);
+    sync();
+  });
+</script>

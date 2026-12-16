@@ -1,0 +1,513 @@
+/* ===================================================
+   REGISTER — Gertrude Festival 2026
+   =================================================== */
+
+/* ── Page ── */
+.reg-page {
+  min-height: 100svh;
+  width: 100%;
+  display: flex;
+  flex-direction: column;
+  background:
+    linear-gradient(to bottom right, rgba(0,0,38,0.82) 0%, rgba(0,0,80,0.70) 100%),
+    url('/images/wallpaper.webp') center / cover no-repeat fixed;
+}
+
+/* ── Bande colorée ── */
+.reg-colorstrip {
+  height: 5px;
+  width: 100%;
+  flex-shrink: 0;
+  background: linear-gradient(to right,
+    #FFDE00 0%, #FFDE00 16.66%,
+    #FEC00E 16.66%, #FEC00E 33.33%,
+    #83F379 33.33%, #83F379 50%,
+    #2AC255 50%, #2AC255 66.66%,
+    #EF5CA1 66.66%, #EF5CA1 83.33%,
+    #ED0980 83.33%, #ED0980 100%
+  );
+}
+
+/* ── Layout deux colonnes ── */
+.reg-layout {
+  flex: 1;
+  display: flex;
+  align-items: stretch;
+}
+
+/* ── Panneau branding gauche ── */
+.reg-brand {
+  position: relative;
+  width: 38%;
+  flex-shrink: 0;
+  display: flex;
+  flex-direction: column;
+  align-items: flex-start;
+  justify-content: space-between;
+  padding: 40px 44px 52px;
+  overflow: hidden;
+}
+
+.reg-logo {
+  height: 110px;
+  width: auto;
+  position: relative;
+  z-index: 2;
+}
+
+.reg-brand-content {
+  position: relative;
+  z-index: 2;
+}
+
+.reg-brand-eyebrow {
+  font-family: 'Classica', 'Classica Bold', sans-serif;
+  font-size: 0.85rem;
+  color: #FFDE00;
+  letter-spacing: 3px;
+  text-transform: uppercase;
+  margin-bottom: 8px;
+  opacity: 0.9;
+}
+
+.reg-brand-date {
+  font-family: 'Classica', 'Classica Bold', sans-serif;
+  font-size: 0.72rem;
+  color: rgba(255, 255, 255, 0.45);
+  letter-spacing: 2.5px;
+  text-transform: uppercase;
+}
+
+.reg-brand-arches {
+  position: absolute;
+  bottom: -20px;
+  right: -40px;
+  width: 340px;
+  height: 340px;
+  z-index: 1;
+  pointer-events: none;
+}
+
+/* ── Panneau formulaire droit ── */
+.reg-form-panel {
+  flex: 1;
+  display: flex;
+  flex-direction: column;
+  align-items: center;
+  justify-content: center;
+  padding: 48px 40px;
+  gap: 16px;
+}
+
+.reg-alert {
+  max-width: 520px;
+  width: 100%;
+}
+
+/* ── Carte formulaire ── */
+.reg-card {
+  width: 100%;
+  max-width: 520px;
+  background: rgba(0, 0, 38, 0.55);
+  border: 1px solid rgba(255, 255, 255, 0.10);
+  border-radius: 20px;
+  backdrop-filter: blur(22px);
+  -webkit-backdrop-filter: blur(22px);
+  padding: 36px 40px 32px;
+  display: flex;
+  flex-direction: column;
+  gap: 22px;
+}
+
+/* ── En-tête carte ── */
+.reg-card-header {
+  text-align: center;
+  border-bottom: 1px solid rgba(255, 255, 255, 0.07);
+  padding-bottom: 20px;
+}
+
+.reg-card-title {
+  font-family: 'Classica Bold', 'Classica', sans-serif;
+  font-size: 1.55rem;
+  color: #FFFFFF;
+  letter-spacing: 1.5px;
+  margin: 0;
+}
+
+/* ── Formulaire ── */
+.reg-form {
+  display: flex;
+  flex-direction: column;
+  gap: 14px;
+}
+
+/* ── Ligne à deux colonnes ── */
+.reg-row {
+  display: grid;
+  grid-template-columns: 1fr 1fr;
+  gap: 12px;
+}
+
+/* ── Champ label + input ── */
+.reg-field {
+  display: flex;
+  flex-direction: column;
+  gap: 6px;
+}
+
+.reg-field label {
+  font-size: 0.72rem;
+  font-weight: 600;
+  color: rgba(255, 255, 255, 0.55);
+  letter-spacing: 1px;
+  text-transform: uppercase;
+  padding-left: 4px;
+}
+
+.reg-field input {
+  background: rgba(255, 255, 255, 0.10);
+  border: 1px solid rgba(255, 255, 255, 0.18);
+  border-radius: 10px;
+  padding: 12px 16px;
+  color: white;
+  font-size: 0.92rem;
+  font-family: 'Classica', sans-serif;
+  outline: none;
+  transition: background 0.2s, border-color 0.2s, box-shadow 0.2s;
+  backdrop-filter: blur(6px);
+  width: 100%;
+  box-sizing: border-box;
+}
+
+.reg-field input::placeholder {
+  color: rgba(255, 255, 255, 0.30);
+}
+
+.reg-field input:focus {
+  background: rgba(255, 255, 255, 0.15);
+  border-color: rgba(255, 222, 0, 0.50);
+  box-shadow: 0 0 0 3px rgba(255, 222, 0, 0.08);
+}
+
+/* ── Champ mot de passe avec œil ── */
+.reg-password-wrap {
+  position: relative;
+}
+
+.reg-password-wrap input {
+  padding-right: 44px;
+}
+
+.reg-eye {
+  position: absolute;
+  right: 12px;
+  top: 50%;
+  transform: translateY(-50%);
+  background: none;
+  border: none;
+  cursor: pointer;
+  color: rgba(255, 255, 255, 0.40);
+  padding: 0;
+  display: flex;
+  align-items: center;
+  transition: color 0.2s;
+}
+
+.reg-eye:hover { color: rgba(255, 255, 255, 0.75); }
+.reg-eye svg   { width: 18px; height: 18px; }
+
+/* ── Bouton s'inscrire ── */
+.reg-submit {
+  width: 100%;
+  padding: 14px 22px;
+  background: #FFDE00;
+  color: #000026;
+  border: none;
+  border-radius: 50px;
+  font-family: 'Classica Bold', 'Classica', sans-serif;
+  font-size: 1rem;
+  font-weight: 700;
+  letter-spacing: 2px;
+  cursor: pointer;
+  transition: background 0.2s, transform 0.15s, box-shadow 0.2s;
+  margin-top: 4px;
+}
+
+.reg-submit:hover {
+  background: #FEC00E;
+  transform: translateY(-1px);
+  box-shadow: 0 6px 24px rgba(255, 222, 0, 0.25);
+}
+
+.reg-submit:active {
+  transform: translateY(0);
+}
+
+/* ── Séparateur « ou » ── */
+.reg-or {
+  display: flex;
+  align-items: center;
+  gap: 12px;
+  margin: 16px 0 4px;
+  color: rgba(255, 255, 255, 0.35);
+  font-size: 0.78rem;
+  letter-spacing: 1px;
+  text-transform: uppercase;
+}
+.reg-or::before,
+.reg-or::after {
+  content: "";
+  flex: 1;
+  height: 1px;
+  background: rgba(255, 255, 255, 0.10);
+}
+
+/* ── Bouton Google ── */
+.reg-google {
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  gap: 10px;
+  width: 100%;
+  padding: 13px 22px;
+  background: #fff;
+  color: #1f1f1f;
+  border: 1px solid rgba(0, 0, 0, 0.08);
+  border-radius: 50px;
+  font-family: 'Classica', sans-serif;
+  font-size: 0.95rem;
+  font-weight: 600;
+  text-decoration: none;
+  transition: background 0.2s, transform 0.15s, box-shadow 0.2s;
+}
+.reg-google:hover {
+  background: #f4f4f4;
+  transform: translateY(-1px);
+  box-shadow: 0 6px 24px rgba(0, 0, 0, 0.18);
+}
+.reg-google:active {
+  transform: translateY(0);
+}
+.reg-google svg {
+  flex-shrink: 0;
+}
+
+/* ── Lien déjà inscrit ── */
+.reg-login-link {
+  text-align: center;
+  font-size: 0.82rem;
+  color: rgba(255, 255, 255, 0.40);
+  border-top: 1px solid rgba(255, 255, 255, 0.07);
+  padding-top: 16px;
+}
+
+.reg-login-link a {
+  color: rgba(255, 255, 255, 0.65);
+  text-decoration: underline;
+  text-underline-offset: 3px;
+  transition: color 0.2s;
+}
+
+.reg-login-link a:hover {
+  color: #FFDE00;
+}
+
+/* ── Shake sur les inputs ── */
+.reg-field input.cgv-shake {
+  animation: regCgvShake 0.5s ease;
+  border-color: #ED0980 !important;
+  background: rgba(237, 9, 128, 0.1) !important;
+  box-shadow: 0 0 0 3px rgba(237, 9, 128, 0.12) !important;
+}
+
+/* ── Logo mobile — caché par défaut, visible sans panneau brand ── */
+.reg-mobile-logo-wrap {
+  display: none;
+  text-align: center;
+}
+
+.reg-mobile-logo {
+  height: 90px;
+  width: auto;
+}
+
+/* ════════════════════════════════════════
+   TABLET (≤ 960px) — iPad, iPad Pro
+   ════════════════════════════════════════ */
+@media (max-width: 960px) {
+
+  /* iOS ne supporte pas fixed sur les bg — évite le bug de scroll */
+  .reg-page {
+    background-attachment: scroll;
+  }
+
+  .reg-brand {
+    display: none;
+  }
+
+  .reg-layout {
+    justify-content: center;
+  }
+
+  .reg-form-panel {
+    width: 100%;
+    max-width: 600px;
+    padding: 40px 32px 56px;
+    justify-content: center;
+    margin: 0 auto;
+  }
+
+  .reg-mobile-logo-wrap {
+    display: block;
+  }
+
+  .reg-card {
+    max-width: 100%;
+  }
+
+  .reg-alert {
+    max-width: 100%;
+  }
+}
+
+/* ════════════════════════════════════════
+   MOBILE (≤ 600px) — Téléphones
+   ════════════════════════════════════════ */
+@media (max-width: 600px) {
+
+  .reg-page {
+    background-attachment: scroll;
+  }
+
+  .reg-mobile-logo {
+    height: 64px;
+  }
+
+  /* Groupe logo + carte centré verticalement, gouttières latérales et marge
+     basse tenant compte de l'encoche (safe-area) */
+  .reg-form-panel {
+    padding: 24px clamp(16px, 5vw, 24px) calc(40px + env(safe-area-inset-bottom));
+    justify-content: center;
+    gap: 18px;
+  }
+
+  /* Vraie carte flottante : coins arrondis, contour et ombre nets */
+  .reg-card {
+    max-width: 440px;
+    border-radius: 20px;
+    border: 1px solid rgba(255, 255, 255, 0.12);
+    padding: 26px 22px 28px;
+    background: rgba(0, 0, 26, 0.80);
+    backdrop-filter: blur(16px);
+    -webkit-backdrop-filter: blur(16px);
+    box-shadow: 0 16px 48px rgba(0, 0, 0, 0.42);
+    gap: 18px;
+  }
+
+  .reg-card-title {
+    font-size: 1.35rem;
+  }
+
+  /* Toujours une seule colonne sur mobile */
+  .reg-row {
+    grid-template-columns: 1fr;
+    gap: 18px;
+  }
+
+  /* font-size 16px — empêche le zoom automatique sur iOS/Safari */
+  .reg-field input {
+    font-size: 16px;
+    padding: 14px 16px;
+    border-radius: 12px;
+  }
+
+  .reg-password-wrap input {
+    padding-right: 48px;
+  }
+
+  /* Touch target confortable */
+  .reg-eye {
+    right: 14px;
+    padding: 8px;
+  }
+
+  .reg-submit {
+    padding: 16px 22px;
+    font-size: 1rem;
+    min-height: 52px;
+    border-radius: 14px;
+  }
+
+  .reg-cgv-label {
+    font-size: 0.8rem;
+  }
+
+  .reg-login-link {
+    font-size: 0.85rem;
+    padding-top: 14px;
+  }
+}
+
+/* ── Indicateur de complexité mot de passe ── */
+.pwd-rules {
+  display: none;
+  flex-wrap: wrap;
+  gap: 5px;
+  margin-top: 4px;
+}
+.pwd-rules.visible { display: flex; }
+.pwd-rule {
+  font-size: 0.67rem;
+  padding: 3px 9px;
+  border-radius: 20px;
+  background: rgba(255,255,255,0.07);
+  color: rgba(255,255,255,0.40);
+  border: 1px solid rgba(255,255,255,0.10);
+  transition: background 0.2s, color 0.2s, border-color 0.2s;
+  letter-spacing: 0.4px;
+}
+.pwd-rule.ok {
+  background: rgba(0,200,100,0.13);
+  color: #4ade80;
+  border-color: rgba(0,200,100,0.28);
+}
+.pwd-rule.ko {
+  background: rgba(255,80,80,0.10);
+  color: #f87171;
+  border-color: rgba(255,80,80,0.22);
+}
+
+/* ── Page d'attente de vérification ── */
+.vp-icon { font-size: 2.8rem; text-align: center; margin-bottom: .75rem; }
+.vp-title { text-align: center; }
+.vp-email-display { font-size: .95rem; color: rgba(255,255,255,0.55); margin: 0 0 1.5rem; line-height: 1.6; text-align: center; }
+.vp-email-display strong { color: #fff; overflow-wrap: anywhere; }
+.vp-actions { display: flex; flex-direction: column; gap: 10px; }
+.vp-resend-btn {
+  width: 100%; padding: 13px 22px; background: #FFDE00; color: #000026; border: none; border-radius: 50px;
+  font-family: 'Classica Bold', 'Classica', sans-serif; font-size: .95rem; font-weight: 700; letter-spacing: 1.5px;
+  cursor: pointer; transition: background .2s, opacity .2s;
+}
+.vp-resend-btn:disabled { opacity: .45; cursor: not-allowed; }
+.vp-resend-btn:not(:disabled):hover { background: #FEC00E; }
+.vp-resend-feedback { font-size: .82rem; text-align: center; min-height: 1.2em; color: #4ade80; margin: 0; }
+.vp-resend-feedback.err { color: #f87171; }
+.vp-change-toggle {
+  background: none; border: none; color: rgba(255,255,255,0.55); font-size: .82rem; cursor: pointer;
+  text-decoration: underline; padding: 4px 0; text-align: center; transition: color .2s;
+}
+.vp-change-toggle:hover { color: rgba(255,255,255,0.85); }
+.vp-change-form { display: none; margin-top: 6px; }
+.vp-change-form.open { display: block; }
+.vp-change-form .reg-field { margin-bottom: 10px; }
+.vp-change-submit {
+  width: 100%; padding: 11px 22px; background: transparent; color: #fff; border: 1px solid rgba(255,255,255,0.25);
+  border-radius: 50px; font-family: 'Classica', sans-serif; font-size: .9rem; cursor: pointer; transition: border-color .2s, color .2s;
+}
+.vp-change-submit:hover { border-color: #FFDE00; color: #FFDE00; }
+.vp-hint { font-size: .78rem; color: rgba(255,255,255,0.45); text-align: center; margin-top: .75rem; }
+
+/* ── Compléments des pages de compte ── */
+.reg-card-intro { font-size: .9rem; color: rgba(255,255,255,0.6); margin: 0 0 1.25rem; line-height: 1.5; }
+.reg-login-link--spaced { margin-top: 1.5rem; }
+.reg-alert-link { color: #000026; font-weight: 600; }

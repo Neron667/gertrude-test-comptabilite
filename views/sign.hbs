@@ -1,0 +1,95 @@
+<link rel="stylesheet" href="/stylesheets/pdf-pages.css?v={{buildId}}">
+<link rel="stylesheet" href="/stylesheets/filefield.css?v={{buildId}}">
+<link rel="stylesheet" href="/stylesheets/sign.css?v={{buildId}}">
+
+<header class="sign-header">
+  <img src="/images/logoheader3.png" alt="Gertrude Festival">
+  <nav class="sign-lang" aria-label="Langue">
+    <a href="?lang=fr"{{#if (eq lang 'fr')}} aria-current="true"{{/if}}>FR</a>
+    <a href="?lang=en"{{#if (eq lang 'en')}} aria-current="true"{{/if}}>EN</a>
+  </nav>
+</header>
+
+{{#if unavailable}}
+  <main class="sign-main sign-main--narrow">
+    <h1 class="sign-title">{{tr.sign.unavailable_title}}</h1>
+    <p class="sign-doc-name">{{titre}}</p>
+    <p class="sign-notice">{{unavailableMessage}}</p>
+  </main>
+{{else}}
+  <main class="sign-main">
+    <h1 class="sign-title">{{titre}}</h1>
+    <p class="sign-meta" id="signMeta" data-by="{{senderName}}" data-signer="{{signerName}}" data-date="{{expiresAt}}" data-show-date="{{canSign}}"></p>
+    {{#if message}}<p class="sign-message">{{message}}</p>{{/if}}
+
+    {{#if isWaiting}}
+      <div class="sign-notice sign-notice--ok">
+        <strong>{{tr.sign.waiting_title}}</strong>
+        <span>{{tr.sign.waiting_text}}</span>
+      </div>
+    {{/if}}
+    {{#if isCompleted}}
+      <div class="sign-notice sign-notice--ok">
+        <strong>{{tr.sign.completed_title}}</strong>
+        <span>{{tr.sign.completed_text}}</span>
+        <a class="sign-btn sign-btn--primary" href="/signer/{{token}}/signed.pdf">{{tr.sign.download}}</a>
+        <a class="sign-link" href="/verifier">{{tr.sign.verify_link}}</a>
+      </div>
+    {{/if}}
+
+    <p class="sign-status" id="signStatus" role="status">{{tr.sign.loading}}</p>
+    <div class="sign-pages" id="signPages"></div>
+  </main>
+
+  {{#if canSign}}
+    <div class="sign-bar">
+      <span class="sign-bar-text" id="signRemaining"></span>
+      <div class="sign-bar-actions">
+        <button type="button" class="sign-btn sign-btn--ghost" id="signGoToField">{{tr.sign.see_field}}</button>
+        <button type="button" class="sign-btn sign-btn--primary" id="signOpen">{{tr.sign.sign_btn}}</button>
+      </div>
+    </div>
+
+    <dialog class="sign-modal" id="signModal" aria-labelledby="signModalTitle">
+      <form method="dialog" class="sign-modal-form" id="signForm">
+        <h2 class="sign-modal-title" id="signModalTitle">{{tr.sign.modal_title}}</h2>
+        <div class="sign-tabs" role="tablist">
+          <button type="button" role="tab" class="sign-tab" data-mode="draw" aria-selected="true">{{tr.sign.tab_draw}}</button>
+          <button type="button" role="tab" class="sign-tab" data-mode="type" aria-selected="false">{{tr.sign.tab_type}}</button>
+          <button type="button" role="tab" class="sign-tab" data-mode="import" aria-selected="false">{{tr.sign.tab_import}}</button>
+        </div>
+        <div class="sign-pane" id="signPaneDraw">
+          <canvas class="sign-pad" id="signPad" aria-label="{{tr.sign.draw_hint}}"></canvas>
+          <div class="sign-pad-foot">
+            <span>{{tr.sign.draw_hint}}</span>
+            <button type="button" class="sign-link" id="signClear">{{tr.sign.clear}}</button>
+          </div>
+        </div>
+        <div class="sign-pane" id="signPaneType" hidden>
+          <label class="sign-label" for="signTyped">{{tr.sign.type_label}}</label>
+          <input class="sign-input" id="signTyped" type="text" maxlength="80" autocomplete="name">
+          <div class="sign-typed-preview" id="signTypedPreview" aria-hidden="true"></div>
+        </div>
+        <div class="sign-pane" id="signPaneImport" hidden>
+          <input id="signImport" type="file" accept="image/png,image/jpeg,image/webp" aria-label="{{tr.sign.import_label}}" data-filefield="{{tr.sign.import_label}}">
+          <p class="sign-import-hint">{{tr.sign.import_hint}}</p>
+          <img class="sign-import-preview" id="signImportPreview" alt="" hidden>
+        </div>
+        <label class="sign-consent">
+          <input type="checkbox" id="signConsent">
+          <span>{{tr.sign.consent}}</span>
+        </label>
+        <p class="sign-error" id="signError" role="alert" hidden></p>
+        <div class="sign-modal-actions">
+          <button type="button" class="sign-btn sign-btn--ghost" id="signCancel">{{tr.sign.cancel}}</button>
+          <button type="submit" class="sign-btn sign-btn--primary" id="signSubmit">{{tr.sign.confirm}}</button>
+        </div>
+      </form>
+    </dialog>
+  {{/if}}
+
+  <script>window.gfSignPage = {{{safeJson payload}}};</script>
+  <script src="/javascripts/filefield.js?v={{buildId}}"></script>
+  <script src="/javascripts/pdf-pages.js?v={{buildId}}"></script>
+  <script src="/javascripts/signature-sign.js?v={{buildId}}"></script>
+{{/if}}

@@ -1,0 +1,203 @@
+<link rel="stylesheet" href="/stylesheets/merci.css?v={{buildId}}">
+
+<div class="merci-hero">
+  <div class="merci-arches" aria-hidden="true">
+    <svg viewBox="0 0 1440 560" preserveAspectRatio="xMidYMax slice" xmlns="http://www.w3.org/2000/svg">
+      <ellipse cx="720" cy="700" rx="1060" ry="760" fill="#000026"/>
+      <ellipse cx="720" cy="700" rx="870"  ry="630" fill="#00007C"/>
+      <ellipse cx="720" cy="700" rx="690"  ry="510" fill="#2AC255"/>
+      <ellipse cx="720" cy="700" rx="520"  ry="400" fill="#83F379"/>
+      <ellipse cx="720" cy="700" rx="360"  ry="290" fill="#FFDE00"/>
+      <ellipse cx="720" cy="700" rx="210"  ry="190" fill="#FEC00E"/>
+    </svg>
+  </div>
+
+  <div class="merci-hero-content">
+    <div class="merci-check" aria-hidden="true">
+      <svg viewBox="0 0 72 72" fill="none">
+        <circle class="merci-check-circle" cx="36" cy="36" r="33" stroke="#2AC255" stroke-width="4"/>
+        <path class="merci-check-mark" d="M22 37.5 L31.5 47 L50 26" stroke="#2AC255" stroke-width="5" stroke-linecap="round" stroke-linejoin="round"/>
+      </svg>
+    </div>
+    <p class="merci-eyebrow">{{tr.merci.eyebrow}}</p>
+    <h1 class="merci-title">{{tr.merci.title}}</h1>
+    <p class="merci-sub">{{tr.merci.sub}}</p>
+  </div>
+</div>
+
+<section class="merci-section">
+  <div class="merci-grid">
+
+    <div class="merci-card">
+      <div class="merci-card-head">
+        <span class="merci-card-label">{{tr.merci.summary}}</span>
+        <span class="merci-card-ref">{{tr.merci.order}} #{{orderRef}}</span>
+      </div>
+
+      <ul class="merci-lines">
+        {{#each items}}
+        <li class="merci-line">
+          <span class="merci-line-name">{{this.nom}} <em>× {{this.qty}}</em></span>
+          <span class="merci-line-price">{{this.sousTotal}} €</span>
+        </li>
+        {{/each}}
+      </ul>
+
+      {{#if reduction}}
+      <div class="merci-line merci-line--discount">
+        <span>{{tr.merci.discount}}{{#if promoCode}} · {{promoCode}}{{/if}}</span>
+        <span>−{{reduction}} €</span>
+      </div>
+      {{/if}}
+
+      <div class="merci-perf" aria-hidden="true"></div>
+
+      <div class="merci-total">
+        <span class="merci-total-label">{{tr.merci.total_paid}}</span>
+        <span class="merci-total-amount">{{totalPaye}} €</span>
+      </div>
+    </div>
+
+    <div class="merci-side">
+      <ol class="merci-steps">
+        <li class="merci-step done">
+          <span class="merci-step-dot">
+            <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="3" stroke-linecap="round" stroke-linejoin="round"><polyline points="5 13 10 18 19 7"/></svg>
+          </span>
+          <div class="merci-step-text">
+            <strong>{{tr.merci.step_payment}}</strong>
+            <small>{{totalPaye}} € · {{tr.merci.order}} #{{orderRef}}</small>
+          </div>
+        </li>
+        <li class="merci-step pending" id="stepTickets">
+          <span class="merci-step-dot">
+            <svg class="step-check" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="3" stroke-linecap="round" stroke-linejoin="round"><polyline points="5 13 10 18 19 7"/></svg>
+            <svg class="step-cross" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="3" stroke-linecap="round" stroke-linejoin="round"><path d="M7 7l10 10M17 7L7 17"/></svg>
+            <span class="step-spinner" aria-hidden="true"></span>
+          </span>
+          <div class="merci-step-text">
+            <strong>{{tr.merci.step_tickets}}</strong>
+            <small id="stepTicketsNote">{{tr.merci.generating}}</small>
+          </div>
+        </li>
+        <li class="merci-step" id="stepEmail">
+          <span class="merci-step-dot">
+            <svg class="step-check" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="3" stroke-linecap="round" stroke-linejoin="round"><polyline points="5 13 10 18 19 7"/></svg>
+            <svg class="step-cross" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="3" stroke-linecap="round" stroke-linejoin="round"><path d="M7 7l10 10M17 7L7 17"/></svg>
+            <span class="step-spinner" aria-hidden="true"></span>
+          </span>
+          <div class="merci-step-text">
+            <strong>{{tr.merci.step_email}}</strong>
+            <small id="stepEmailNote">{{tr.merci.email_to}} <b>{{email}}</b></small>
+          </div>
+        </li>
+      </ol>
+
+      <div class="merci-tickets" id="merciTickets" style="display:none;">
+        <h2 class="merci-tickets-title">{{tr.merci.tickets_title}}</h2>
+        <ul class="merci-tickets-list" id="merciTicketsList"></ul>
+      </div>
+
+      <p class="merci-note" id="merciNote" style="display:none;"></p>
+
+      <div class="merci-actions">
+        <a href="/billets" class="merci-btn merci-btn--primary">{{tr.merci.see_tickets}}</a>
+        <a href="/" class="merci-btn merci-btn--secondary">{{tr.merci.back_home}}</a>
+      </div>
+
+      <p class="merci-help">{{tr.merci.help}} <a href="mailto:info@gertrudefestival.be">{{tr.merci.contact}}</a></p>
+    </div>
+
+  </div>
+</section>
+
+<script>
+  (function () {
+    const sessionId     = {{{safeJson sessionId}}};
+    const DOWNLOAD      = {{{safeJson tr.merci.download}}};
+    const SLOW_NOTE     = {{{safeJson tr.merci.slow_note}}};
+    const LOGIN_NOTE    = {{{safeJson tr.merci.login_note}}};
+    const EMAIL_FAIL    = {{{safeJson tr.merci.email_fail}}};
+    const EMAIL_UNKNOWN = {{{safeJson tr.merci.email_unknown}}};
+
+    function esc(s) {
+      return String(s ?? '').replace(/[&<>"']/g, c => ({ '&':'&amp;', '<':'&lt;', '>':'&gt;', '"':'&quot;', "'":'&#39;' }[c]));
+    }
+
+    const stepTickets = document.getElementById('stepTickets');
+    const stepEmail   = document.getElementById('stepEmail');
+    const noteEl      = document.getElementById('merciNote');
+
+    function setState(step, state) {
+      step.classList.remove('pending', 'done', 'fail');
+      if (state) step.classList.add(state);
+    }
+
+    let ticketsShown = false;
+    function showTickets(tickets) {
+      ticketsShown = true;
+      setState(stepTickets, 'done');
+      document.getElementById('stepTicketsNote').textContent =
+        tickets.length + ' billet' + (tickets.length > 1 ? 's' : '');
+
+      const list = document.getElementById('merciTicketsList');
+      list.innerHTML = tickets.map(t => `
+        <li class="merci-ticket">
+          <div class="merci-ticket-info">
+            <span class="merci-ticket-name">${esc(t.nom)}</span>
+            <span class="merci-ticket-code">${esc(t.code_unique)}</span>
+          </div>
+          <a class="merci-ticket-dl" href="/billets/download/${encodeURIComponent(t.code_unique)}">${esc(DOWNLOAD)}</a>
+        </li>
+      `).join('');
+      document.getElementById('merciTickets').style.display = 'block';
+    }
+
+    function showNote(text) {
+      noteEl.textContent = text;
+      noteEl.style.display = 'block';
+    }
+
+    let attempts = 0;
+    async function poll() {
+      attempts++;
+      try {
+        const res = await fetch('/billets/merci/status?session_id=' + encodeURIComponent(sessionId));
+        if (res.status === 401) {
+          setState(stepTickets, null);
+          setState(stepEmail, null);
+          showNote(LOGIN_NOTE);
+          return;
+        }
+        if (res.ok) {
+          const data = await res.json();
+          if (data.ready) {
+            if (!ticketsShown) showTickets(data.tickets);
+            if (data.email === true) {
+              setState(stepEmail, 'done');
+              return;
+            }
+            if (data.email === false) {
+              setState(stepEmail, 'fail');
+              showNote(EMAIL_FAIL);
+              return;
+            }
+            setState(stepEmail, 'pending');
+          }
+        }
+      } catch (_) {}
+
+      if (attempts < 24) {
+        setTimeout(poll, 2500);
+      } else if (!ticketsShown) {
+        setState(stepTickets, null);
+        showNote(SLOW_NOTE);
+      } else {
+        setState(stepEmail, null);
+        showNote(EMAIL_UNKNOWN);
+      }
+    }
+
+    document.addEventListener('DOMContentLoaded', poll);
+  })();
+</script>

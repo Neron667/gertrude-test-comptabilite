@@ -1,0 +1,142 @@
+/* Page « Sécurité du vote » (/vote/securite) : explication publique, schémas en HTML et CSS
+   pour qu'ils se traduisent et se réorganisent sur téléphone. Repose sur vote.css. */
+.secu { line-height: 1.55; }
+.secu p { margin: 0 0 12px; }
+.secu-lead { margin: 4px 0 22px; font-size: 1.08rem; color: #2a2f3d; }
+.secu-section { margin: 0 0 30px; }
+.secu-section .vote-h2 { display: flex; align-items: center; gap: 12px; margin-top: 34px; }
+.secu-num {
+  display: inline-grid; place-items: center; flex-shrink: 0;
+  width: 30px; height: 30px; border-radius: 50%;
+  background: #00007C; color: #FFDE00;
+  font-family: 'Roboto Flex', system-ui, sans-serif; font-size: .9rem; font-weight: 700;
+}
+
+.secu-ticks { display: grid; gap: 8px; margin: 0; padding: 0; list-style: none; }
+.secu-ticks li { position: relative; padding-left: 28px; }
+.secu-ticks li::before {
+  content: ''; position: absolute; left: 4px; top: .35em;
+  width: 12px; height: 7px;
+  border-left: 2.5px solid #1f9d4a; border-bottom: 2.5px solid #1f9d4a;
+  transform: rotate(-45deg);
+}
+
+/* Schéma : deux registres séparés */
+.secu-split { margin: 18px 0 20px; padding: 20px; background: #fff; border-radius: 10px; box-shadow: 0 1px 3px rgba(0, 0, 38, .08); }
+.secu-you {
+  width: max-content; max-width: 100%; margin: 0 auto;
+  padding: 10px 22px; border-radius: 999px;
+  background: #00007C; color: #fff; font-weight: 700;
+}
+.secu-fork { display: block; width: 100%; height: 34px; color: #9aa0ad; }
+.secu-branches { display: grid; grid-template-columns: 1fr auto 1fr; align-items: stretch; gap: 14px; }
+.secu-box { padding: 14px 16px; border: 2px solid #00007C; border-radius: 10px; background: #f6f7fc; }
+.secu-box--urn { border-color: #b8960b; background: #fffbe0; }
+.secu-box-title { margin: 0 0 8px; font-size: 1rem; color: #00007C; }
+.secu-box ul { margin: 0; padding: 0; list-style: none; display: grid; gap: 6px; font-size: .92rem; }
+.secu-box li { position: relative; padding-left: 22px; }
+.secu-box li::before { position: absolute; left: 0; top: 0; font-weight: 800; }
+.secu-box li.is-yes::before { content: '+'; color: #1f9d4a; }
+.secu-box li.is-no::before { content: '\2212'; color: #c62828; }
+.secu-wall {
+  display: grid; place-items: center; width: 124px;
+  background: repeating-linear-gradient(135deg, #c62828 0 6px, #fff 6px 12px);
+  border-radius: 8px;
+}
+.secu-wall span {
+  padding: 6px 8px; border-radius: 6px;
+  background: #fff; color: #9c1c1c;
+  font-size: .78rem; font-weight: 700; text-align: center; line-height: 1.25;
+}
+
+/* Reçu */
+.secu-receipt { margin: 8px 0 14px; }
+.secu-receipt span {
+  display: inline-block; padding: 10px 18px;
+  border: 2px dashed #14652c; border-radius: 8px; background: #effaf2;
+  color: #14652c; font-family: ui-monospace, SFMono-Regular, Menlo, Consolas, monospace;
+  font-size: 1.3rem; font-weight: 700; letter-spacing: .08em;
+}
+
+/* Schéma : du vote au procès-verbal */
+.secu-flow { position: relative; margin: 14px 0 0; padding: 0; list-style: none; counter-reset: secu-step; }
+.secu-flow::before { content: ''; position: absolute; left: 17px; top: 18px; bottom: 18px; width: 2px; background: #c9cde0; }
+.secu-flow li { position: relative; display: grid; gap: 2px; padding: 0 0 18px 54px; counter-increment: secu-step; }
+.secu-flow li:last-child { padding-bottom: 0; }
+.secu-flow li::before {
+  content: counter(secu-step);
+  position: absolute; left: 0; top: 0;
+  display: grid; place-items: center; width: 36px; height: 36px; border-radius: 50%;
+  background: #fff; border: 2px solid #00007C; color: #00007C; font-weight: 800;
+}
+.secu-flow li:nth-child(3)::before, .secu-flow li:nth-child(6)::before { background: #FFDE00; border-color: #000026; color: #000026; }
+.secu-flow strong { padding-top: 6px; color: #00007C; }
+.secu-flow span { color: #3a3f4b; font-size: .95rem; }
+
+/* Schéma : empreinte */
+.secu-hash { margin: 16px 0 0; padding: 18px; background: #fff; border-radius: 10px; box-shadow: 0 1px 3px rgba(0, 0, 38, .08); }
+.secu-hash-head, .secu-hash-row { display: grid; grid-template-columns: minmax(120px, 1fr) 84px minmax(0, 2.4fr); align-items: center; gap: 10px; }
+.secu-hash-head { margin-bottom: 8px; font-size: .78rem; font-weight: 700; color: #555b68; }
+.secu-hash-row + .secu-hash-row { margin-top: 10px; }
+.secu-hash code {
+  display: block; padding: 10px 12px; border-radius: 6px;
+  background: #f1f2f6; font-family: ui-monospace, SFMono-Regular, Menlo, Consolas, monospace; font-size: .82rem;
+}
+.secu-hash-in mark { padding: 0 3px; border-radius: 3px; background: #FFDE00; color: #000026; }
+.secu-hash-out { word-break: break-all; color: #00007C; }
+.secu-hash-arrow {
+  position: relative; padding-bottom: 8px; text-align: center;
+  font-size: .72rem; font-weight: 700; color: #555b68;
+}
+.secu-hash-arrow::after {
+  content: ''; position: absolute; left: 6px; right: 10px; bottom: 2px; height: 2px; background: #9aa0ad;
+}
+.secu-hash-arrow::before {
+  content: ''; position: absolute; right: 4px; bottom: -2px;
+  border: 5px solid transparent; border-left: 8px solid #9aa0ad;
+}
+.secu-hash figcaption { margin-top: 14px; font-size: .92rem; color: #2a2f3d; }
+
+/* Contrôles faits par le téléphone du membre */
+.secu-checks { display: grid; grid-template-columns: repeat(2, minmax(0, 1fr)); gap: 12px; margin: 14px 0 16px; padding: 0; list-style: none; }
+.secu-checks li {
+  display: grid; gap: 4px; padding: 14px 16px 14px 44px; position: relative;
+  background: #fff; border-radius: 10px; box-shadow: 0 1px 3px rgba(0, 0, 38, .08);
+}
+.secu-checks li::before { content: ''; position: absolute; left: 18px; top: 20px; width: 11px; height: 11px; border-radius: 50%; background: #1f9d4a; }
+.secu-checks strong { color: #00007C; }
+.secu-checks span { font-size: .92rem; color: #3a3f4b; }
+
+/* Qui voit quoi */
+.secu-table-wrap { overflow-x: auto; background: #fff; border-radius: 10px; box-shadow: 0 1px 3px rgba(0, 0, 38, .08); }
+.secu-table { width: 100%; border-collapse: collapse; font-size: .92rem; }
+.secu-table th, .secu-table td { padding: 11px 14px; text-align: left; border-bottom: 1px solid #eceef2; vertical-align: top; }
+.secu-table thead th { background: #00007C; color: #fff; font-weight: 700; }
+.secu-table tbody th { font-weight: 600; }
+.secu-table tr:last-child th, .secu-table tr:last-child td { border-bottom: none; }
+.secu-table td.is-no { color: #9c1c1c; font-weight: 700; }
+
+.secu-limits { margin: 0; padding-left: 20px; display: grid; gap: 8px; }
+.secu-doubt { border-left: 4px solid #FFDE00; }
+.secu-doubt ol { margin: 0 0 12px; padding-left: 20px; display: grid; gap: 4px; }
+
+@media (max-width: 640px) {
+  .secu-split { padding: 16px; }
+  .secu-fork { display: none; }
+  .secu-you { margin-bottom: 12px; }
+  .secu-branches { grid-template-columns: 1fr; gap: 10px; }
+  .secu-wall { width: auto; height: 44px; }
+  .secu-hash-head { display: none; }
+  .secu-hash-row { grid-template-columns: 1fr; gap: 4px; }
+  .secu-hash-row + .secu-hash-row { margin-top: 16px; }
+  .secu-hash-arrow { padding: 0 0 0 18px; text-align: left; }
+  .secu-hash-arrow::after { left: 6px; right: auto; top: 0; bottom: 0; width: 2px; height: auto; }
+  .secu-hash-arrow::before { left: 2px; right: auto; bottom: -6px; border: 5px solid transparent; border-top: 8px solid #9aa0ad; }
+  .secu-checks { grid-template-columns: 1fr; }
+  .secu-table thead { display: none; }
+  .secu-table tr { display: block; padding: 10px 0; border-bottom: 1px solid #eceef2; }
+  .secu-table tr:last-child { border-bottom: none; }
+  .secu-table th, .secu-table td { display: flex; justify-content: space-between; gap: 12px; padding: 4px 14px; border: none; }
+  .secu-table tbody th { color: #00007C; }
+  .secu-table td::before { content: attr(data-label); color: #555b68; font-weight: 400; }
+}

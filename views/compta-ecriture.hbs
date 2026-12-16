@@ -1,0 +1,128 @@
+{{> admin_theme}}
+<link rel="stylesheet" href="/stylesheets/admin.css?v={{buildId}}">
+<link rel="stylesheet" href="/stylesheets/filefield.css?v={{buildId}}">
+<link rel="stylesheet" href="/stylesheets/depenses.css?v={{buildId}}">
+<link rel="stylesheet" href="/stylesheets/compta.css?v={{buildId}}">
+
+<div class="admin-layout">
+{{> admin_sidebar active="comptabilite"}}
+<main class="admin-main admin-main--page" id="adminMain" tabindex="-1">
+<div class="jourj-page" id="cpPage" data-id="{{e.id}}" data-version="{{e.version}}">
+  <a class="page-back" href="/admin/comptabilite/journal"><svg class="ic" aria-hidden="true"><use href="#i-arrow-left"/></svg>Journal</a>
+  <div class="jourj-header">
+    <h1 class="jourj-title">{{e.piece}} · {{e.libelle}}</h1>
+    <span class="badge {{e.statutBadge}}">{{e.statutLabel}}</span>
+    {{#if e.modifiable}}
+    <div class="page-actions dp-head-actions">
+      <button type="button" class="btn btn-secondary" id="cpEdit">Modifier</button>
+      <div class="row-menu">
+        <button type="button" class="admin-icon-btn" data-row-menu aria-haspopup="true" aria-expanded="false" aria-label="Plus d'actions" title="Plus d'actions"><svg class="ic" aria-hidden="true"><use href="#i-ellipsis"/></svg></button>
+        <div class="row-menu-list" hidden><button type="button" class="row-menu-danger" id="cpCancel">Annuler l'écriture</button></div>
+      </div>
+    </div>
+    {{/if}}
+  </div>
+
+  {{#if e.annulee}}<p class="dp-notice cp-alert">Annulée le {{e.annulee_fmt}} par {{e.annulee_par_nom}}. Motif : {{e.motif_annulation}}. Elle reste au journal mais ne compte plus dans les totaux.</p>{{/if}}
+  {{#unless e.annulee}}{{#unless e.modifiable}}<p class="dp-notice cp-alert">L'exercice {{e.exercice_libelle}} est clôturé : cette écriture ne se modifie plus.</p>{{/unless}}{{/unless}}
+
+  <div class="dp-layout">
+    <section class="dp-card" aria-labelledby="cpInfoTitle">
+      <h2 class="section-subtitle" id="cpInfoTitle">{{e.sensLabel}}</h2>
+      <dl class="page-info">
+        <dt>Montant</dt><dd><strong>{{e.montantFmt}}</strong></dd>
+        {{#if e.estVirement}}
+        <dt>Depuis</dt><dd>{{e.compte_nom}}</dd>
+        <dt>Vers</dt><dd>{{e.compte_dest_nom}}</dd>
+        <dt>Date</dt><dd>{{e.pieceFmt}}</dd>
+        {{else}}
+        <dt>Poste</dt><dd>{{e.poste_libelle}} <span class="text-muted">· {{e.rubriqueLabel}}</span></dd>
+        {{#if e.tiers}}<dt>{{#if e.estRecette}}Payeur{{else}}Fournisseur{{/if}}</dt><dd>{{e.tiers}}</dd>{{/if}}
+        <dt>Date de la pièce</dt><dd>{{e.pieceFmt}}</dd>
+        <dt>{{#if e.estRecette}}Encaissée{{else}}Payée{{/if}}</dt><dd>{{#if e.regle}}le {{e.reglementFmt}} sur {{e.compte_nom}}{{else}}Non{{#if e.echeanceFmt}} · échéance {{e.echeanceFmt}}{{/if}}{{/if}}</dd>
+        {{#if e.edition_nom}}<dt>Édition</dt><dd>{{e.edition_nom}}</dd>{{/if}}
+        {{/if}}
+        {{#if e.reference}}<dt>Référence</dt><dd>{{e.reference}}</dd>{{/if}}
+        {{#if e.etiquette}}<dt>Étiquette</dt><dd>{{e.etiquette}}</dd>{{/if}}
+        <dt>Justificatif</dt><dd>{{#if e.justificatif_fichier}}<a href="/admin/comptabilite/ecritures/{{e.id}}/justificatif" target="_blank" rel="noopener">{{e.justificatif_nom}}</a>{{else}}Aucun{{/if}}</dd>
+        {{#if e.note}}<dt>Note</dt><dd class="dp-pre">{{e.note}}</dd>{{/if}}
+        <dt>Exercice</dt><dd>{{e.exercice_libelle}}</dd>
+        <dt>Saisie</dt><dd>{{e.cree_fmt}} par {{e.cree_par_nom}}</dd>
+        {{#if e.modifie_par_nom}}<dt>Dernière modification</dt><dd>{{e.modifie_fmt}} par {{e.modifie_par_nom}}</dd>{{/if}}
+      </dl>
+    </section>
+
+    <div class="dp-side">
+      {{#if e.modifiable}}{{#unless e.regle}}{{#unless e.estVirement}}
+      <section class="dp-card" aria-labelledby="cpPayTitle">
+        <h2 class="section-subtitle" id="cpPayTitle">{{#if e.estRecette}}Enregistrer l'encaissement{{else}}Enregistrer le paiement{{/if}}</h2>
+        <form id="cpPayForm" class="gf-modal-fields" novalidate>
+          <div class="dp-grid">
+            <div class="admin-field"><label class="admin-label" for="cpPayDate">Date</label><input class="admin-input" id="cpPayDate" name="date_reglement" type="date" max="{{today}}" value="{{today}}" required></div>
+            <div class="admin-field">
+              <label class="admin-label" for="cpPayCompte">Compte</label>
+              <select class="admin-input admin-input--select" id="cpPayCompte" name="compte_id" required>
+                {{#each comptesOptions}}{{#if this.actif}}<option value="{{this.id}}"{{#if this.selected}} selected{{/if}}>{{this.nom}}</option>{{/if}}{{/each}}
+              </select>
+            </div>
+            <div class="admin-field"><label class="admin-label" for="cpPayRef">Référence <span class="admin-label-opt">(optionnel)</span></label><input class="admin-input" id="cpPayRef" name="reference" type="text" maxlength="200" value="{{e.reference}}"></div>
+          </div>
+          <div class="dp-actions"><button type="submit" class="btn btn-primary" id="cpPaySave">{{#if e.estRecette}}Marquer comme encaissée{{else}}Marquer comme payée{{/if}}</button></div>
+        </form>
+      </section>
+      {{/unless}}{{/unless}}{{/if}}
+
+      <section class="dp-card" aria-labelledby="cpHistoTitle">
+        <h2 class="section-subtitle" id="cpHistoTitle">Historique</h2>
+        <ol class="cp-histo">
+          {{#each historique}}
+          <li>
+            <span class="cp-histo-head"><strong>{{this.actionLabel}}</strong> · {{this.quand}} · {{this.auteur_nom}}</span>
+            {{#if this.changes.length}}
+            <ul>{{#each this.changes}}<li>{{this.label}} : <span class="cp-histo-old">{{this.avant}}</span> → {{this.apres}}</li>{{/each}}</ul>
+            {{/if}}
+          </li>
+          {{/each}}
+        </ol>
+      </section>
+    </div>
+  </div>
+</div>
+</main>
+</div>
+
+{{#if e.modifiable}}
+<div id="cpModal" class="gf-modal-backdrop">
+  <div class="gf-modal cp-modal">
+    <button type="button" class="gf-modal-close" data-cp-close aria-label="Fermer"><svg class="ic" aria-hidden="true"><use href="#i-x"/></svg></button>
+    <h3>Modifier {{e.piece}}</h3>
+    <form id="cpForm" class="gf-modal-fields" novalidate data-action="/admin/comptabilite/ecritures/{{e.id}}" data-sens="{{e.sens}}">
+      {{> compta_ecriture_fields edit=true}}
+      <div class="gf-modal-actions">
+        <button type="button" class="btn btn-secondary" data-cp-close>Annuler</button>
+        <button type="submit" class="btn btn-primary" id="cpSave">Enregistrer</button>
+      </div>
+    </form>
+  </div>
+</div>
+
+<div id="cpCancelModal" class="gf-modal-backdrop">
+  <div class="gf-modal">
+    <button type="button" class="gf-modal-close" data-cp-close aria-label="Fermer"><svg class="ic" aria-hidden="true"><use href="#i-x"/></svg></button>
+    <h3>Annuler {{e.piece}}</h3>
+    <form id="cpCancelForm" class="gf-modal-fields" novalidate>
+      <p data-modal-description>L'écriture reste au journal avec son numéro, mais sort des totaux. Cette action ne se défait pas : pour la rétablir, il faudra la ressaisir.</p>
+      <div class="admin-field"><label class="admin-label" for="cpMotif">Motif</label><textarea class="admin-input" id="cpMotif" name="motif" rows="3" maxlength="1000" required placeholder="Ex. doublon de la pièce 2026-27/0012"></textarea></div>
+      <p class="gf-modal-err" id="cpCancelError" role="alert"></p>
+      <div class="gf-modal-actions">
+        <button type="button" class="btn btn-secondary" data-cp-close>Retour</button>
+        <button type="submit" class="btn btn-danger" id="cpCancelSave">Annuler l'écriture</button>
+      </div>
+    </form>
+  </div>
+</div>
+{{/if}}
+<datalist id="cpEtiquettes">{{#each etiquettes}}<option value="{{this}}">{{/each}}</datalist>
+
+<script src="/javascripts/filefield.js?v={{buildId}}"></script>
+<script src="/javascripts/compta.js?v={{buildId}}"></script>

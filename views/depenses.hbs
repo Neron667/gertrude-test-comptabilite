@@ -1,0 +1,82 @@
+{{> admin_theme}}
+<link rel="stylesheet" href="/stylesheets/admin.css?v={{buildId}}">
+<link rel="stylesheet" href="/stylesheets/filefield.css?v={{buildId}}">
+<link rel="stylesheet" href="/stylesheets/depenses.css?v={{buildId}}">
+
+<div class="admin-layout">
+{{> admin_sidebar active="depenses"}}
+<main class="admin-main admin-main--page" id="adminMain" tabindex="-1">
+<div class="jourj-page">
+  <div class="jourj-header">
+    <div>
+      <h1 class="jourj-title">Dépenses</h1>
+      <p class="page-sub">{{panel.edition.nom}}</p>
+    </div>
+    {{> depenses_tabs tab="depenses"}}
+    <div class="page-actions dp-head-actions">
+      <a class="btn btn-secondary" href="/admin/depenses/export"><svg class="ic" aria-hidden="true"><use href="#i-download"/></svg> Export comptable</a>
+      {{#unless panel.isArchive}}<button type="button" class="btn btn-primary" id="dpNew">Nouvelle dépense</button>{{/unless}}
+    </div>
+  </div>
+
+  <div class="kpi-grid">
+    <div class="kpi kpi--main"><span class="kpi-label">À rembourser</span><span class="kpi-value">{{aRembourserFmt}}</span><span class="kpi-note">{{aRembourserCount}} en attente</span></div>
+    <div class="kpi"><span class="kpi-label">Remboursé</span><span class="kpi-value">{{rembourseFmt}}</span></div>
+  </div>
+
+  <div class="page-filters dp-filters">
+    <input class="admin-input" id="dpSearch" type="search" placeholder="Numéro, objet, fournisseur, personne, référence" aria-label="Rechercher une dépense">
+    <select class="admin-input admin-input--select" id="dpStatut" aria-label="Filtrer par statut">
+      <option value="">Tous les statuts</option>
+      <option value="a_rembourser">À rembourser</option>
+      <option value="rembourse">Remboursé</option>
+      <option value="refuse">Refusé</option>
+    </select>
+    <select class="admin-input admin-input--select" id="dpOwner" aria-label="Filtrer par personne">
+      <option value="">Toutes les personnes</option>
+      <option value="mine">Mes dépenses</option>
+    </select>
+  </div>
+
+  {{#if depenses.length}}
+  <div class="admin-table-card">
+    <table class="admin-table admin-table--cards">
+      <thead><tr><th scope="col">Numéro</th><th scope="col">Date</th><th scope="col">Dépense</th><th scope="col">Demandeur</th><th scope="col">Montant</th><th scope="col">Statut</th></tr></thead>
+      <tbody id="dpRows">
+        {{#each depenses}}
+        <tr data-recherche="{{this.recherche}}" data-statut="{{this.statut}}" data-owner="{{#if this.mine}}mine{{/if}}">
+          <td data-label="Numéro"><a class="dp-link" href="/admin/depenses/{{this.id}}">{{this.numero}}</a></td>
+          <td data-label="Date" class="nowrap">{{this.dateFmt}}</td>
+          <td data-label="Dépense"><strong>{{this.objet}}</strong><br><span class="text-muted">{{this.fournisseur}} · {{this.categorie}}{{#unless this.justificatif_fichier}} · sans justificatif{{/unless}}</span></td>
+          <td data-label="Demandeur">{{this.demandeur_nom}}</td>
+          <td data-label="Montant" class="nowrap">{{this.montantFmt}}</td>
+          <td data-label="Statut"><span class="badge {{this.statutBadge}}">{{this.statutLabel}}</span>{{#if this.estRembourse}}<br><span class="text-muted">{{this.rembourseFmt}}</span>{{/if}}</td>
+        </tr>
+        {{/each}}
+      </tbody>
+    </table>
+    <p class="empty-state" id="dpNoMatch" hidden>Aucune dépense pour ces filtres.</p>
+  </div>
+  {{else}}
+    <div class="empty-state">Aucune dépense.</div>
+  {{/if}}
+</div>
+</main>
+</div>
+
+<div id="dpModal" class="gf-modal-backdrop">
+  <div class="gf-modal">
+    <button type="button" class="gf-modal-close" data-dp-close aria-label="Fermer"><svg class="ic" aria-hidden="true"><use href="#i-x"/></svg></button>
+    <h3>Nouvelle dépense</h3>
+    <form id="dpForm" class="gf-modal-fields" novalidate data-action="/admin/depenses" data-categories="{{#each categories}}{{this}}|{{/each}}">
+      {{> depense_fields today=today date=today titulaire=accountTitulaire iban=accountIban}}
+      <div class="gf-modal-actions">
+        <button type="button" class="btn btn-secondary" data-dp-close>Annuler</button>
+        <button type="submit" class="btn btn-primary" id="dpSave">Envoyer</button>
+      </div>
+    </form>
+  </div>
+</div>
+
+<script src="/javascripts/filefield.js?v={{buildId}}"></script>
+<script src="/javascripts/depenses.js?v={{buildId}}"></script>

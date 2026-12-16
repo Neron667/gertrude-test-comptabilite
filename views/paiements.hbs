@@ -1,0 +1,149 @@
+{{> admin_theme}}
+<link rel="stylesheet" href="/stylesheets/admin.css?v={{buildId}}">
+<link rel="stylesheet" href="/stylesheets/depenses.css?v={{buildId}}">
+
+<div class="admin-layout">
+{{> admin_sidebar active="depenses"}}
+<main class="admin-main admin-main--page" id="adminMain" tabindex="-1">
+<div class="jourj-page">
+  <div class="jourj-header">
+    <div>
+      <h1 class="jourj-title">Dépenses</h1>
+      <p class="page-sub">{{panel.edition.nom}}</p>
+    </div>
+    {{> depenses_tabs tab="paiements"}}
+    <div class="page-actions dp-head-actions">
+      <a class="btn btn-secondary" href="/admin/depenses/paiements/export"><svg class="ic" aria-hidden="true"><use href="#i-download"/></svg> Export comptable</a>
+      {{#unless panel.isArchive}}<button type="button" class="btn btn-primary" id="pyNew">Demander un paiement</button>{{/unless}}
+    </div>
+  </div>
+
+  {{#if aMoi.length}}
+  <h2 class="section-subtitle">Paiements à effectuer</h2>
+  <div class="py-mine">
+    {{#each aMoi}}
+    <section class="dp-card">
+      <div class="py-mine-head"><strong>{{this.objet}}</strong><span class="badge {{this.statutBadge}}">{{this.statutLabel}}</span></div>
+      {{#if this.note}}<p class="dp-pre py-note">{{this.note}}</p>{{/if}}
+      {{#if this.ibanAutre}}<p class="dp-notice py-note">IBAN différent de celui de l'ASBL, propre à cette demande.</p>{{/if}}
+      <dl class="page-info dp-copy-list">
+        <dt>Bénéficiaire</dt><dd><span>{{this.beneficiaire}}</span><button type="button" class="dp-copy" data-copy="{{this.beneficiaire}}" aria-label="Copier le bénéficiaire">Copier</button></dd>
+        <dt>IBAN</dt><dd><span>{{this.ibanFmt}}</span><button type="button" class="dp-copy" data-copy="{{this.iban}}" aria-label="Copier l'IBAN">Copier</button></dd>
+        <dt>Montant</dt><dd><span>{{this.montantFmt}}</span><button type="button" class="dp-copy" data-copy="{{this.montant}}" aria-label="Copier le montant">Copier</button></dd>
+        <dt>Communication</dt><dd><span>{{this.communication}}</span><button type="button" class="dp-copy" data-copy="{{this.communication}}" aria-label="Copier la communication">Copier</button></dd>
+        {{#if this.echeanceFmt}}<dt>Échéance</dt><dd>{{this.echeanceFmt}}</dd>{{/if}}
+      </dl>
+      {{#if this.aPayer}}<div class="dp-actions"><button type="button" class="btn btn-primary btn-sm" data-py-action="paye" data-id="{{this.id}}">Déclarer comme payé</button></div>{{/if}}
+    </section>
+    {{/each}}
+  </div>
+  {{/if}}
+
+  <div class="kpi-grid py-kpis">
+    <div class="kpi kpi--main"><span class="kpi-label">À recevoir</span><span class="kpi-value">{{aRecevoirFmt}}</span><span class="kpi-note">{{aRecevoirCount}} en attente</span></div>
+    <div class="kpi"><span class="kpi-label">Reçu</span><span class="kpi-value">{{recuFmt}}</span></div>
+  </div>
+
+  <div class="page-filters dp-filters">
+    <input class="admin-input" id="pySearch" type="search" placeholder="Numéro, objet, personne, référence" aria-label="Rechercher une demande">
+    <select class="admin-input admin-input--select" id="pyStatut" aria-label="Filtrer par statut">
+      <option value="">Tous les statuts</option>
+      <option value="a_payer">À payer</option>
+      <option value="declare_paye">Paiement déclaré</option>
+      <option value="recu">Reçu</option>
+      <option value="annule">Annulé</option>
+    </select>
+  </div>
+
+  {{#if demandes.length}}
+  <div class="admin-table-card">
+    <table class="admin-table admin-table--cards">
+      <thead><tr><th scope="col">Numéro</th><th scope="col">Objet</th><th scope="col">Personne</th><th scope="col">Montant</th><th scope="col">Échéance</th><th scope="col">Statut</th><th scope="col"></th></tr></thead>
+      <tbody id="pyRows">
+        {{#each demandes}}
+        <tr data-recherche="{{this.recherche}}" data-statut="{{this.statut}}">
+          <td data-label="Numéro" class="nowrap"><strong>{{this.numero}}</strong></td>
+          <td data-label="Objet">{{this.objet}}<br><span class="text-muted">Par {{this.demandeur_nom}}, le {{this.cree_fmt}}</span>{{#if this.ibanAutre}}<br><span class="badge badge-pending">Autre IBAN que celui de l'ASBL</span> <span class="text-muted nowrap">{{this.ibanFmt}}</span>{{/if}}</td>
+          <td data-label="Personne">{{this.destinataire_nom}}<br><span class="text-muted">{{this.destinataire_email}}</span>{{#if this.emailEchec}}<br><span class="page-late">Email non envoyé</span>{{/if}}</td>
+          <td data-label="Montant" class="nowrap">{{this.montantFmt}}</td>
+          <td data-label="Échéance" class="nowrap">{{#if this.echeanceFmt}}<span class="{{#if this.en_retard}}page-late{{/if}}">{{this.echeanceFmt}}{{#if this.en_retard}} · en retard{{/if}}</span>{{else}}<span class="text-muted">Aucune</span>{{/if}}</td>
+          <td data-label="Statut"><span class="badge {{this.statutBadge}}">{{this.statutLabel}}</span>{{#if this.recu}}<br><span class="text-muted">{{this.recuFmt}}{{#if this.reference}} · {{this.reference}}{{/if}}</span>{{/if}}</td>
+          <td class="py-actions">
+            {{#if this.ouverte}}{{#if this.canConfirm}}<button type="button" class="btn btn-secondary btn-sm" data-py-received data-id="{{this.id}}" data-numero="{{this.numero}}" data-communication="{{this.communication}}">Marquer reçu</button>{{/if}}{{/if}}
+            {{#if this.hasMenu}}<div class="row-menu">
+              <button type="button" class="admin-icon-btn" data-row-menu aria-haspopup="true" aria-expanded="false" aria-label="Plus d'actions : {{this.objet}}, {{this.destinataire_nom}}" title="Plus d'actions"><svg class="ic" aria-hidden="true"><use href="#i-ellipsis"/></svg></button>
+              <div class="row-menu-list" hidden>
+                {{#if this.aPayer}}<button type="button" data-py-action="relancer" data-id="{{this.id}}">Relancer par email</button>{{/if}}
+                {{#if this.canConfirm}}
+                {{#if this.ouverte}}<button type="button" class="row-menu-danger" data-py-action="annuler" data-id="{{this.id}}" data-confirm-text="La demande {{this.numero}} sera retirée.">Retirer la demande</button>{{/if}}
+                {{#if this.close}}<button type="button" data-py-action="rouvrir" data-id="{{this.id}}" data-confirm-text="Le traitement de {{this.numero}} sera effacé de la liste et conservé dans le journal d'audit.">Rouvrir</button>{{/if}}
+                {{/if}}
+              </div>
+            </div>{{/if}}
+          </td>
+        </tr>
+        {{/each}}
+      </tbody>
+    </table>
+    <p class="empty-state" id="pyNoMatch" hidden>Aucune demande pour ces filtres.</p>
+  </div>
+  {{else}}
+    <div class="empty-state">Aucune demande de paiement.</div>
+  {{/if}}
+</div>
+</main>
+</div>
+
+<div id="pyModal" class="gf-modal-backdrop">
+  <div class="gf-modal">
+    <button type="button" class="gf-modal-close" data-py-close aria-label="Fermer"><svg class="ic" aria-hidden="true"><use href="#i-x"/></svg></button>
+    <h3>Demander un paiement</h3>
+    <form id="pyForm" class="gf-modal-fields" novalidate>
+      <div class="admin-field"><label class="admin-label" for="pyObjet">Objet</label><input class="admin-input" id="pyObjet" name="objet" type="text" maxlength="200" required></div>
+      <div class="dp-grid">
+        <div class="admin-field"><label class="admin-label" for="pyMontant">Montant par personne (€)</label><input class="admin-input" id="pyMontant" name="montant" type="text" inputmode="decimal" maxlength="12" required></div>
+        <div class="admin-field"><label class="admin-label" for="pyEcheance">Échéance <span class="admin-label-opt">(optionnel)</span></label><input class="admin-input" id="pyEcheance" name="echeance" type="date" min="{{today}}"></div>
+        <div class="admin-field"><label class="admin-label" for="pyBeneficiaire">Bénéficiaire</label><input class="admin-input" id="pyBeneficiaire" name="beneficiaire" type="text" maxlength="200" value="{{beneficiaire}}" required></div>
+        <div class="admin-field"><label class="admin-label" for="pyIban">IBAN</label><input class="admin-input" id="pyIban" name="iban" type="text" maxlength="50" autocomplete="off" value="{{iban}}" data-asbl-iban="{{asblIban}}" data-asbl-iban-fmt="{{iban}}" required></div>
+      </div>
+      <div class="dp-notice" id="pyIbanNote" role="status" hidden>
+        <span id="pyIbanNoteText"></span>
+        <button type="button" class="dp-copy" id="pyIbanReset" hidden>Reprendre celui de l'ASBL</button>
+      </div>
+      <fieldset class="py-team">
+        <legend class="admin-label">Équipe</legend>
+        <div class="py-team-list">
+          {{#each team}}<label class="py-check"><input type="checkbox" name="membres" value="{{this.id}}"> {{this.nom}}</label>{{/each}}
+        </div>
+      </fieldset>
+      <div class="admin-field">
+        <label class="admin-label" for="pyExternes">Autres personnes <span class="admin-label-opt">(une par ligne : nom, email)</span></label>
+        <textarea class="admin-input" id="pyExternes" name="externes" rows="3"></textarea>
+      </div>
+      <div class="admin-field"><label class="admin-label" for="pyNote">Note <span class="admin-label-opt">(optionnel)</span></label><textarea class="admin-input" id="pyNote" name="note" rows="2" maxlength="2000"></textarea></div>
+      <p class="gf-modal-err" id="pyError" role="alert"></p>
+      <div class="gf-modal-actions">
+        <button type="button" class="btn btn-secondary" data-py-close>Annuler</button>
+        <button type="submit" class="btn btn-primary" id="pySave">Envoyer</button>
+      </div>
+    </form>
+  </div>
+</div>
+
+<div id="pyReceivedModal" class="gf-modal-backdrop">
+  <div class="gf-modal">
+    <button type="button" class="gf-modal-close" data-py-close aria-label="Fermer"><svg class="ic" aria-hidden="true"><use href="#i-x"/></svg></button>
+    <h3 id="pyReceivedTitle">Paiement reçu</h3>
+    <form id="pyReceivedForm" class="gf-modal-fields" novalidate>
+      <div class="admin-field"><label class="admin-label" for="pyRecuDate">Date de réception</label><input class="admin-input" id="pyRecuDate" type="date" max="{{today}}" value="{{today}}" required></div>
+      <div class="admin-field"><label class="admin-label" for="pyRecuRef">Référence <span class="admin-label-opt">(optionnel)</span></label><input class="admin-input" id="pyRecuRef" type="text" maxlength="200"></div>
+      <p class="gf-modal-err" id="pyReceivedError" role="alert"></p>
+      <div class="gf-modal-actions">
+        <button type="button" class="btn btn-secondary" data-py-close>Annuler</button>
+        <button type="submit" class="btn btn-primary" id="pyReceivedSave">Enregistrer</button>
+      </div>
+    </form>
+  </div>
+</div>
+
+<script src="/javascripts/paiements.js?v={{buildId}}"></script>

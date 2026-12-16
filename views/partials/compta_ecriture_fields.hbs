@@ -1,0 +1,66 @@
+{{#if edit}}
+<input type="hidden" name="sens" value="{{e.sens}}">
+<input type="hidden" name="version" value="{{e.version}}">
+{{else}}
+<fieldset class="cp-sens" aria-label="Type d'écriture">
+  <label class="cp-sens-opt"><input type="radio" name="sens" value="depense" checked> Dépense</label>
+  <label class="cp-sens-opt"><input type="radio" name="sens" value="recette"> Recette</label>
+  <label class="cp-sens-opt"><input type="radio" name="sens" value="virement"> Virement interne</label>
+</fieldset>
+{{/if}}
+<div class="admin-field"><label class="admin-label" for="cpLibelle">Libellé</label><input class="admin-input" id="cpLibelle" name="libelle" type="text" maxlength="300" value="{{e.libelle}}" placeholder="Ex. Facture son et lumière, sponsoring Lilas Blue" required></div>
+<div class="dp-grid">
+  <div class="admin-field"><label class="admin-label" for="cpMontant">Montant (€)</label><input class="admin-input" id="cpMontant" name="montant" type="text" inputmode="decimal" maxlength="14" value="{{e.montantBrut}}" required></div>
+  <div class="admin-field"><label class="admin-label" for="cpDatePiece"><span data-cp-only="recette depense">Date de la pièce</span><span data-cp-only="virement">Date du virement</span></label><input class="admin-input" id="cpDatePiece" name="date_piece" type="date" value="{{#if e}}{{e.piece_iso}}{{else}}{{today}}{{/if}}" required></div>
+  <div class="admin-field" data-cp-only="recette depense">
+    <label class="admin-label" for="cpPoste">Poste</label>
+    <select class="admin-input admin-input--select" id="cpPoste" name="poste_id">
+      <option value="">Choisir un poste</option>
+      {{#each postesOptions}}<option value="{{this.id}}" data-sens="{{this.sens}}"{{#if this.selected}} selected{{/if}}>{{this.libelle}}{{#unless this.actif}} (désactivé){{/unless}}</option>{{/each}}
+    </select>
+  </div>
+  <div class="admin-field" data-cp-only="recette depense"><label class="admin-label" for="cpTiers"><span data-cp-only="depense">Fournisseur</span><span data-cp-only="recette">Payeur</span> <span class="admin-label-opt">(optionnel)</span></label><input class="admin-input" id="cpTiers" name="tiers" type="text" maxlength="200" value="{{e.tiers}}"></div>
+</div>
+
+<div data-cp-only="recette depense">
+  <label class="dp-save-iban cp-regle"><input type="checkbox" name="regle" id="cpRegle"{{#if e}}{{#if e.regle}} checked{{/if}}{{else}} checked{{/if}}> <span data-cp-only="depense">Déjà payée</span><span data-cp-only="recette">Déjà encaissée</span></label>
+</div>
+<div class="dp-grid">
+  <div class="admin-field" data-cp-regle="oui"><label class="admin-label" for="cpDateRegl"><span data-cp-only="depense">Payée le</span><span data-cp-only="recette">Encaissée le</span></label><input class="admin-input" id="cpDateRegl" name="date_reglement" type="date" max="{{today}}" value="{{#if e.reglement_iso}}{{e.reglement_iso}}{{else}}{{today}}{{/if}}"></div>
+  <div class="admin-field" data-cp-regle="non"><label class="admin-label" for="cpEcheance">Échéance <span class="admin-label-opt">(optionnel)</span></label><input class="admin-input" id="cpEcheance" name="date_echeance" type="date" value="{{e.echeance_iso}}"></div>
+  <div class="admin-field">
+    <label class="admin-label" for="cpCompte"><span data-cp-only="virement">Depuis le compte</span><span data-cp-only="recette depense">Compte</span><span class="admin-label-opt" data-cp-regle="non"> (optionnel)</span></label>
+    <select class="admin-input admin-input--select" id="cpCompte" name="compte_id">
+      <option value="">Choisir un compte</option>
+      {{#each comptesOptions}}<option value="{{this.id}}"{{#if this.selected}} selected{{/if}}>{{this.nom}}{{#unless this.actif}} (désactivé){{/unless}}</option>{{/each}}
+    </select>
+  </div>
+  <div class="admin-field" data-cp-only="virement">
+    <label class="admin-label" for="cpCompteDest">Vers le compte</label>
+    <select class="admin-input admin-input--select" id="cpCompteDest" name="compte_dest_id">
+      <option value="">Choisir un compte</option>
+      {{#each comptesOptions}}<option value="{{this.id}}"{{#if this.selectedDest}} selected{{/if}}>{{this.nom}}{{#unless this.actif}} (désactivé){{/unless}}</option>{{/each}}
+    </select>
+  </div>
+</div>
+
+<details class="cp-more"{{#if e}} open{{/if}}>
+  <summary>Référence, étiquette, édition et note</summary>
+  <div class="dp-grid">
+    <div class="admin-field"><label class="admin-label" for="cpReference">Référence <span class="admin-label-opt">(n° de facture, communication)</span></label><input class="admin-input" id="cpReference" name="reference" type="text" maxlength="200" value="{{e.reference}}"></div>
+    <div class="admin-field"><label class="admin-label" for="cpEtiquette">Étiquette <span class="admin-label-opt">(ex. Subside Province 2026)</span></label><input class="admin-input" id="cpEtiquette" name="etiquette" type="text" maxlength="120" value="{{e.etiquette}}" list="cpEtiquettes"></div>
+    <div class="admin-field" data-cp-only="recette depense">
+      <label class="admin-label" for="cpEdition">Édition du festival</label>
+      <select class="admin-input admin-input--select" id="cpEdition" name="edition_id">
+        <option value="">Aucune (fonctionnement de l'ASBL)</option>
+        {{#each editionsOptions}}<option value="{{this.id}}"{{#if this.selected}} selected{{/if}}>{{this.nom}}</option>{{/each}}
+      </select>
+    </div>
+  </div>
+  <div class="admin-field"><label class="admin-label" for="cpNote">Note <span class="admin-label-opt">(optionnel)</span></label><textarea class="admin-input" id="cpNote" name="note" rows="2" maxlength="4000">{{e.note}}</textarea></div>
+</details>
+<div class="admin-field">
+  <span class="admin-label">Justificatif <span class="admin-label-opt">({{#if e.justificatif_fichier}}remplacer{{else}}facture, ticket, extrait{{/if}})</span></span>
+  <input id="cpFichier" name="justificatif" type="file" accept="application/pdf,image/jpeg,image/png,image/webp,.pdf" aria-label="Justificatif" data-filefield="PDF, JPG, PNG ou WebP (10 Mo max.)">
+</div>
+<p class="gf-modal-err" id="cpError" role="alert"></p>

@@ -1,0 +1,14 @@
+<link rel="stylesheet" href="/stylesheets/filefield.css?v={{buildId}}">
+<link rel="stylesheet" href="/stylesheets/verifier.css?v={{buildId}}">
+
+<main class="verify-main">
+  <h1 class="verify-title">{{tr.verify.title}}</h1>
+  <p class="verify-intro">{{tr.verify.intro}}</p>
+  <input id="verifyFile" type="file" accept="application/pdf,.pdf" aria-label="{{tr.verify.drop}}" data-filefield="{{tr.verify.drop}}">
+  <p class="verify-privacy">{{tr.verify.privacy}}</p>
+  <div class="verify-result" id="verifyResult" role="status" hidden></div>
+</main>
+
+<script>window.gfVerifyStrings = {{{safeJson strings}}};</script>
+<script src="/javascripts/filefield.js?v={{buildId}}"></script>
+<script src="/javascripts/verifier.js?v={{buildId}}"></script>

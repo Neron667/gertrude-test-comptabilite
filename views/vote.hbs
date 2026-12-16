@@ -1,0 +1,59 @@
+<link rel="stylesheet" href="/stylesheets/vote.css?v={{buildId}}">
+
+<header class="vote-header">
+  <img src="/images/logoheader3.png" alt="Gertrude Festival">
+  <nav class="vote-lang" aria-label="Langue">
+    <a href="?lang=fr"{{#if (eq lang 'fr')}} aria-current="true"{{/if}}>FR</a>
+    <a href="?lang=en"{{#if (eq lang 'en')}} aria-current="true"{{/if}}>EN</a>
+  </nav>
+</header>
+
+{{#if unavailable}}
+  <main class="vote-main vote-main--narrow">
+    <h1 class="vote-title">{{tr.vote.unavailable_title}}</h1>
+    <p class="vote-sub">{{titre}}</p>
+    <p class="vote-notice">{{tr.vote.unavailable_text}}</p>
+  </main>
+{{else}}
+  <main class="vote-main">
+    <h1 class="vote-title" id="voteTitle">{{titre}}</h1>
+    <p class="vote-meta" id="voteMeta"></p>
+    <p class="vote-me" id="voteMe"></p>
+    <p class="vote-message" id="voteMessage" hidden></p>
+    <p class="vote-live" id="voteLive" role="status"></p>
+    <p class="vote-secu-link"><a href="/vote/securite" target="_blank" rel="noopener">{{tr.vote.security_link}}</a></p>
+    <div class="vote-notice vote-notice--closed" id="voteClosed" hidden>{{tr.vote.closed_notice}}</div>
+
+    <section class="vote-card" id="voteProxy" aria-labelledby="voteProxyTitle" hidden>
+      <h2 class="vote-h2" id="voteProxyTitle">{{tr.vote.proxy_title}}</h2>
+      <div id="voteProxyBody"></div>
+    </section>
+
+    <section aria-labelledby="voteResTitle">
+      <h2 class="vote-h2" id="voteResTitle">{{tr.vote.resolutions_title}}</h2>
+      <div id="voteResolutions"></div>
+    </section>
+
+    <section class="vote-card" id="voteVerify" aria-labelledby="voteVerifyTitle" hidden>
+      <h2 class="vote-h2" id="voteVerifyTitle">{{tr.vote.assembly_verify_title}}</h2>
+      <div id="voteVerifyBody"></div>
+    </section>
+
+    <p class="vote-foot">{{tr.vote.personal_link}}<br><a class="vote-link" href="/vote/securite" target="_blank" rel="noopener">{{tr.vote.security_link}}</a></p>
+  </main>
+
+  <dialog class="vote-dialog" id="voteDialog" aria-labelledby="voteDialogTitle" aria-describedby="voteDialogText">
+    <form method="dialog" class="vote-dialog-form">
+      <h2 class="vote-dialog-title" id="voteDialogTitle"></h2>
+      <p class="vote-dialog-text" id="voteDialogText"></p>
+      <p class="vote-error" id="voteDialogError" role="alert" hidden></p>
+      <div class="vote-dialog-actions">
+        <button type="button" class="vote-btn vote-btn--ghost" id="voteDialogCancel">{{tr.vote.cancel}}</button>
+        <button type="button" class="vote-btn vote-btn--primary" id="voteDialogOk">{{tr.vote.confirm_ok}}</button>
+      </div>
+    </form>
+  </dialog>
+
+  <script>window.gfVotePage = {{{safeJson payload}}};</script>
+  <script src="/javascripts/vote.js?v={{buildId}}"></script>
+{{/if}}

@@ -1,0 +1,84 @@
+/* ===== FONTS ===== */
+@font-face {
+  font-family: "Classica";
+  src: url('/fonts/Classica-Book.woff2') format('woff2'),
+       url('/fonts/Classica-Book.ttf') format('truetype');
+  font-weight: 400;
+  font-display: swap;
+}
+
+@font-face {
+  font-family: "Classica";
+  src: url('/fonts/Classica-Bold.woff2') format('woff2'),
+       url('/fonts/Classica-Bold.ttf') format('truetype');
+  font-weight: 700;
+  font-display: swap;
+}
+
+@font-face {
+  font-family: "Classica";
+  src: url('/fonts/Classica-BoldOblique.woff2') format('woff2'),
+       url('/fonts/Classica-BoldOblique.ttf') format('truetype');
+  font-weight: 700;
+  font-style: oblique;
+  font-display: swap;
+}
+
+/* ===== GLOBAL ===== */
+*, *::before, *::after {
+  box-sizing: border-box;
+  margin: 0;
+  padding: 0;
+}
+
+body {
+  font-family: 'Classica', sans-serif;
+  font-weight: 400;
+}
+
+/* Masque visuellement un élément tout en le laissant lisible par les moteurs et lecteurs d'écran */
+.sr-only {
+  position: absolute;
+  width: 1px;
+  height: 1px;
+  padding: 0;
+  margin: -1px;
+  overflow: hidden;
+  clip: rect(0, 0, 0, 0);
+  white-space: nowrap;
+  border: 0;
+}
+
+/* Mobile lang switcher — suit le même pattern que .mobile-nav-item */
+.mobile-lang-switcher {
+  display: flex;
+  align-items: center;
+  gap: 10px;
+  padding: 10px 0;
+  border-bottom: 1px solid rgba(255,255,255,0.05);
+  opacity: 0;
+  transform: translateX(-24px);
+  transition: color 0.2s,
+              opacity 0.4s ease calc(0.25s + var(--i) * 0.07s),
+              transform 0.4s ease calc(0.25s + var(--i) * 0.07s);
+}
+
+.mobile-lang-switcher .lang-btn {
+  font-family: 'Classica', sans-serif;
+  font-size: clamp(1.2rem, 5vw, 1.6rem);
+  font-weight: 700;
+  letter-spacing: 3px;
+  text-transform: uppercase;
+  color: rgba(255,255,255,0.45);
+  text-decoration: none;
+  transition: color 0.2s;
+}
+.mobile-lang-switcher .lang-btn:hover,
+.mobile-lang-switcher .lang-btn--active { color: #FFDE00; border-bottom: 2px solid #FFDE00; }
+.mobile-lang-switcher .lang-sep { color: rgba(255,255,255,0.2); font-size: 1rem; }
+
+.mobile-menu.active .mobile-lang-switcher {
+  opacity: 1;
+  transform: translateX(0);
+}
+

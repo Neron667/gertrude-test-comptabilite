@@ -1,0 +1,45 @@
+/* Module modales : voir public/javascripts/modal.js */
+html.gf-modal-lock { overflow: hidden; }
+
+.gf-confirm-backdrop {
+  display: none;
+  position: fixed;
+  inset: 0;
+  z-index: var(--z-confirm, 12000);
+  align-items: center;
+  justify-content: center;
+  padding: 20px;
+  background: rgba(0, 0, 38, .6);
+}
+
+.gf-confirm {
+  width: 100%;
+  max-width: 440px;
+  max-height: 90vh;
+  overflow-y: auto;
+  padding: 28px;
+  border-radius: 14px;
+  background: var(--modal-bg, #fff);
+  color: var(--text-body, #333);
+  border: 1px solid var(--card-border, #e4e6ea);
+  box-shadow: 0 24px 60px rgba(0, 0, 38, .35);
+}
+
+.gf-confirm-title { margin: 0 0 10px; font-family: var(--font-title, 'Classica', Georgia, serif); font-size: 1.25rem; font-weight: 700; color: var(--text-heading, #000026); }
+.gf-confirm-message { margin: 0 0 22px; font-size: 14px; line-height: 1.55; white-space: pre-line; overflow-wrap: anywhere; }
+.gf-confirm-actions { display: flex; justify-content: flex-end; flex-wrap: wrap; gap: 10px; }
+
+.gf-confirm-btn {
+  min-height: 36px;
+  padding: 0 14px;
+  border: 1px solid transparent;
+  border-radius: var(--radius-sm, 7px);
+  font: inherit;
+  font-size: 13.5px;
+  font-weight: 600;
+  cursor: pointer;
+}
+.gf-confirm-btn:focus-visible { outline: 2px solid var(--section-dash, #00007C); outline-offset: 2px; }
+.gf-confirm-btn--cancel { background: transparent; color: var(--text-body, #333); border-color: var(--card-border, #d8dbe1); }
+.gf-confirm-btn--primary { background: var(--btn-primary-bg, #00007C); color: var(--btn-primary-text, #fff); }
+.gf-confirm-btn--danger { background: var(--danger-solid, #c9252c); color: #fff; }

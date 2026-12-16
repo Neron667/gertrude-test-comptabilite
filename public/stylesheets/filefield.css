@@ -1,0 +1,72 @@
+/* ===================================================
+   CHAMP FICHIER — module partagé (voir filefield.js)
+   Zone de dépôt cliquable : icône, libellé, aperçu image
+   =================================================== */
+
+.gf-filefield {
+  position: relative;
+  display: flex;
+  align-items: center;
+  gap: 12px;
+  padding: 14px 16px;
+  border: 1.5px dashed var(--input-border, rgba(0, 0, 38, 0.2));
+  border-radius: 12px;
+  background: var(--input-bg, rgba(0, 0, 38, 0.03));
+  color: var(--label-text, rgba(0, 0, 38, 0.55));
+  cursor: pointer;
+  transition: border-color .2s, background .2s, color .2s;
+}
+
+.gf-filefield:hover,
+.gf-filefield--drag {
+  border-color: var(--section-dash, #00007C);
+  color: var(--text-accent, #00007C);
+}
+
+.gf-filefield--drag {
+  background: var(--input-bg-focus, rgba(0, 0, 124, 0.05));
+  border-style: solid;
+}
+
+.gf-filefield--filled {
+  border-style: solid;
+  border-color: rgba(42, 194, 85, 0.5);
+}
+
+.gf-filefield-icon {
+  width: 20px;
+  height: 20px;
+  flex-shrink: 0;
+}
+
+.gf-filefield-text {
+  font-family: inherit;
+  font-size: 0.8rem;
+  overflow: hidden;
+  text-overflow: ellipsis;
+  white-space: nowrap;
+}
+
+.gf-filefield-preview {
+  height: 44px;
+  max-width: 90px;
+  object-fit: contain;
+  border-radius: 8px;
+  background: var(--card-alt, rgba(0, 0, 38, 0.04));
+  flex-shrink: 0;
+}
+
+/* L'input couvre toute la zone : clic natif + accès clavier conservés */
+.gf-filefield input[type="file"] {
+  position: absolute;
+  inset: 0;
+  width: 100%;
+  height: 100%;
+  opacity: 0;
+  cursor: pointer;
+}
+
+.gf-filefield:has(input:focus-visible) {
+  outline: 2px solid var(--section-dash, #00007C);
+  outline-offset: 2px;
+}

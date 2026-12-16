@@ -1,0 +1,38 @@
+<link rel="stylesheet" href="/stylesheets/error.css?v={{buildId}}">
+
+<div class="error-page">
+
+  <!-- Arches en fond -->
+  <div class="error-arches" aria-hidden="true">
+    <svg viewBox="0 0 1440 560" preserveAspectRatio="xMidYMax slice" xmlns="http://www.w3.org/2000/svg">
+      <ellipse cx="720" cy="700" rx="1060" ry="760" fill="#000026"/>
+      <ellipse cx="720" cy="700" rx="870"  ry="630" fill="#00007C"/>
+      <ellipse cx="720" cy="700" rx="690"  ry="510" fill="#ED0980"/>
+      <ellipse cx="720" cy="700" rx="520"  ry="400" fill="#EF5CA1"/>
+      <ellipse cx="720" cy="700" rx="360"  ry="290" fill="#FFDE00"/>
+      <ellipse cx="720" cy="700" rx="210"  ry="190" fill="#FEC00E"/>
+    </svg>
+  </div>
+
+  <!-- Contenu -->
+  <div class="error-content">
+
+    <div class="error-icon">
+      <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.4" stroke-linecap="round" stroke-linejoin="round">
+        <circle cx="12" cy="12" r="10"/>
+        <polyline points="12 6 12 12 16 14"/>
+      </svg>
+    </div>
+
+    <p class="error-code">503</p>
+    <h1 class="error-title">Site en maintenance</h1>
+    <p class="error-message">Le site est actuellement en cours de préparation. Il sera bientôt disponible. Merci pour votre patience !</p>
+
+    <div class="error-actions">
+      <a href="/auth/login" class="error-btn error-btn--primary">Se connecter</a>
+      <p class="error-retry">Accès réservé aux personnes autorisées.</p>
+    </div>
+
+  </div>
+
+</div>

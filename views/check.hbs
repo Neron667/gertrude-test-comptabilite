@@ -1,0 +1,745 @@
+<link rel="stylesheet" href="/stylesheets/check.css?v={{buildId}}">
+
+<div class="scan-app">
+
+  <!-- ── BARRE SUPÉRIEURE ── -->
+  <header class="scan-topbar">
+    <a href="{{#if (eq user.role 'admin')}}/admin{{else}}/{{/if}}" class="scan-back" aria-label="{{#if (eq user.role 'admin')}}Retour au panel{{else}}Retour au site{{/if}}">
+      <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true">
+        <polyline points="15 18 9 12 15 6"/>
+      </svg>
+    </a>
+    <h1 class="sr-only">Contrôle d'accès</h1>
+    <div class="scan-brand" aria-hidden="true">
+      <span class="scan-brand-eyebrow">Gertrude Festival</span>
+      <span class="scan-brand-title">Contrôle d'accès</span>
+    </div>
+    <div class="scan-progress" id="scanProgress" title="Billets entrés / total">
+      <span class="scan-progress-num" id="statScanned">—</span>
+      <span class="scan-progress-sep">/</span>
+      <span class="scan-progress-tot" id="statTotal">—</span>
+    </div>
+  </header>
+
+  <!-- ── RÉSULTAT SERVEUR (fallback sans JavaScript) ── -->
+  {{#if result}}
+  <div class="scan-noscript scan-noscript--{{resultClass}}">{{result}}</div>
+  {{/if}}
+
+  <div class="scan-offline" id="scanOffline" hidden role="status"></div>
+  <div class="scan-session" id="scanSession" hidden role="alert">
+    <span id="scanSessionText">Session expirée. Les scans ne sont plus vérifiés.</span>
+    <a href="/auth/login?redirect=/check" class="scan-session-link">Se reconnecter</a>
+  </div>
+
+  <!-- ── ZONE CAMÉRA ── -->
+  <main class="scan-stage">
+    <div class="scan-viewport" id="scanViewport">
+      <div id="qr-reader"></div>
+
+      <!-- Cadre de visée + ligne de scan -->
+      <div class="scan-frame" id="scanFrame" aria-hidden="true">
+        <span class="sf-corner sf-tl"></span>
+        <span class="sf-corner sf-tr"></span>
+        <span class="sf-corner sf-bl"></span>
+        <span class="sf-corner sf-br"></span>
+        <span class="scan-line"></span>
+      </div>
+
+      <!-- État de chargement de la caméra -->
+      <div class="scan-state" id="scanLoading">
+        <div class="scan-spinner"></div>
+        <p>Démarrage de la caméra…</p>
+      </div>
+
+      <!-- État d'erreur caméra -->
+      <div class="scan-state scan-state--error" id="scanError" style="display:none;">
+        <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round">
+          <path d="M23 19a2 2 0 0 1-2 2H3a2 2 0 0 1-2-2V8a2 2 0 0 1 2-2h4l2-3h6l2 3h4a2 2 0 0 1 2 2z"/>
+          <line x1="1" y1="1" x2="23" y2="23"/>
+        </svg>
+        <p id="scanErrorText">Caméra indisponible.</p>
+        <button class="scan-state-btn" id="retryCameraBtn">Réessayer</button>
+        <span class="scan-state-hint">Saisie manuelle disponible ci-dessous.</span>
+      </div>
+
+      <!-- Résultat plein écran (injection JS) -->
+      <div class="scan-result" id="scanResult" style="display:none;"></div>
+    </div>
+    <div class="sr-only" id="scanAnnounce" role="status" aria-live="polite" aria-atomic="true"></div>
+    <div class="sr-only" id="scanAlert" role="alert" aria-live="assertive" aria-atomic="true"></div>
+
+    <!-- ── CONTRÔLES ── -->
+    <div class="scan-controls">
+      <button class="scan-ctrl" id="torchBtn" style="display:none;" aria-pressed="false">
+        <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round">
+          <path d="M9 2h6l-1 7h3l-8 13 2-9H7l2-11z"/>
+        </svg>
+        <span>Lampe</span>
+      </button>
+      <button class="scan-ctrl" id="switchCameraBtn" style="display:none;">
+        <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round">
+          <path d="M23 19a2 2 0 0 1-2 2H3a2 2 0 0 1-2-2V8a2 2 0 0 1 2-2h4l2-3h6l2 3h4a2 2 0 0 1 2 2z"/>
+          <circle cx="12" cy="13" r="4"/>
+        </svg>
+        <span>Caméra</span>
+      </button>
+      <button class="scan-ctrl" id="manualBtn">
+        <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round">
+          <rect x="3" y="3" width="7" height="7"/><rect x="14" y="3" width="7" height="7"/><rect x="3" y="14" width="7" height="7"/>
+          <path d="M14 17h3v3M17 14h3v3M14 14h3"/>
+        </svg>
+        <span>Saisie</span>
+      </button>
+    </div>
+
+    <!-- ── COMPTEUR DE SESSION ── -->
+    <div class="scan-tally" id="scanTally">
+      <div class="tally-item tally-ok">
+        <span class="tally-num" id="tallyOk">0</span>
+        <span class="tally-lbl">Entrés</span>
+      </div>
+      <div class="tally-item tally-warn">
+        <span class="tally-num" id="tallyWarn">0</span>
+        <span class="tally-lbl">Déjà entrés</span>
+      </div>
+      <div class="tally-item tally-err">
+        <span class="tally-num" id="tallyErr">0</span>
+        <span class="tally-lbl">Refusés</span>
+      </div>
+    </div>
+  </main>
+
+  <!-- ── FEUILLE SAISIE MANUELLE ── -->
+  <div class="scan-sheet-overlay" id="manualOverlay"></div>
+  <div class="scan-sheet" id="manualSheet" role="dialog" aria-label="Saisie manuelle du code">
+    <div class="scan-sheet-handle"></div>
+    <h2 class="scan-sheet-title">Saisie ou recherche</h2>
+    <p class="scan-sheet-sub">Code imprimé sous le QR, ou nom de la personne.</p>
+    <form class="scan-form" id="manualForm" action="/check" method="POST">
+      <label for="manualCode" class="sr-only">Code ou nom</label>
+      <input type="text" id="manualCode" name="code" placeholder="Code ou nom" autocomplete="off"
+             autocapitalize="off" spellcheck="false" inputmode="text" required>
+      <button type="submit" class="scan-form-btn">Vérifier</button>
+    </form>
+    <div class="scan-search-results" id="searchResults"></div>
+  </div>
+
+</div>
+
+<script src="/html5-qrcode/html5-qrcode.min.js"></script>
+<script>
+(function () {
+  'use strict';
+
+  /* ───────── Échappement HTML (toute donnée serveur injectée via innerHTML) ───────── */
+  function esc(s) {
+    return String(s == null ? '' : s).replace(/[&<>"']/g, c => (
+      { '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;', "'": '&#39;' }[c]
+    ));
+  }
+
+  /* ───────── Sons synthétisés (Web Audio) ───────── */
+  let audioCtx = null;
+  function ensureAudio() {
+    if (!audioCtx) {
+      try { audioCtx = new (window.AudioContext || window.webkitAudioContext)(); } catch (e) {}
+    }
+    if (audioCtx && audioCtx.state === 'suspended') audioCtx.resume().catch(() => {});
+  }
+  document.addEventListener('click', ensureAudio, { once: true });
+  document.addEventListener('touchstart', ensureAudio, { once: true });
+
+  function playBeep(kind) {
+    if (!audioCtx) return;
+    try {
+      const seqs = {
+        success: [{ f: 880, d: 0.12 }, { f: 1175, d: 0.18 }],
+        warning: [{ f: 520, d: 0.18 }, { f: 520, d: 0.18 }],
+        error:   [{ f: 300, d: 0.16 }, { f: 200, d: 0.30 }]
+      };
+      let t = audioCtx.currentTime;
+      for (const { f, d } of (seqs[kind] || seqs.error)) {
+        const osc = audioCtx.createOscillator();
+        const gain = audioCtx.createGain();
+        osc.connect(gain); gain.connect(audioCtx.destination);
+        osc.type = 'sine';
+        osc.frequency.value = f;
+        gain.gain.setValueAtTime(0.001, t);
+        gain.gain.exponentialRampToValueAtTime(0.35, t + 0.01);
+        gain.gain.exponentialRampToValueAtTime(0.001, t + d);
+        osc.start(t);
+        osc.stop(t + d);
+        t += d + 0.04;
+      }
+    } catch (e) {}
+  }
+
+  function vibrate(pattern) {
+    if (navigator.vibrate) { try { navigator.vibrate(pattern); } catch (e) {} }
+  }
+
+  /* ───────── Appels au serveur ─────────
+     Une session expirée ne doit jamais passer pour une coupure réseau : seul un échec de fetch
+     lui-même (TypeError) autorise la validation hors ligne. */
+  const sessionBar = document.getElementById('scanSession');
+  const sessionText = document.getElementById('scanSessionText');
+
+  function setSessionState(kind) {
+    if (!kind) { sessionBar.hidden = true; return; }
+    sessionText.textContent = kind === 'forbidden'
+      ? 'Ce compte n\'a pas accès au scanner. Les scans ne sont plus vérifiés.'
+      : 'Session expirée. Les scans ne sont plus vérifiés.';
+    sessionBar.hidden = false;
+  }
+
+  function scanError(kind, message, status) {
+    const err = new Error(message);
+    err.kind = kind;
+    err.status = status || 0;
+    return err;
+  }
+
+  async function scanFetch(url, options) {
+    const opts = Object.assign({ credentials: 'same-origin' }, options);
+    opts.headers = Object.assign({ 'Accept': 'application/json', 'X-Requested-With': 'gfScan' }, opts.headers);
+    if (opts.json !== undefined) {
+      opts.headers['Content-Type'] = 'application/json';
+      opts.body = JSON.stringify(opts.json);
+      delete opts.json;
+    }
+    const timeoutMs = opts.timeout || 6000;
+    delete opts.timeout;
+    const controller = window.AbortController ? new AbortController() : null;
+    if (controller) opts.signal = controller.signal;
+    const timer = controller ? setTimeout(() => controller.abort(), timeoutMs) : null;
+    let res;
+    try {
+      res = await fetch(url, opts);
+    } catch (e) {
+      throw scanError('network', 'Réseau indisponible.');
+    } finally {
+      if (timer) clearTimeout(timer);
+    }
+    const isJson = (res.headers.get('content-type') || '').includes('application/json');
+    const toLogin = res.redirected && new URL(res.url).pathname.startsWith('/auth/login');
+    if (res.status === 401 || toLogin) {
+      setSessionState('expired');
+      throw scanError('session', 'Session expirée. Reconnexion nécessaire.', res.status);
+    }
+    if (res.ok && !isJson) {
+      throw scanError('network', 'Réseau indisponible.');
+    }
+    if (res.status === 403) {
+      setSessionState('forbidden');
+      throw scanError('session', 'Accès réservé. Ce compte n\'a pas les droits nécessaires.', 403);
+    }
+    let data = null;
+    if (isJson) {
+      try { data = await res.json(); } catch (e) { data = null; }
+    }
+    if (!res.ok || !data) {
+      const msg = (data && (data.error || data.result)) || 'Erreur serveur (' + res.status + ').';
+      throw scanError('server', msg, res.status);
+    }
+    setSessionState(null);
+    return data;
+  }
+
+  /* ───────── Compteur de session ───────── */
+  const tally = { valid: 0, used: 0, refused: 0 };
+  function bumpTally(status) {
+    if (status === 'valid')      { tally.valid++;   document.getElementById('tallyOk').textContent   = tally.valid; }
+    else if (status === 'used')  { tally.used++;    document.getElementById('tallyWarn').textContent = tally.used; }
+    else                         { tally.refused++; document.getElementById('tallyErr').textContent  = tally.refused; }
+  }
+
+  /* ───────── Compteurs globaux (en-tête) ───────── */
+  async function refreshStats(optimisticValid) {
+    if (optimisticValid) {
+      const el = document.getElementById('statScanned');
+      const n = parseInt(el.textContent, 10);
+      if (!isNaN(n)) el.textContent = n + 1;
+      return;
+    }
+    try {
+      const d = await scanFetch('/check/stats');
+      document.getElementById('statScanned').textContent = d.scanned;
+      document.getElementById('statTotal').textContent   = d.total;
+    } catch (e) {}
+  }
+  refreshStats();
+  setInterval(() => { if (!document.hidden) refreshStats(); }, 30000);
+
+  /* ───────── Affichage du résultat plein écran ───────── */
+  const ICONS = {
+    success: '<svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.5" stroke-linecap="round" stroke-linejoin="round"><circle cx="12" cy="12" r="10"/><polyline points="7 12 10.5 15.5 17 9"/></svg>',
+    warning: '<svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.5" stroke-linecap="round" stroke-linejoin="round"><path d="M10.29 3.86L1.82 18a2 2 0 0 0 1.71 3h16.94a2 2 0 0 0 1.71-3L13.71 3.86a2 2 0 0 0-3.42 0z"/><line x1="12" y1="9" x2="12" y2="13"/><line x1="12" y1="17" x2="12.01" y2="17"/></svg>',
+    error:   '<svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.5" stroke-linecap="round" stroke-linejoin="round"><circle cx="12" cy="12" r="10"/><line x1="15" y1="9" x2="9" y2="15"/><line x1="9" y1="9" x2="15" y2="15"/></svg>'
+  };
+  const TITLES = { valid: 'Entré', used: 'Déjà entré', invalid: 'Billet refusé', unpaid: 'Non payé', error: 'Erreur' };
+
+  let dismissTimer = null;
+  const resultEl = document.getElementById('scanResult');
+
+  function fmtTime(iso) {
+    if (!iso) return '';
+    try { return new Date(iso).toLocaleString('fr-BE', { day: '2-digit', month: '2-digit', hour: '2-digit', minute: '2-digit' }); }
+    catch (e) { return ''; }
+  }
+
+  function showResult(data) {
+    const cls = data.resultClass || 'error';
+    const status = data.status || (cls === 'success' ? 'valid' : 'invalid');
+    const t = data.ticket || {};
+
+    let detail = '';
+    if (t.beneficiaire) detail += '<p class="sr-name">' + esc(t.beneficiaire) + '</p>';
+    if (t.billet)       detail += '<p class="sr-type">' + esc(t.billet) + '</p>';
+    const metaParts = [];
+    if (status === 'used' && data.firstScan) metaParts.push('Entré le ' + esc(fmtTime(data.firstScan)));
+    if (t.code) metaParts.push('Code …' + esc(t.code));
+    const meta = metaParts.length ? '<p class="sr-meta">' + metaParts.join(' · ') + '</p>' : '';
+
+    resultEl.className = 'scan-result scan-result--' + cls;
+    resultEl.innerHTML =
+      '<div class="sr-icon">' + (ICONS[cls] || ICONS.error) + '</div>' +
+      '<p class="sr-title">' + esc(TITLES[status] || data.result || '') + '</p>' +
+      detail +
+      (status !== 'valid' && status !== 'used' ? '<p class="sr-msg">' + esc(data.result || '') + '</p>' : '') +
+      meta +
+      (data.offline ? '<p class="sr-meta">Entré hors ligne, synchronisé au retour du réseau</p>' : '') +
+      (status === 'valid' && t.fullCode ? '<button class="sr-undo" type="button">Annuler l\'entrée</button>' : '') +
+      '<button class="sr-next" type="button">Scanner le suivant</button>';
+    resultEl.style.display = 'flex';
+    announceResult(cls, [TITLES[status] || data.result, t.beneficiaire, t.billet,
+      status !== 'valid' && status !== 'used' ? data.result : '', data.offline ? 'Entré hors ligne' : '']);
+    resultEl.querySelector('.sr-next').addEventListener('click', dismissResult);
+    const undoBtn = resultEl.querySelector('.sr-undo');
+    if (undoBtn) {
+      undoBtn.addEventListener('click', event => {
+        event.stopPropagation();
+        undoScan(data, undoBtn);
+      });
+    }
+    resultEl.addEventListener('click', onResultTap);
+
+    playBeep(cls);
+    vibrate(cls === 'success' ? 60 : cls === 'warning' ? [40, 60, 40] : [80, 50, 80, 50, 120]);
+    bumpTally(status === 'unpaid' ? 'invalid' : status);
+
+    if (dismissTimer) clearTimeout(dismissTimer);
+    // Le résultat reste assez longtemps pour laisser le temps d'annuler
+    dismissTimer = setTimeout(dismissResult, cls === 'success' ? 4000 : 4200);
+  }
+
+  const announceEls = { polite: document.getElementById('scanAnnounce'), assertive: document.getElementById('scanAlert') };
+  function announceResult(cls, parts) {
+    const region = cls === 'success' ? announceEls.polite : announceEls.assertive;
+    const text = parts.filter(Boolean).join('. ');
+    announceEls.polite.textContent = '';
+    announceEls.assertive.textContent = '';
+    setTimeout(() => { region.textContent = text; }, 60);
+  }
+
+  function onResultTap(e) {
+    // Un tap sur le fond (hors bouton) ferme aussi le résultat.
+    if (e.target.closest('.sr-next, .sr-undo')) return;
+    dismissResult();
+  }
+
+  function dismissResult() {
+    if (dismissTimer) { clearTimeout(dismissTimer); dismissTimer = null; }
+    resultEl.style.display = 'none';
+    resultEl.removeEventListener('click', onResultTap);
+    resultEl.innerHTML = '';
+  }
+
+  /* ───────── Mode hors ligne ─────────
+     La liste des billets est gardée sur l'appareil (empreintes, pas les codes). Sans réseau, le scan
+     est validé contre cette liste puis mis en file, et rejoué sur le serveur au retour du réseau. */
+  const OFFLINE_KEY = 'gf-scan-offline';
+  const QUEUE_KEY = 'gf-scan-queue';
+  const offlineBar = document.getElementById('scanOffline');
+  const readStore = (key, fallback) => { try { return JSON.parse(localStorage.getItem(key)) || fallback; } catch (e) { return fallback; } };
+  const writeStore = (key, value) => { try { localStorage.setItem(key, JSON.stringify(value)); } catch (e) {} };
+  let offlineData = readStore(OFFLINE_KEY, null);
+  let queue = readStore(QUEUE_KEY, []);
+
+  async function sha256(text) {
+    const digest = await crypto.subtle.digest('SHA-256', new TextEncoder().encode(text));
+    return [...new Uint8Array(digest)].map(b => b.toString(16).padStart(2, '0')).join('');
+  }
+
+  function renderOfflineBar() {
+    const offline = !navigator.onLine;
+    if (!offline && !queue.length) { offlineBar.hidden = true; return; }
+    const count = queue.length ? ' · ' + queue.length + ' scan' + (queue.length > 1 ? 's' : '') + ' à synchroniser' : '';
+    const age = offlineData ? new Date(offlineData.at).toLocaleTimeString('fr-BE', { hour: '2-digit', minute: '2-digit' }) : null;
+    offlineBar.textContent = offline
+      ? 'Hors ligne' + (age ? ' · liste du ' + age : ' · aucune liste sur cet appareil') + count
+      : 'Synchronisation' + count;
+    offlineBar.classList.toggle('scan-offline--warn', offline);
+    offlineBar.hidden = false;
+  }
+
+  async function refreshOfflineData() {
+    if (!navigator.onLine || queue.length) return;
+    try {
+      offlineData = await scanFetch('/check/offline-data', { timeout: 30000 });
+      writeStore(OFFLINE_KEY, offlineData);
+    } catch (e) {}
+  }
+
+  let syncing = false;
+  async function syncQueue() {
+    renderOfflineBar();
+    // Un seul envoi à la fois : un second lot identique serait refusé comme « déjà entré »
+    if (syncing || !navigator.onLine || !queue.length) return;
+    syncing = true;
+    const batch = queue.slice();
+    try {
+      const { results } = await scanFetch('/check/sync', { method: 'POST', json: { scans: batch }, timeout: 30000 });
+      queue = queue.slice(batch.length);
+      writeStore(QUEUE_KEY, queue);
+      const conflicts = results.filter(r => r.status !== 'valid');
+      if (conflicts.length) {
+        gfToast(conflicts.length + (conflicts.length > 1 ? ' scans hors ligne refusés' : ' scan hors ligne refusé') + ' par le serveur : billet déjà entré ou invalide.', 'warning', 0);
+      } else if (results.length) {
+        gfToast(results.length + (results.length > 1 ? ' scans hors ligne synchronisés.' : ' scan hors ligne synchronisé.'), 'success');
+      }
+      refreshStats();
+      refreshOfflineData();
+    } catch (e) {
+    } finally {
+      syncing = false;
+    }
+    renderOfflineBar();
+  }
+
+  async function verifyOffline(code) {
+    if (!offlineData || !window.crypto || !crypto.subtle) {
+      showResult({ status: 'error', resultClass: 'error', result: 'Hors ligne et aucune liste sur cet appareil.' });
+      return;
+    }
+    const hash = await sha256(code);
+    const ticket = offlineData.tickets.find(t => t.h === hash);
+    if (!ticket) {
+      showResult({ status: 'invalid', resultClass: 'error', result: 'Code inconnu de la liste hors ligne.' });
+      return;
+    }
+    const info = { beneficiaire: ticket.n, billet: ticket.b, code: code.slice(-6), fullCode: code };
+    if (ticket.u) {
+      showResult({ status: 'used', resultClass: 'warning', result: 'Déjà entré.', ticket: info });
+      return;
+    }
+    ticket.u = true;
+    writeStore(OFFLINE_KEY, offlineData);
+    queue.push({ code, at: Date.now() });
+    writeStore(QUEUE_KEY, queue);
+    showResult({ status: 'valid', resultClass: 'success', result: 'Entré, hors ligne.', offline: true, ticket: info });
+    renderOfflineBar();
+  }
+
+  /* ───────── Annulation d'un scan ───────── */
+  async function undoScan(data, button) {
+    const code = data.ticket && data.ticket.fullCode;
+    const id = data.ticket && data.ticket.id;
+    if (!code && !id) return;
+    button.disabled = true;
+    if (data.offline) {
+      queue = queue.filter(item => item.code !== code);
+      writeStore(QUEUE_KEY, queue);
+      const hash = await sha256(code);
+      const ticket = offlineData && offlineData.tickets.find(t => t.h === hash);
+      if (ticket) { ticket.u = false; writeStore(OFFLINE_KEY, offlineData); }
+      tally.valid = Math.max(0, tally.valid - 1);
+      document.getElementById('tallyOk').textContent = tally.valid;
+      renderOfflineBar();
+      dismissResult();
+      gfToast('Entrée annulée.', 'info');
+      return;
+    }
+    try {
+      await scanFetch('/check/undo', { method: 'POST', json: id ? { id } : { code } });
+      tally.valid = Math.max(0, tally.valid - 1);
+      document.getElementById('tallyOk').textContent = tally.valid;
+      refreshStats();
+      dismissResult();
+      gfToast('Entrée annulée.', 'info');
+    } catch (e) {
+      button.disabled = false;
+      gfToast(e.kind === 'session' ? e.message : 'Annulation impossible.', 'error');
+    }
+  }
+
+  /* ───────── Vérification d'un billet ───────── */
+  async function verifyTicket(code) {
+    if (!navigator.onLine) { await verifyOffline(code); return; }
+    await verifyOnline({ code }, () => verifyOffline(code));
+  }
+
+  async function verifyById(id) {
+    const offlineRefusal = () => showResult({ status: 'error', resultClass: 'error', result: 'Hors ligne : validation par code uniquement.' });
+    if (!navigator.onLine) { offlineRefusal(); return; }
+    await verifyOnline({ id }, offlineRefusal);
+  }
+
+  async function verifyOnline(payload, whenNetworkFails) {
+    try {
+      const data = await scanFetch('/check/api', { method: 'POST', json: payload });
+      showResult(data);
+      if (data.status === 'valid') refreshStats(true);
+    } catch (e) {
+      if (e.kind === 'network') { await whenNetworkFails(); return; }
+      showResult({ status: 'error', resultClass: 'error', result: e.message });
+    }
+  }
+
+  /* ───────── Recherche par nom ───────── */
+  const searchBox = document.getElementById('searchResults');
+  let searchTimer = null;
+
+  function renderSearch(results) {
+    searchBox.innerHTML = results.map(r =>
+      '<button type="button" class="scan-search-item" data-id="' + esc(r.id || '') + '"' + (r.id ? '' : ' disabled') + '>' +
+      '<span><strong>' + esc(r.nom || 'Sans nom') + '</strong><small>' + esc(r.billet) + '</small></span>' +
+      '<em class="' + (r.utilise ? 'is-used' : '') + '">' + (r.utilise ? 'Déjà entré' : 'À valider') + '</em></button>'
+    ).join('');
+  }
+
+  async function runSearch(q) {
+    if (q.length < 3) { searchBox.innerHTML = ''; return; }
+    if (!navigator.onLine) {
+      const term = q.toLowerCase();
+      // Hors ligne, seule la liste locale est disponible : elle ne contient pas les codes en clair
+      searchBox.innerHTML = '<p class="scan-search-note">Hors ligne : validation par code uniquement.</p>';
+      renderSearchAppend((offlineData ? offlineData.tickets : []).filter(t => (t.n || '').toLowerCase().includes(term)).slice(0, 8)
+        .map(t => ({ nom: t.n, billet: t.b, utilise: t.u })));
+      return;
+    }
+    try {
+      renderSearch((await scanFetch('/check/search?q=' + encodeURIComponent(q))).results);
+    } catch (e) {
+      if (e.kind === 'network') return;
+      searchBox.innerHTML = '<p class="scan-search-note">' + esc(e.message) + '</p>';
+    }
+  }
+
+  function renderSearchAppend(results) {
+    const note = searchBox.innerHTML;
+    renderSearch(results);
+    searchBox.insertAdjacentHTML('afterbegin', note);
+  }
+
+  searchBox.addEventListener('click', async e => {
+    const item = e.target.closest('.scan-search-item');
+    if (!item || !item.dataset.id) return;
+    manualCode.value = '';
+    searchBox.innerHTML = '';
+    closeManual();
+    await verifyById(Number(item.dataset.id));
+  });
+
+  /* ───────── Feuille de saisie manuelle ───────── */
+  const manualBtn = document.getElementById('manualBtn');
+  const manualSheet = document.getElementById('manualSheet');
+  const manualOverlay = document.getElementById('manualOverlay');
+  const manualCode = document.getElementById('manualCode');
+
+  function openManual() {
+    manualSheet.classList.add('open');
+    manualOverlay.classList.add('open');
+    setTimeout(() => manualCode.focus(), 250);
+  }
+  function closeManual() {
+    manualSheet.classList.remove('open');
+    manualOverlay.classList.remove('open');
+    manualCode.blur();
+  }
+  manualBtn.addEventListener('click', () => {
+    if (manualSheet.classList.contains('open')) closeManual(); else openManual();
+  });
+  manualOverlay.addEventListener('click', closeManual);
+  manualCode.addEventListener('input', () => {
+    clearTimeout(searchTimer);
+    searchTimer = setTimeout(() => runSearch(manualCode.value.trim()), 220);
+  });
+
+  document.getElementById('manualForm').addEventListener('submit', async (e) => {
+    e.preventDefault();
+    const code = manualCode.value.trim();
+    if (!code) return;
+    manualCode.value = '';
+    closeManual();
+    await verifyTicket(code);
+  });
+
+  /* ───────── Scanner QR ───────── */
+  const loadingEl = document.getElementById('scanLoading');
+  const errorEl   = document.getElementById('scanError');
+  const errorTxt  = document.getElementById('scanErrorText');
+  const frameEl   = document.getElementById('scanFrame');
+  const torchBtn  = document.getElementById('torchBtn');
+  const switchBtn = document.getElementById('switchCameraBtn');
+
+  let qrReader = null;
+  let cameras = [];
+  let currentCameraIndex = 0;
+  let isScanning = false;
+  let starting = false;
+  let lastCode = null;
+  let lastCodeTime = 0;
+  const SAME_CODE_COOLDOWN = 4000; // ignore le même code re-présenté pendant 4 s
+
+  function setStage(state) {
+    loadingEl.style.display = state === 'loading' ? 'flex' : 'none';
+    errorEl.style.display   = state === 'error'   ? 'flex' : 'none';
+    frameEl.style.display   = state === 'live'    ? 'block' : 'none';
+  }
+
+  function showCameraError(msg) {
+    errorTxt.textContent = msg;
+    setStage('error');
+    torchBtn.style.display = 'none';
+    switchBtn.style.display = 'none';
+  }
+
+  function onScanSuccess(decodedText) {
+    const now = Date.now();
+    // Anti-rebond : même code dans la fenêtre de cooldown OU un résultat est déjà affiché → ignorer.
+    if (resultEl.style.display !== 'none') return;
+    if (decodedText === lastCode && now - lastCodeTime < SAME_CODE_COOLDOWN) return;
+    lastCode = decodedText;
+    lastCodeTime = now;
+    verifyTicket(decodedText);
+  }
+
+  function launchScanner(cameraId) {
+    if (!qrReader || starting) return;
+    starting = true;
+    setStage('loading');
+    qrReader.start(
+      cameraId ? { deviceId: { exact: cameraId } } : { facingMode: 'environment' },
+      { fps: 12, qrbox: { width: 240, height: 240 }, aspectRatio: 1.0 },
+      onScanSuccess,
+      () => {} // erreurs de décodage par frame : ignorées (bruit normal)
+    ).then(() => {
+      isScanning = true;
+      starting = false;
+      setStage('live');
+      setupTorch();
+    }).catch((err) => {
+      starting = false;
+      isScanning = false;
+      const name = (err && err.name) || '';
+      if (name === 'NotAllowedError' || /permission|denied/i.test(String(err))) {
+        showCameraError('Accès à la caméra refusé. Autoriser la caméra dans le navigateur, puis réessayer.');
+      } else if (name === 'NotFoundError' || /no camera|not found/i.test(String(err))) {
+        showCameraError('Aucune caméra détectée.');
+      } else if (name === 'NotReadableError') {
+        showCameraError('Caméra déjà utilisée par une autre application.');
+      } else {
+        showCameraError('Impossible de démarrer la caméra.');
+      }
+    });
+  }
+
+  function startScanner(cameraId) {
+    if (isScanning && qrReader) {
+      qrReader.stop().then(() => { isScanning = false; launchScanner(cameraId); })
+                     .catch(() => { isScanning = false; launchScanner(cameraId); });
+    } else {
+      launchScanner(cameraId);
+    }
+  }
+
+  /* ── Lampe torche (si supportée par l'appareil) ── */
+  let torchOn = false;
+  function setupTorch() {
+    torchOn = false;
+    torchBtn.setAttribute('aria-pressed', 'false');
+    torchBtn.classList.remove('active');
+    try {
+      const caps = qrReader.getRunningTrackCameraCapabilities();
+      const torch = caps && caps.torchFeature && caps.torchFeature();
+      if (torch && torch.isSupported()) {
+        torchBtn.style.display = 'flex';
+        torchBtn.onclick = async () => {
+          try {
+            torchOn = !torchOn;
+            await torch.apply(torchOn);
+            torchBtn.setAttribute('aria-pressed', String(torchOn));
+            torchBtn.classList.toggle('active', torchOn);
+          } catch (e) { torchOn = !torchOn; }
+        };
+      } else {
+        torchBtn.style.display = 'none';
+      }
+    } catch (e) {
+      torchBtn.style.display = 'none';
+    }
+  }
+
+  function initCameras() {
+    if (typeof Html5Qrcode === 'undefined') {
+      showCameraError('Module scanner non chargé. Saisie manuelle disponible.');
+      return;
+    }
+    if (!navigator.mediaDevices || !navigator.mediaDevices.getUserMedia) {
+      showCameraError('Caméra non disponible sur ce navigateur. Saisie manuelle disponible.');
+      return;
+    }
+    if (!qrReader) qrReader = new Html5Qrcode('qr-reader', { verbose: false });
+    setStage('loading');
+
+    Html5Qrcode.getCameras().then(devices => {
+      if (!devices || !devices.length) {
+        showCameraError('Aucune caméra détectée.');
+        return;
+      }
+      cameras = devices;
+      const back = cameras.find(d => /back|arrière|rear|environment/i.test(d.label))
+                || cameras[cameras.length - 1];
+      currentCameraIndex = Math.max(0, cameras.indexOf(back));
+      switchBtn.style.display = cameras.length > 1 ? 'flex' : 'none';
+      startScanner(cameras[currentCameraIndex].id);
+    }).catch((err) => {
+      const name = (err && err.name) || '';
+      if (name === 'NotAllowedError' || /permission|denied/i.test(String(err))) {
+        showCameraError('Accès à la caméra refusé. Autoriser la caméra dans le navigateur, puis réessayer.');
+      } else {
+        showCameraError('Impossible de lister les caméras.');
+      }
+    });
+  }
+
+  switchBtn.addEventListener('click', () => {
+    if (cameras.length < 2) return;
+    currentCameraIndex = (currentCameraIndex + 1) % cameras.length;
+    startScanner(cameras[currentCameraIndex].id);
+  });
+
+  document.getElementById('retryCameraBtn').addEventListener('click', initCameras);
+
+  // Met la caméra en pause quand l'onglet passe en arrière-plan (évite les blocages / surchauffe).
+  document.addEventListener('visibilitychange', () => {
+    if (document.hidden && isScanning && qrReader) {
+      qrReader.stop().then(() => { isScanning = false; }).catch(() => {});
+    } else if (!document.hidden && !isScanning && !starting && cameras.length) {
+      launchScanner(cameras[currentCameraIndex].id);
+    }
+  });
+
+  window.addEventListener('online', () => { renderOfflineBar(); syncQueue(); });
+  window.addEventListener('offline', renderOfflineBar);
+  renderOfflineBar();
+  syncQueue();
+  refreshOfflineData();
+  setInterval(() => { if (!document.hidden) { syncQueue(); refreshOfflineData(); } }, 120000);
+  if ('serviceWorker' in navigator) navigator.serviceWorker.register('/check/sw.js', { scope: '/check' }).catch(() => {});
+
+  document.addEventListener('DOMContentLoaded', initCameras);
+  if (document.readyState !== 'loading') initCameras();
+})();
+</script>

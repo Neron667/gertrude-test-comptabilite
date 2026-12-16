@@ -1,0 +1,45 @@
+<div class="admin-field">
+  <label class="admin-label" for="{{pre}}-nom">Nom</label>
+  <input id="{{pre}}-nom" type="text" name="nom" required class="admin-input" placeholder="Prévente">
+</div>
+<div class="admin-form-grid admin-form-grid--two">
+  <div class="admin-field">
+    <label class="admin-label" for="{{pre}}-prix">Prix (€)</label>
+    <input id="{{pre}}-prix" type="number" name="prix" required step="0.01" min="0" class="admin-input" placeholder="0,00">
+  </div>
+  <div class="admin-field">
+    <label class="admin-label" for="{{pre}}-stock">Stock <span class="admin-label-opt">(vide = illimité)</span></label>
+    <input id="{{pre}}-stock" type="number" name="stock" step="1" min="0" class="admin-input">
+  </div>
+  <div class="admin-field">
+    <label class="admin-label" for="{{pre}}-type">Catégorie</label>
+    <select id="{{pre}}-type" name="type" class="admin-input admin-input--select">
+      <option value="vente">Vente (billetterie publique)</option>
+      <option value="sponsor">Sponsor (émission interne)</option>
+      <option value="artiste">Artiste (émission interne)</option>
+      <option value="autre">Autre (émission interne)</option>
+    </select>
+  </div>
+  <div class="admin-field">
+    <label class="admin-label" for="{{pre}}-gallery">Fond du billet</label>
+    <select id="{{pre}}-gallery" name="photo_gallery" class="admin-input admin-input--select">
+      <option value="">Par défaut</option>
+      <option value="normal_ticket">Photos standard</option>
+      <option value="student_ticket">Photos étudiant</option>
+    </select>
+  </div>
+</div>
+<div class="admin-field">
+  <label class="admin-label" for="{{pre}}-description">Description <span class="admin-label-opt">(optionnel)</span></label>
+  <input id="{{pre}}-description" type="text" name="description" class="admin-input">
+</div>
+<div class="admin-form-grid admin-form-grid--two">
+  <div class="admin-field">
+    <label class="admin-label" for="{{pre}}-debut">Début des ventes <span class="admin-label-opt">(optionnel)</span></label>
+    <input id="{{pre}}-debut" type="datetime-local" name="vente_debut" class="admin-input">
+  </div>
+  <div class="admin-field">
+    <label class="admin-label" for="{{pre}}-fin">Fin des ventes <span class="admin-label-opt">(optionnel)</span></label>
+    <input id="{{pre}}-fin" type="datetime-local" name="vente_fin" class="admin-input">
+  </div>
+</div>

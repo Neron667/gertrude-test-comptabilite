@@ -1,0 +1,2852 @@
+{{> admin_theme}}
+<link rel="stylesheet" href="/stylesheets/admin.css?v={{buildId}}">
+<link rel="stylesheet" href="/stylesheets/filefield.css?v={{buildId}}">
+<script src="/javascripts/filefield.js?v={{buildId}}"></script>
+
+<div id="admin-loader"><div id="admin-loader-bar"></div></div>
+
+<div class="admin-layout">
+
+  {{> admin_sidebar}}
+  <script src="/javascripts/live-form.js?v={{buildId}}"></script>
+
+  <!-- CONTENU PRINCIPAL -->
+  <main class="admin-main admin-main--views" id="adminMain" tabindex="-1" data-admin-id="{{adminUserId}}">
+    <h1 class="visually-hidden">Panel Gertrude Festival</h1>
+
+    <!-- ===== STATS ===== -->
+    <section id="section-stats" data-page-title="Tableau de bord">
+      <div class="dash-hero{{#if jourJ}} dash-hero--live{{/if}}">
+        <svg class="dash-hero-arches" viewBox="0 0 400 200" aria-hidden="true">
+          <path d="M40 200a160 160 0 0 1 320 0"/><path d="M90 200a110 110 0 0 1 220 0"/><path d="M140 200a60 60 0 0 1 120 0"/>
+        </svg>
+        <div>
+          <p class="dash-hero-eyebrow">{{#if jourJ}}Jour J{{else}}{{#if panel.isArchive}}Édition archivée{{else}}Édition courante{{/if}}{{/if}}</p>
+          <h2 class="admin-section-title" tabindex="-1">{{panel.edition.nom}}</h2>
+          <p class="dash-hero-meta" id="dashCountdown" data-date="{{panel.edition.date_event}}">{{panel.edition.lieu}}</p>
+        </div>
+        {{#if jourJ}}<a class="admin-form-btn admin-form-btn--blue" href="/admin/jourj">Suivre les entrées en direct</a>{{/if}}
+      </div>
+
+      <div class="todo-card" data-notif-list hidden>
+        <h3><svg class="ic" aria-hidden="true"><use href="#i-bell"/></svg> À faire</h3>
+        <div data-notif-items></div>
+      </div>
+
+      <div data-live-region="stats">
+        <div class="mini-stats">
+          <span class="mini-stat"><strong>{{total}}</strong> billet{{#if (gt totalNum 1)}}s{{/if}} émis</span>
+          <a class="mini-stat" href="/admin/jourj"><strong>{{totalUtilises}}</strong> entrée{{#if (gt entresNum 1)}}s{{/if}} · <strong>{{restants}}</strong> attendu{{#if (gt restantsNum 1)}}s{{/if}}</a>
+          <a class="mini-stat" href="#section-users"><strong>{{totalUsers}}</strong> compte{{#if (gt usersNum 1)}}s{{/if}}</a>
+          {{#if emailsEchec}}<button type="button" class="mini-stat mini-stat--alert" id="dashEmailFailures"><strong>{{emailsEchec}}</strong> email{{#if (gt emailsEchec 1)}}s{{/if}} non envoyé{{#if (gt emailsEchec 1)}}s{{/if}}</button>{{/if}}
+        </div>
+      </div>
+
+      <div class="dash-sales">
+        <div class="dash-sales-head">
+          <h3>Ventes</h3>
+          <div class="chart-range" role="group" aria-label="Période">
+            <button type="button" class="chart-range-btn" data-days="7">7 j</button>
+            <button type="button" class="chart-range-btn" data-days="30">30 j</button>
+            <button type="button" class="chart-range-btn" data-days="90">90 j</button>
+            <button type="button" class="chart-range-btn is-on" data-days="">Tout</button>
+          </div>
+        </div>
+        <div class="kpi-grid" id="dashKpis">
+          <button type="button" class="kpi" data-metric="revenus" aria-pressed="true">
+            <span class="kpi-label">Revenu net</span>
+            <span class="kpi-value" data-kpi-value>—</span>
+            <span class="kpi-delta" data-kpi-delta></span>
+            <svg class="kpi-spark" data-kpi-spark viewBox="0 0 100 28" preserveAspectRatio="none" aria-hidden="true"></svg>
+          </button>
+          <button type="button" class="kpi" data-metric="billets" aria-pressed="false">
+            <span class="kpi-label">Billets vendus</span>
+            <span class="kpi-value" data-kpi-value>—</span>
+            <span class="kpi-delta" data-kpi-delta></span>
+            <svg class="kpi-spark" data-kpi-spark viewBox="0 0 100 28" preserveAspectRatio="none" aria-hidden="true"></svg>
+          </button>
+          <button type="button" class="kpi" data-metric="panier" aria-pressed="false">
+            <span class="kpi-label">Panier moyen</span>
+            <span class="kpi-value" data-kpi-value>—</span>
+            <span class="kpi-delta" data-kpi-delta></span>
+            <svg class="kpi-spark" data-kpi-spark viewBox="0 0 100 28" preserveAspectRatio="none" aria-hidden="true"></svg>
+          </button>
+          <button type="button" class="kpi" data-metric="rythme" aria-pressed="false">
+            <span class="kpi-label">Ventes sur 7 jours</span>
+            <span class="kpi-value" data-kpi-value>—</span>
+            <span class="kpi-delta" data-kpi-delta></span>
+            <svg class="kpi-spark" data-kpi-spark viewBox="0 0 100 28" preserveAspectRatio="none" aria-hidden="true"></svg>
+          </button>
+        </div>
+        <div class="admin-charts">
+          <div class="admin-chart-card">
+            <div class="chart-header">
+              <h3 id="salesChartTitle">Revenu net cumulé</h3>
+              <div class="chart-legend" id="salesLegend" hidden></div>
+            </div>
+            <p class="chart-message" id="chartMessage" hidden></p>
+            <div class="sales-chart-box" id="salesChartBox"><canvas id="chartVentes" role="img"></canvas></div>
+          </div>
+          <div class="admin-chart-card">
+            <h3>Billets par type</h3>
+            <div class="type-bars" id="typeBars"></div>
+          </div>
+        </div>
+      </div>
+    </section>
+
+    <!-- ===== BILLETS / ACHETEURS ===== -->
+    <section id="section-billets">
+      <header class="page-head">
+        <div>
+          <h2 class="admin-section-title" tabindex="-1">Commandes et billets</h2>
+        </div>
+        <div class="page-actions"><a class="btn btn-secondary" id="billetsExport" href="/admin/export"><svg class="ic" aria-hidden="true"><use href="#i-download"/></svg> Exporter</a>
+        <button type="button" class="btn btn-primary" onclick="openEmitModal()"><svg class="ic" aria-hidden="true"><use href="#i-plus"/></svg> Émettre des billets</button></div>
+      </header>
+
+      <div class="segmented" role="tablist" aria-label="Affichage">
+        <button type="button" role="tab" class="segmented-btn is-on" data-list-mode="billets" aria-selected="true" aria-controls="billetsPane">Billets</button>
+        <button type="button" role="tab" class="segmented-btn" data-list-mode="commandes" aria-selected="false" aria-controls="commandesPane">Commandes</button>
+      </div>
+
+      <div id="billetsPane">
+        <div class="bf-bar" id="billetsFilters">
+          <div class="bf-row">
+            <div class="bf-search-wrap">
+              <svg class="bf-search-icon" aria-hidden="true"><use href="#i-search"/></svg>
+              <input type="search" id="filterSearch" class="bf-search" placeholder="Nom, email, pseudo, code…" aria-label="Rechercher un billet">
+            </div>
+            <div class="bf-chips">
+              <select id="filterOrigine" class="bf-chip" aria-label="Filtrer par origine">
+                <option value="">Origine</option>
+                <option value="stripe">Vendu</option>
+                <option value="gratuit">Offert</option>
+              </select>
+              <select id="filterStatut" class="bf-chip" aria-label="Filtrer par statut">
+                <option value="">Statut</option>
+                <option value="attente">En attente</option>
+                <option value="scanne">Entré</option>
+                <option value="rembourse">Remboursé</option>
+              </select>
+              <select id="filterEmail" class="bf-chip" aria-label="Filtrer par email">
+                <option value="">Email</option>
+                <option value="echec">Échec d'envoi</option>
+              </select>
+              <select id="filterBillet" class="bf-chip" aria-label="Filtrer par type de billet" data-live-region="billet-filter">
+                <option value="">Type</option>
+                {{#each billetsTypes}}<option value="{{this.id}}">{{this.nom}}</option>{{/each}}
+              </select>
+              <button type="button" class="bf-clear" id="filterReset" title="Réinitialiser les filtres" aria-label="Réinitialiser les filtres"><svg class="ic" aria-hidden="true"><use href="#i-x"/></svg></button>
+            </div>
+            <span class="bf-count" id="billetsCount" aria-live="polite"></span>
+          </div>
+        </div>
+
+        <div class="bulk-bar" id="billetsBulk" hidden>
+          <span id="billetsBulkCount"></span>
+          <button type="button" class="btn btn-sm btn-secondary" id="billetsBulkResend"><svg class="ic" aria-hidden="true"><use href="#i-mail"/></svg> Renvoyer par email</button>
+          <button type="button" class="btn btn-sm btn-secondary" id="billetsBulkClear">Tout désélectionner</button>
+        </div>
+
+        <div class="admin-table-card">
+          <table class="admin-table admin-table--cards admin-table--sticky" id="billetsTable">
+            <thead>
+              <tr>
+                <th scope="col" class="col-check"><input type="checkbox" id="billetsSelectAll" aria-label="Tout sélectionner sur cette page"></th>
+                <th scope="col">Nom</th>
+                <th scope="col">Contact</th>
+                <th scope="col">Billet</th>
+                <th scope="col">Date</th>
+                <th scope="col">Statut</th>
+                <th scope="col">Code</th>
+                <th scope="col"><span class="visually-hidden">Actions</span></th>
+              </tr>
+            </thead>
+            <tbody id="billetsBody">
+              <tr class="row-skeleton"><td colspan="8"></td></tr><tr class="row-skeleton"><td colspan="8"></td></tr><tr class="row-skeleton"><td colspan="8"></td></tr>
+            </tbody>
+          </table>
+        </div>
+
+        <div class="admin-pager" id="billetsPager" hidden>
+          <button type="button" class="btn btn-sm btn-secondary" data-page-step="-1">Précédent</button>
+          <span class="text-muted" data-page-info></span>
+          <button type="button" class="btn btn-sm btn-secondary" data-page-step="1">Suivant</button>
+        </div>
+      </div>
+
+      <div id="commandesPane" hidden>
+        <div class="bf-bar">
+          <div class="bf-row">
+            <div class="bf-search-wrap">
+              <svg class="bf-search-icon" aria-hidden="true"><use href="#i-search"/></svg>
+              <input type="search" id="commandesSearch" class="bf-search" placeholder="Client, email, code promo…" aria-label="Rechercher une commande">
+            </div>
+            <span class="bf-count" id="commandesCount" aria-live="polite"></span>
+          </div>
+        </div>
+        <div class="admin-table-card">
+          <table class="admin-table admin-table--cards">
+            <thead><tr><th scope="col">Date</th><th scope="col">Client</th><th scope="col">Billets</th><th scope="col">Total</th><th scope="col">Code promo</th><th scope="col">Statut</th><th scope="col"><span class="visually-hidden">Actions</span></th></tr></thead>
+            <tbody id="commandesBody"></tbody>
+          </table>
+        </div>
+        <div class="admin-pager" id="commandesPager" hidden>
+          <button type="button" class="btn btn-sm btn-secondary" data-page-step="-1">Précédent</button>
+          <span class="text-muted" data-page-info></span>
+          <button type="button" class="btn btn-sm btn-secondary" data-page-step="1">Suivant</button>
+        </div>
+      </div>
+    </section>
+
+    <!-- ===== TYPES DE BILLETS ===== -->
+    <section id="section-types-billets">
+      <header class="page-head">
+        <div>
+          <h2 class="admin-section-title" tabindex="-1">Types de billets</h2>
+        </div>
+        <div class="page-actions"><button type="button" class="btn btn-primary" onclick="gfModal.open(document.getElementById('typeAddModal'), { guard: 'Les modifications seront perdues.' })"><svg class="ic" aria-hidden="true"><use href="#i-plus"/></svg> Nouveau type</button></div>
+      </header>
+
+      <div class="admin-table-card">
+        <table class="admin-table admin-table--cards">
+          <thead>
+            <tr><th scope="col">Nom</th><th scope="col">Catégorie</th><th scope="col">Prix</th><th scope="col">Vendus / stock</th><th scope="col">Période de vente</th><th scope="col">Statut</th><th scope="col"><span class="visually-hidden">Actions</span></th></tr>
+          </thead>
+          <tbody data-live-region="types-table">
+            {{#each billetsTypes}}
+            <tr>
+              <td data-label="Nom"><strong>{{this.nom}}</strong>{{#if this.description}}<br><span class="text-muted">{{this.description}}</span>{{/if}}</td>
+              <td data-label="Catégorie">
+                <span class="badge badge-neutral">{{#if (eq this.type "sponsor")}}Sponsor{{else if (eq this.type "artiste")}}Artiste{{else if (eq this.type "autre")}}Autre{{else}}Vente{{/if}}</span>
+              </td>
+              <td data-label="Prix" class="nowrap">{{this.prixFmt}} €</td>
+              <td data-label="Vendus / stock">
+                {{#if (eq this.stock null)}}{{this.vendus}} <span class="text-muted">/ illimité</span>
+                {{else}}{{this.vendus}} <span class="text-muted">/ {{this.stock}}</span>
+                <progress class="stock-gauge" value="{{this.vendus}}" max="{{this.stock}}" aria-label="Stock vendu"></progress>{{/if}}
+              </td>
+              <td data-label="Période de vente" class="text-muted">
+                {{#if this.vente_debut_fmt}}Du {{this.vente_debut_fmt}}{{#if this.vente_fin_fmt}}<br>au {{this.vente_fin_fmt}}{{/if}}{{else if this.vente_fin_fmt}}Jusqu'au {{this.vente_fin_fmt}}{{else}}Sans limite{{/if}}
+              </td>
+              <td data-label="Statut">
+                {{#if this.actif}}<span class="badge badge-success">Actif</span>{{else}}<span class="badge badge-neutral">Inactif</span>{{/if}}
+              </td>
+              <td class="admin-row-actions">
+                <button type="button" class="btn btn-sm btn-secondary btn-edit-billet"
+                  data-id="{{this.id}}" data-nom="{{this.nom}}" data-prix="{{this.prix}}" data-stock="{{this.stock}}"
+                  data-description="{{this.description}}" data-gallery="{{this.photo_gallery}}" data-type="{{this.type}}"
+                  data-debut="{{this.vente_debut_input}}" data-fin="{{this.vente_fin_input}}">Modifier</button>
+                <div class="row-menu">
+                  <button type="button" class="admin-icon-btn" data-row-menu aria-haspopup="true" aria-expanded="false" aria-label="Plus d'actions : {{this.nom}}" title="Plus d'actions"><svg class="ic" aria-hidden="true"><use href="#i-ellipsis"/></svg></button>
+                  <div class="row-menu-list" hidden><form method="POST" action="/admin/billets/{{this.id}}/toggle" data-live-form data-live="types-table,gratuit-options">
+                    <button type="submit">{{#if this.actif}}Désactiver{{else}}Activer{{/if}}</button>
+                  </form>
+                  <form method="POST" action="/admin/billets/{{this.id}}/move" data-live-form data-live="types-table"><input type="hidden" name="step" value="up"><button type="submit">Monter</button></form>
+                  <form method="POST" action="/admin/billets/{{this.id}}/move" data-live-form data-live="types-table"><input type="hidden" name="step" value="down"><button type="submit">Descendre</button></form>
+                  <form method="POST" action="/admin/billets/{{this.id}}/delete" data-live-form data-live="types-table,gratuit-options,billet-filter,promo-types"
+                    data-confirm-title="Supprimer ce type de billet ?" data-confirm="« {{this.nom}} » sera supprimé. Cette action est irréversible." data-confirm-label="Supprimer">
+                    <button type="submit" class="row-menu-danger">Supprimer</button>
+                  </form></div>
+                </div>
+              </td>
+            </tr>
+            {{else}}
+            <tr><td colspan="7"><div class="empty-state"><img src="/images/LOGO_ICON.png" alt=""><p>Aucun type de billet pour cette édition.</p></div></td></tr>
+            {{/each}}
+          </tbody>
+        </table>
+      </div>
+    </section>
+
+
+
+    <!-- ===== COMPTES UTILISATEURS ===== -->
+    <section id="section-users">
+      <header class="page-head">
+        <div>
+          <h2 class="admin-section-title" tabindex="-1">Clients et équipe</h2>
+        </div>
+        <div class="page-actions"><a class="btn btn-secondary" id="usersExport" href="/admin/export-comptes"><svg class="ic" aria-hidden="true"><use href="#i-download"/></svg> Exporter</a>
+        <button type="button" class="btn btn-primary" onclick="gfModal.open(document.getElementById('inviteModal'), { focus: '#inviteEmail' })"><svg class="ic" aria-hidden="true"><use href="#i-plus"/></svg> Inviter dans l'équipe</button></div>
+      </header>
+
+      <div class="bf-bar">
+        <div class="bf-row">
+          <div class="bf-search-wrap">
+            <svg class="bf-search-icon" aria-hidden="true"><use href="#i-search"/></svg>
+            <input type="search" id="usersSearch" class="bf-search" placeholder="Nom, pseudo, email…" aria-label="Rechercher un compte">
+          </div>
+          <div class="bf-chips">
+            <select id="usersRole" class="bf-chip" aria-label="Filtrer par rôle">
+              <option value="">Tous</option>
+              <option value="team">Équipe</option>
+              <option value="user">Clients</option>
+            </select>
+            <select id="usersNewsletter" class="bf-chip" aria-label="Filtrer par abonnement">
+              <option value="">Newsletter</option>
+              <option value="1">Abonnés</option>
+            </select>
+          </div>
+          <span class="bf-count" id="usersCount" aria-live="polite"></span>
+        </div>
+      </div>
+      <div class="admin-table-card">
+        <table class="admin-table admin-table--cards">
+          <thead>
+            <tr><th scope="col">Compte</th><th scope="col">Email</th><th scope="col">Rôle</th><th scope="col">Billets</th><th scope="col"><span class="visually-hidden">Actions</span></th></tr>
+          </thead>
+          <tbody id="usersBody">
+            <tr class="row-skeleton"><td colspan="5"></td></tr><tr class="row-skeleton"><td colspan="5"></td></tr>
+          </tbody>
+        </table>
+      </div>
+      <div class="admin-pager" id="usersPager" hidden>
+        <button type="button" class="btn btn-sm btn-secondary" data-page-step="-1">Précédent</button>
+        <span class="text-muted" data-page-info></span>
+        <button type="button" class="btn btn-sm btn-secondary" data-page-step="1">Suivant</button>
+      </div>
+    </section>
+
+    <!-- ===== LINEUP ===== -->
+    <section id="section-lineup">
+      <header class="page-head">
+        <div>
+          <h2 class="admin-section-title" tabindex="-1">Lineup</h2>
+          <p class="page-sub">Les brouillons ne sont pas visibles sur le site.</p>
+        </div>
+        {{#unless panel.isArchive}}<div class="page-actions"><button type="button" class="btn btn-primary" onclick="openLineupModal()"><svg class="ic" aria-hidden="true"><use href="#i-plus"/></svg> Ajouter un artiste</button></div>{{/unless}}
+      </header>
+      <div class="admin-lineup-grid" id="lineupGrid"><div class="grid-skeleton"></div><div class="grid-skeleton"></div><div class="grid-skeleton"></div></div>
+    </section>
+
+    <!-- ===== CODES PROMO ===== -->
+    <section id="section-promos">
+      <header class="page-head">
+        <div>
+          <h2 class="admin-section-title" tabindex="-1">Codes promo</h2>
+        </div>
+        <div class="page-actions"><a class="btn btn-secondary" href="/admin/export-promos"><svg class="ic" aria-hidden="true"><use href="#i-download"/></svg> Exporter</a>
+        <button type="button" class="btn btn-secondary" onclick="gfModal.open(document.getElementById('promoBatchModal'), { guard: 'Les modifications seront perdues.' })">Générer un lot</button>
+        <button type="button" class="btn btn-primary" onclick="gfModal.open(document.getElementById('promoAddModal'), { guard: 'Les modifications seront perdues.' })"><svg class="ic" aria-hidden="true"><use href="#i-plus"/></svg> Nouveau code</button></div>
+      </header>
+
+      <div class="admin-table-card">
+        <table class="admin-table admin-table--cards">
+          <thead>
+            <tr><th scope="col">Code</th><th scope="col">Réduction</th><th scope="col">Utilisations</th><th scope="col">Expiration</th><th scope="col">Statut</th><th scope="col"><span class="visually-hidden">Actions</span></th></tr>
+          </thead>
+          <tbody data-live-region="promos-table">
+            {{#each promos}}
+            <tr>
+              <td data-label="Code"><code class="code-unique">{{this.code}}</code>{{#if this.billets_noms}}<br><span class="text-muted">{{this.billets_noms}}</span>{{/if}}</td>
+              <td data-label="Réduction" class="nowrap">−{{this.discount_value}}{{#if (eq this.discount_type 'percent')}} %{{else}} €{{/if}}</td>
+              <td data-label="Utilisations">{{this.uses_count}}{{#if this.max_uses}} / {{this.max_uses}}{{/if}}</td>
+              <td data-label="Expiration">{{#if this.expires_at_fmt}}{{this.expires_at_fmt}}{{else}}<span class="text-muted">—</span>{{/if}}</td>
+              <td data-label="Statut">
+                {{#if (eq this.statut 'actif')}}<span class="badge badge-success">Actif</span>
+                {{else if (eq this.statut 'expire')}}<span class="badge badge-pending">Expiré</span>
+                {{else if (eq this.statut 'epuise')}}<span class="badge badge-pending">Épuisé</span>
+                {{else}}<span class="badge badge-neutral">Inactif</span>{{/if}}
+              </td>
+              <td class="admin-row-actions">
+                <button type="button" class="btn btn-sm btn-secondary btn-edit-promo" data-id="{{this.id}}" data-code="{{this.code}}"
+                  data-type="{{this.discount_type}}" data-value="{{this.discount_value}}" data-max="{{this.max_uses}}"
+                  data-expires="{{this.expires_at_input}}" data-billets="{{this.billet_ids}}">Modifier</button>
+                <div class="row-menu">
+                  <button type="button" class="admin-icon-btn" data-row-menu aria-haspopup="true" aria-expanded="false" aria-label="Plus d'actions : {{this.code}}" title="Plus d'actions"><svg class="ic" aria-hidden="true"><use href="#i-ellipsis"/></svg></button>
+                  <div class="row-menu-list" hidden><form method="POST" action="/admin/promos/{{this.id}}/toggle" data-live-form data-live="promos-table">
+                    <button type="submit">{{#if this.actif}}Désactiver{{else}}Activer{{/if}}</button>
+                  </form>
+                  <form method="POST" action="/admin/promos/{{this.id}}/delete" data-live-form data-live="promos-table"
+                    data-confirm-title="Supprimer ce code promo ?" data-confirm="Le code {{this.code}} sera supprimé." data-confirm-label="Supprimer">
+                    <button type="submit" class="row-menu-danger">Supprimer</button>
+                  </form></div>
+                </div>
+              </td>
+            </tr>
+            {{else}}
+            <tr><td colspan="6"><div class="empty-state"><img src="/images/LOGO_ICON.png" alt=""><p>Aucun code promo pour cette édition.</p></div></td></tr>
+            {{/each}}
+          </tbody>
+        </table>
+      </div>
+    </section>
+
+    <!-- ===== GALERIE ===== -->
+    <section id="section-galerie">
+      <header class="page-head">
+        <div>
+          <h2 class="admin-section-title" tabindex="-1">Galerie</h2>
+          <p class="page-sub">Photos publiées sur la page Galerie du site.</p>
+        </div>
+      </header>
+      <div class="admin-card gallery-tools">
+        <div class="admin-field">
+          <label class="admin-label" for="galleryYear">Année</label>
+          <select id="galleryYear" class="admin-input admin-input--select">
+            {{#each galleryYears}}<option value="{{this}}">{{this}}</option>{{/each}}
+          </select>
+        </div>
+        <div class="admin-field gallery-drop">
+          <label class="admin-label" for="galleryFiles">Ajouter des photos <span class="admin-label-opt">(40 maximum par envoi)</span></label>
+          <input id="galleryFiles" type="file" accept="image/jpeg,image/png,image/webp" multiple data-filefield="Cliquer ou déposer les photos">
+        </div>
+        <button type="button" class="btn btn-primary" id="galleryUpload">Publier</button>
+      </div>
+      <div class="gallery-gap"></div>
+      <div class="gallery-grid" id="galleryGrid"></div>
+    </section>
+
+    <!-- ===== SETTINGS ===== -->
+    <section id="section-settings">
+      <header class="page-head">
+        <div>
+          <h2 class="admin-section-title" tabindex="-1">Paramètres</h2>
+        </div>
+      </header>
+
+      <div class="settings-card">
+        <div class="settings-card-head">
+          <div>
+            <h3>Éditions</h3>
+            <p class="text-muted">La billetterie et le scanner utilisent l'édition courante. Les comptes et les sponsors sont conservés d'une édition à l'autre.</p>
+          </div>
+          <button type="button" class="btn btn-primary" onclick="gfModal.open(document.getElementById('editionNextModal'), { guard: 'Les modifications seront perdues.', focus: '#nextNom' })"><svg class="ic" aria-hidden="true"><use href="#i-plus"/></svg> Préparer l'édition suivante</button>
+        </div>
+        <div class="admin-table-card admin-table-card--flat">
+          <table class="admin-table admin-table--cards">
+            <thead><tr><th scope="col">Édition</th><th scope="col">Date</th><th scope="col">Lieu</th><th scope="col">Statut</th><th scope="col"><span class="visually-hidden">Actions</span></th></tr></thead>
+            <tbody>
+              {{#each panelEditions}}
+              <tr>
+                <td data-label="Édition"><strong>{{this.nom}}</strong></td>
+                <td data-label="Date">{{#if this.date_fmt}}{{this.date_fmt}}{{else}}<span class="text-muted">À définir</span>{{/if}}</td>
+                <td data-label="Lieu">{{this.lieu}}</td>
+                <td data-label="Statut">{{#if this.courante}}<span class="badge badge-success">Courante</span>{{else}}<span class="badge badge-neutral">Archive</span>{{/if}}</td>
+                <td class="admin-row-actions">
+                  <button type="button" class="btn btn-sm btn-secondary btn-edit-edition" data-id="{{this.id}}" data-nom="{{this.nom}}" data-annee="{{this.annee}}" data-date="{{this.date_input}}" data-lieu="{{this.lieu}}">Modifier</button>
+                  <div class="row-menu">
+                    <button type="button" class="btn btn-sm btn-secondary" data-row-menu aria-haspopup="true" aria-expanded="false" aria-label="Exporter : {{this.nom}}">Exporter</button>
+                    <div class="row-menu-list" hidden>
+                      <form method="GET" action="/admin/editions/{{this.id}}/export"><button type="submit">Analyse sans données nominatives</button></form>
+                      <form method="GET" action="/admin/editions/{{this.id}}/export"
+                        data-confirm-form data-confirm-title="Exporter les données nominatives ?" data-confirm="Le fichier contient les noms, emails et téléphones. L'export est inscrit au journal d'audit.">
+                        <input type="hidden" name="contenu" value="complet"><button type="submit">Données nominatives</button>
+                      </form>
+                    </div>
+                  </div>
+                  {{#unless this.courante}}
+                  <form method="POST" action="/admin/editions/{{this.id}}/courante"
+                    data-confirm-form data-confirm-title="Rendre cette édition courante ?" data-confirm="La billetterie et le scanner utiliseront « {{this.nom}} ».">
+                    <button type="submit" class="btn btn-sm btn-secondary">Rendre courante</button>
+                  </form>
+                  {{/unless}}
+                </td>
+              </tr>
+              {{/each}}
+            </tbody>
+          </table>
+        </div>
+      </div>
+
+      <div class="settings-card" data-live-region="site-state">
+        <div class="settings-card-head">
+          <div>
+            <h3>État du site</h3>
+            <p class="text-muted">{{#if restrictedMode}}Site réservé à l'équipe et aux testeurs. Le public voit la page de maintenance.{{else}}Site et billetterie ouverts au public.{{/if}}</p>
+          </div>
+          <div class="state-switch" role="group" aria-label="État du site">
+            <form method="POST" action="/admin/settings/restricted-mode" data-live-form data-live="site-state"
+              data-confirm-title="Ouvrir le site au public ?" data-confirm="Le site et la billetterie seront ouverts au public." data-confirm-label="Ouvrir">
+              <input type="hidden" name="value" value="false">
+              <button type="submit" class="state-btn{{#unless restrictedMode}} is-on{{/unless}}"{{#unless restrictedMode}} disabled{{/unless}}>Public</button>
+            </form>
+            <form method="POST" action="/admin/settings/restricted-mode" data-live-form data-live="site-state"
+              data-confirm-title="Passer en accès restreint ?" data-confirm="Le public verra la page de maintenance. Les ventes seront suspendues." data-confirm-label="Restreindre">
+              <input type="hidden" name="value" value="true">
+              <button type="submit" class="state-btn{{#if restrictedMode}} is-on{{/if}}"{{#if restrictedMode}} disabled{{/if}}>Restreint</button>
+            </form>
+          </div>
+        </div>
+      </div>
+
+      <div class="settings-card">
+        <h3>Bandeau de la billetterie</h3>
+        <form method="POST" action="/admin/settings/billets-banner" data-live-form>
+          <div class="admin-form-grid admin-form-grid--two">
+            <div class="admin-field">
+              <label class="admin-label" for="bannerFr">Français</label>
+              <input id="bannerFr" type="text" name="banner_fr" value="{{billetsBannerFr}}" class="admin-input" required>
+            </div>
+            <div class="admin-field">
+              <label class="admin-label" for="bannerEn">Anglais</label>
+              <input id="bannerEn" type="text" name="banner_en" value="{{billetsBannerEn}}" class="admin-input" required>
+            </div>
+          </div>
+          <div class="admin-form-footer"><button type="submit" class="btn btn-primary">Enregistrer</button></div>
+        </form>
+      </div>
+
+      <div class="settings-card">
+        <h3>Compte bancaire de l'ASBL</h3>
+        <p class="text-muted">Proposé par défaut dans les demandes de paiement. Une demande peut utiliser un autre IBAN sans modifier celui-ci.</p>
+        <form id="asblAccountForm" novalidate>
+          <div class="admin-form-grid admin-form-grid--two">
+            <div class="admin-field">
+              <label class="admin-label" for="asblBeneficiaire">Bénéficiaire</label>
+              <input id="asblBeneficiaire" type="text" name="beneficiaire" maxlength="200" class="admin-input" placeholder="Gertrude Festival ASBL" required>
+            </div>
+            <div class="admin-field">
+              <label class="admin-label" for="asblIban">IBAN</label>
+              <input id="asblIban" type="text" name="iban" maxlength="50" autocomplete="off" class="admin-input" required>
+            </div>
+          </div>
+          <div class="admin-form-footer"><button type="submit" class="btn btn-primary" id="asblAccountSave">Enregistrer</button></div>
+        </form>
+      </div>
+
+    </section>
+
+  </main>
+</div>
+
+<script>
+  (function () {
+    const wanted = document.getElementById(location.hash.slice(1));
+    const isView = wanted && wanted.parentElement.id === 'adminMain';
+    (isView ? wanted : document.getElementById('section-stats')).classList.add('is-active');
+  })();
+</script>
+
+<!-- ====== ÉDITEUR BILLET AUTRE ====== -->
+<div id="autreEditorOverlay" class="ae-overlay" style="display:none">
+
+  <!-- Toolbar -->
+  <div class="ae-toolbar">
+    <button type="button" onclick="closeAutreEditor()" class="ae-btn-close">
+      <svg width="13" height="13" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><polyline points="15 18 9 12 15 6"/></svg> Fermer
+    </button>
+    <span class="ae-title">Modèle de billet</span>
+    <button type="button" onclick="saveAutreEditor()" class="ae-btn-save">
+      <svg width="14" height="14" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><polyline points="20 6 9 17 4 12"/></svg>
+      Enregistrer
+    </button>
+  </div>
+
+  <!-- Body -->
+  <div class="ae-body">
+
+    <!-- Panneau de contrôles -->
+    <div class="ae-panel">
+
+      <div style="display:flex;flex-direction:column;gap:14px">
+
+        <!-- Nom du modèle -->
+        <div>
+          <label class="admin-label" for="aeTplName">Nom du modèle</label>
+          <input id="aeTplName" type="text"  class="admin-input">
+        </div>
+
+        <hr class="ae-sep">
+        
+
+        <div>
+          <label class="admin-label" for="aeTitle">Intitulé</label>
+          <input id="aeTitle" type="text" value="BILLET VIP" oninput="aeUpdate()" class="admin-input">
+        </div>
+
+        <div>
+          <label class="admin-label" for="aePrice">Prix affiché <span class="admin-label-opt">(0 = masqué)</span></label>
+          <input id="aePrice" type="number" value="0" min="0" step="0.01" oninput="aeUpdate()" class="admin-input">
+        </div>
+
+        <div>
+          <label class="admin-label" for="aeBgFile">Image de fond</label>
+          <input id="aeBgFile" type="file" accept="image/*" onchange="aeLoadBg(this)" data-filefield="Choisir une image">
+          <p id="aeBgFileName" class="gf-modal-hint">Fond par défaut</p>
+        </div>
+
+        <div>
+          <label class="admin-label" for="aeBgOpacity">
+            Opacité du fond : <span id="aeBgOpacityLabel">7%</span>
+          </label>
+          <input id="aeBgOpacity" type="range" min="0" max="100" value="7" oninput="aeUpdateOpacity(this.value)" style="width:100%;accent-color:#00007C">
+        </div>
+
+        <div>
+          <label class="admin-label" for="aeLogoFile">Logo supplémentaire</label>
+          <input id="aeLogoFile" type="file" accept="image/*" onchange="aeLoadLogo(this)" data-filefield="Choisir un logo">
+          <p id="aeLogoFileName" class="gf-modal-hint">Aucun</p>
+        </div>
+
+        <div>
+          <label class="admin-label" for="aeStubColor">Couleur du talon</label>
+          <div style="display:flex;align-items:center;gap:10px">
+            <input id="aeStubColor" type="color" value="#FFDE00" oninput="aeUpdate()" style="width:44px;height:34px;border:1px solid #ddd;border-radius:6px;cursor:pointer;padding:2px">
+            <div style="display:flex;gap:6px">
+              <button type="button" class="ae-swatch" style="background:#FFDE00" title="Jaune" aria-label="Talon jaune" onclick="document.getElementById('aeStubColor').value='#FFDE00';aeUpdate()"></button>
+              <button type="button" class="ae-swatch" style="background:#000026" title="Marine" aria-label="Talon marine" onclick="document.getElementById('aeStubColor').value='#000026';aeUpdate()"></button>
+              <button type="button" class="ae-swatch" style="background:#00007C" title="Bleu" aria-label="Talon bleu" onclick="document.getElementById('aeStubColor').value='#00007C';aeUpdate()"></button>
+              <button type="button" class="ae-swatch" style="background:#ED0980" title="Rose" aria-label="Talon rose" onclick="document.getElementById('aeStubColor').value='#ED0980';aeUpdate()"></button>
+              <button type="button" class="ae-swatch" style="background:#2AC255" title="Vert" aria-label="Talon vert" onclick="document.getElementById('aeStubColor').value='#2AC255';aeUpdate()"></button>
+            </div>
+          </div>
+        </div>
+
+        <p id="autreEditorMsg" class="gf-modal-err" role="alert" style="display:none"></p>
+
+      </div>
+    </div>
+
+    <!-- Preview -->
+    <div class="ae-preview">
+      <p class="ae-preview-title">Aperçu</p>
+      <div id="aePreviewWrap" style="transform-origin:top center">
+        <div id="aeTicket" style="width:620px;height:270px;position:relative;overflow:hidden;border-radius:4px;box-shadow:0 12px 40px rgba(0,0,0,.5);font-family:'Classica',Georgia,serif">
+
+          <!-- Fond blanc (base) -->
+          <div style="position:absolute;inset:0;background:#fff;z-index:0"></div>
+          <!-- Image de fond (au-dessus du blanc) -->
+          <div id="aeBg" style="position:absolute;inset:0;background-size:cover;background-position:center;opacity:.07;z-index:1"></div>
+          <!-- Overlay gauche -->
+          <div style="position:absolute;inset:0;right:190px;background:#000026;opacity:.04;z-index:2"></div>
+
+          <!-- Bande colorée -->
+          <div style="position:absolute;top:0;left:0;right:190px;height:5px;z-index:4;display:flex">
+            <div style="flex:1;background:#FFDE00"></div><div style="flex:1;background:#FEC00E"></div>
+            <div style="flex:1;background:#83F379"></div><div style="flex:1;background:#2AC255"></div>
+            <div style="flex:1;background:#EF5CA1"></div><div style="flex:1;background:#ED0980"></div>
+          </div>
+
+          <!-- Logo festival -->
+          <img src="/images/logoheader3.png" style="position:absolute;top:14px;left:28px;height:55px;width:auto;z-index:4">
+
+          <!-- Logo custom -->
+          <div id="aePrevLogo" style="position:absolute;top:16px;left:248px;height:58px;width:148px;z-index:4;display:none;align-items:center">
+            <div style="position:absolute;left:-8px;top:2px;bottom:2px;width:0.6px;background:rgba(0,0,38,.12)"></div>
+            <img id="aePrevLogoImg" src="" style="max-height:58px;max-width:148px;object-fit:contain">
+          </div>
+
+          <!-- Séparateur -->
+          <div style="position:absolute;top:97px;left:28px;right:218px;height:0.8px;background:rgba(0,0,38,.18);z-index:4"></div>
+
+          <!-- Titre du billet -->
+          <div id="aePrevTitle" style="position:absolute;top:106px;left:28px;right:218px;font-size:20px;font-weight:700;color:#000026;z-index:3;white-space:nowrap;overflow:hidden;text-overflow:ellipsis;letter-spacing:.02em;text-transform:uppercase">BILLET VIP</div>
+
+          <!-- Nom bénéficiaire -->
+          <div id="aePrevName" style="position:absolute;top:135px;left:28px;right:218px;font-size:10px;font-weight:700;color:#2AC255;z-index:3;text-transform:uppercase;letter-spacing:.8px;white-space:nowrap;overflow:hidden;text-overflow:ellipsis"></div>
+
+          <!-- Email -->
+          <div id="aePrevEmail" style="position:absolute;top:151px;left:28px;right:218px;font-size:7.5px;color:rgba(0,0,38,.55);z-index:3;white-space:nowrap;overflow:hidden;text-overflow:ellipsis"></div>
+
+          <!-- Date -->
+          <div style="position:absolute;bottom:46px;left:28px;right:218px;font-size:7px;font-weight:700;color:#00007C;z-index:3;letter-spacing:.5px">27 JUIN 2026  ·  RHODE-SAINT-GENÈSE</div>
+
+          <!-- Prix -->
+          <div id="aePrevPrice" style="position:absolute;bottom:29px;left:28px;font-size:11px;font-weight:700;color:#ED0980;z-index:3;display:none"></div>
+
+          <!-- Perforation -->
+          <div style="position:absolute;top:12px;bottom:12px;left:430px;width:0;border-left:0.7px dashed rgba(0,0,38,.2);z-index:4"></div>
+
+          <!-- Stub -->
+          <div id="aeStub" style="position:absolute;top:0;right:0;width:190px;height:270px;background:#FFDE00;z-index:2;overflow:hidden">
+            <!-- Arches décoratives -->
+            <svg style="position:absolute;bottom:-10px;right:-10px;opacity:.07" width="180" height="180" viewBox="0 0 180 180">
+              <path d="M 20 180 A 160 120 0 0 1 180 180 Z" fill="#000026"/>
+              <path d="M 50 180 A 110 82 0 0 1 180 180 Z" fill="#000026"/>
+              <path d="M 80 180 A 68 50 0 0 1 180 180 Z" fill="#000026"/>
+            </svg>
+            <!-- ENTRÉE -->
+            <div style="text-align:center;font-size:7px;font-weight:700;color:#000026;letter-spacing:4px;padding-top:14px;position:relative;z-index:2">ENTRÉE</div>
+            <div style="width:28px;height:1px;background:rgba(0,0,38,.4);margin:4px auto 0;position:relative;z-index:2"></div>
+            <!-- QR placeholder -->
+            <div style="width:110px;height:110px;background:#fff;border:1px solid rgba(0,0,38,.12);margin:10px auto;position:relative;z-index:2;display:flex;align-items:center;justify-content:center">
+              <svg width="60" height="60" viewBox="0 0 24 24" fill="none" stroke="#ccc" stroke-width="1"><rect x="3" y="3" width="8" height="8"/><rect x="13" y="3" width="8" height="8"/><rect x="3" y="13" width="8" height="8"/><rect x="5" y="5" width="4" height="4" fill="#ccc" stroke="none"/><rect x="15" y="5" width="4" height="4" fill="#ccc" stroke="none"/><rect x="5" y="15" width="4" height="4" fill="#ccc" stroke="none"/><rect x="13" y="13" width="2" height="2" fill="#ccc" stroke="none"/><rect x="17" y="13" width="2" height="2" fill="#ccc" stroke="none"/><rect x="13" y="17" width="2" height="2" fill="#ccc" stroke="none"/><rect x="17" y="17" width="2" height="2" fill="#ccc" stroke="none"/></svg>
+            </div>
+            <div style="text-align:center;font-size:4.8px;color:rgba(0,0,38,.5);letter-spacing:1px;position:relative;z-index:2">code unique</div>
+            <div style="text-align:center;font-size:5.5px;font-weight:700;color:rgba(0,0,38,.5);letter-spacing:1.5px;position:absolute;bottom:14px;left:0;right:0;z-index:2">GERTRUDE FESTIVAL</div>
+          </div>
+
+        </div>
+      </div>
+    </div>
+
+  </div>
+</div>
+
+<!-- Modal ajout/édition artiste lineup -->
+<div id="lineupModal" class="gf-modal-backdrop">
+  <div class="gf-modal" style="max-width:480px;">
+    <button type="button" onclick="closeLineupModal()" class="gf-modal-close" aria-label="Fermer"><svg class="ic" aria-hidden="true"><use href="#i-x"/></svg></button>
+    <h3 id="lineupModalTitle">Ajouter un artiste</h3>
+    <div class="gf-modal-fields">
+      <div class="admin-field">
+        <label class="admin-label" for="lineupFormNom">Nom</label>
+        <input id="lineupFormNom" type="text" class="admin-input" >
+      </div>
+      <div class="admin-field">
+        <label class="admin-label" for="lineupFormHeure">Heure de passage</label>
+        <input id="lineupFormHeure" type="time" class="admin-input">
+      </div>
+      <div class="admin-field">
+        <label class="admin-label" for="lineupFormPhoto">Photo recto</label>
+        <input id="lineupFormPhoto" type="file" accept="image/*" data-filefield="Cliquer ou déposer la photo">
+        <p id="lineupFormPhotoHint" class="gf-modal-hint"></p>
+      </div>
+      <div class="admin-field">
+        <label class="admin-label" for="lineupFormPhotoBack">Photo verso</label>
+        <input id="lineupFormPhotoBack" type="file" accept="image/*" data-filefield="Cliquer ou déposer la photo">
+        <p id="lineupFormPhotoBackHint" class="gf-modal-hint"></p>
+      </div>
+      <p id="lineupFormErr" class="gf-modal-err"></p>
+      <div class="gf-modal-actions">
+        <button type="button" onclick="closeLineupModal()" class="btn btn-secondary">Annuler</button>
+        <button type="button" onclick="saveLineup(this)" class="btn btn-primary">Enregistrer</button>
+      </div>
+    </div>
+  </div>
+</div>
+
+<div id="typeAddModal" class="gf-modal-backdrop">
+  <div class="gf-modal gf-modal--wide">
+    <button type="button" class="gf-modal-close" aria-label="Fermer" onclick="gfModal.close(document.getElementById('typeAddModal'))"><svg class="ic" aria-hidden="true"><use href="#i-x"/></svg></button>
+    <h3>Nouveau type de billet</h3>
+    <form method="POST" action="/admin/billets/add" class="gf-modal-fields" data-live-form data-live="types-table,gratuit-options,billet-filter,promo-types" data-reset>
+      {{> admin_type_fields pre="add-type"}}
+      <div class="gf-modal-actions">
+        <button type="button" class="btn btn-secondary" onclick="gfModal.close(document.getElementById('typeAddModal'))">Annuler</button>
+        <button type="submit" class="btn btn-primary">Créer le type</button>
+      </div>
+    </form>
+  </div>
+</div>
+<div id="emitModal" class="gf-modal-backdrop">
+  <div class="gf-modal gf-modal--wide">
+    <button type="button" class="gf-modal-close" aria-label="Fermer" onclick="gfModal.close(document.getElementById('emitModal'))"><svg class="ic" aria-hidden="true"><use href="#i-x"/></svg></button>
+    <h3>Émettre des billets</h3>
+    <div data-live-region="downloads">
+          {{#if downloadCodes}}
+          <div class="admin-download-block">
+            <p class="admin-download-title">Billets à télécharger</p>
+            <div class="admin-download-links">
+              {{#each downloadCodes}}
+              <a href="/admin/download/{{this.code}}" class="admin-download-btn" download>Billet {{this.num}}</a>
+              {{/each}}
+            </div>
+          </div>
+          {{/if}}
+          </div>
+          <form method="POST" action="/admin/billets/gratuit" class="admin-form-body" id="formGratuit" data-live-form data-live="stats,downloads" data-reset data-keep-open>
+            <input type="hidden" name="from" value="admin">
+            <div class="admin-form-grid">
+              <div class="admin-field admin-field--grow">
+                <label class="admin-label" for="gratuitBilletId">Type de billet</label>
+                <select name="billetId" id="gratuitBilletId" required class="admin-input admin-input--select" data-live-region="gratuit-options">
+                  <option value="" disabled selected>Choisir un type</option>
+                  {{#each billetsTypes}}
+                  {{#if this.actif}}
+                  <option value="{{this.id}}" data-type="{{this.type}}">{{this.nom}} · {{this.prixFmt}} €</option>
+                  {{/if}}
+                  {{/each}}
+                </select>
+              </div>
+              <div class="admin-field">
+                <label class="admin-label" for="f7-quantity">Quantité</label>
+                <input id="f7-quantity" type="number" name="quantity" min="1" max="50" value="1" required class="admin-input admin-input--short">
+              </div>
+
+              <!-- Sélecteur sponsor (visible si type = sponsor) -->
+              <div class="admin-field admin-field--full" id="gratuitSponsorWrap" style="display:none">
+                <label class="admin-label" for="gratuitSponsorId">Sponsor</label>
+                <select name="sponsorId" id="gratuitSponsorId" class="admin-input admin-input--select" data-live-region="gratuit-sponsors">
+                  <option value="" disabled selected>Choisir un sponsor</option>
+                  {{#each sponsorsList}}
+                  <option value="{{this.id}}">{{this.name}}</option>
+                  {{/each}}
+                </select>
+              </div>
+
+              <!-- Sélecteur artiste (visible si type = artiste) -->
+              <div class="admin-field admin-field--full" id="gratuitArtisteWrap" style="display:none">
+                <label class="admin-label" for="gratuitArtisteId">Artiste</label>
+                <select name="artisteId" id="gratuitArtisteId" class="admin-input admin-input--select" data-live-region="gratuit-artistes">
+                  <option value="" disabled selected>Choisir un artiste</option>
+                  {{#each artistesList}}
+                  <option value="{{this.id}}">{{this.nom}}</option>
+                  {{/each}}
+                </select>
+              </div>
+
+              <div class="admin-field admin-field--full">
+                <label class="admin-label" for="gratuitEmail">Email du bénéficiaire <span class="admin-label-opt">(optionnel)</span></label>
+                <input type="email" name="userEmail" id="gratuitEmail" placeholder="prenom.nom@exemple.be" class="admin-input" autocomplete="off">
+                <p class="admin-email-warning" id="gratuitEmailWarning" style="display:none">
+                  Aucun compte avec cet email : le billet sera envoyé à cette adresse.
+                </p>
+              </div>
+              <!-- Champ nom : masqué pour sponsor/artiste (nom auto-généré) -->
+              <div class="admin-field admin-field--full" id="gratuitBeneficiaireWrap">
+                <label class="admin-label" for="gratuitBeneficiaire">Nom sur le billet <span class="admin-label-opt" id="gratuitNomHint">(optionnel si l'email a un compte)</span></label>
+                <input type="text" name="beneficiaire" id="gratuitBeneficiaire"  class="admin-input">
+              </div>
+              <!-- Aperçu du nom auto-généré pour sponsor/artiste -->
+              <div class="admin-field admin-field--full" id="gratuitNomAutoWrap" style="display:none">
+                <span class="admin-label">Nom sur le billet</span>
+                <p class="admin-field-preview" id="gratuitNomAutoPreview"></p>
+              </div>
+            </div>
+            <div class="admin-form-footer" id="gratuitFooterNormal">
+              <button type="submit" class="admin-form-btn admin-form-btn--green" id="gratuitSubmitBtn">
+                Générer et envoyer
+              </button>
+            </div>
+            <div id="gratuitFooterAutre" style="display:none;flex-direction:column;gap:12px">
+
+              <!-- Sélecteur de modèle -->
+              <div class="admin-field admin-field--full" style="margin-top:8px">
+                <label class="admin-label" for="autreTemplateSelect">Modèle de billet</label>
+                <div style="display:flex;gap:8px;align-items:center">
+                  <select id="autreTemplateSelect" class="admin-input admin-input--select" onchange="onAutreTemplateSelect()" style="flex:1">
+                    <option value="">Choisir un modèle</option>
+                  </select>
+                  <button type="button" class="btn btn-sm btn-danger" id="autreDeleteTplBtn" style="display:none" onclick="deleteAutreTemplate()" title="Supprimer ce modèle" aria-label="Supprimer ce modèle"><svg class="ic" aria-hidden="true"><use href="#i-trash-2"/></svg></button>
+                  <button type="button" class="btn btn-sm btn-secondary" onclick="openAutreEditor(null)">Nouveau modèle</button>
+                </div>
+              </div>
+
+              <!-- Résumé du modèle sélectionné -->
+              <div id="autreTplSummary" class="admin-tpl-summary" style="display:none"></div>
+
+              <!-- Champs par billet (visibles si modèle sélectionné) -->
+              <div id="autreTicketFields" class="admin-tpl-fields" style="display:none">
+                <div class="admin-field admin-field--full">
+                  <label class="admin-label" for="autreFieldName">Nom du bénéficiaire</label>
+                  <input id="autreFieldName" type="text"  class="admin-input">
+                </div>
+                <div class="admin-field admin-field--full">
+                  <label class="admin-label" for="autreFieldEmail">Email <span class="admin-label-opt">(optionnel)</span></label>
+                  <input id="autreFieldEmail" type="email"  class="admin-input">
+                </div>
+                <div class="admin-field">
+                  <label class="admin-label" for="autreFieldQty">Quantité</label>
+                  <input id="autreFieldQty" type="number" value="1" min="1" max="50" class="admin-input admin-input--short">
+                </div>
+                <div class="admin-field admin-field--full">
+                  <label class="admin-label" for="autreFieldMessage">Message de l'email <span class="admin-label-opt">(optionnel)</span></label>
+                  <textarea id="autreFieldMessage" rows="3"  class="admin-input" style="resize:vertical;font-family:inherit;line-height:1.5"></textarea>
+                </div>
+                <div class="admin-form-footer">
+                  <button type="button" class="admin-form-btn admin-form-btn--green" id="autreGenerateBtn2" onclick="generateAutreFromForm(this)">
+                    Générer
+                  </button>
+                </div>
+              </div>
+
+            </div>
+          </form>
+  </div>
+</div>
+<div id="modal-edit-billet" class="gf-modal-backdrop">
+  <div class="gf-modal gf-modal--wide">
+    <button type="button" class="gf-modal-close" aria-label="Fermer" onclick="gfModal.close(document.getElementById('modal-edit-billet'))"><svg class="ic" aria-hidden="true"><use href="#i-x"/></svg></button>
+    <h3>Modifier le type de billet</h3>
+    <form id="form-edit-billet" method="POST" class="gf-modal-fields" data-live-form data-live="types-table,gratuit-options,billet-filter,promo-types">
+      {{> admin_type_fields pre="edit-billet"}}
+      <div class="gf-modal-actions">
+        <button type="button" class="btn btn-secondary" onclick="gfModal.close(document.getElementById('modal-edit-billet'))">Annuler</button>
+        <button type="submit" class="btn btn-primary">Enregistrer</button>
+      </div>
+    </form>
+  </div>
+</div>
+<div id="promoAddModal" class="gf-modal-backdrop">
+  <div class="gf-modal">
+    <button type="button" class="gf-modal-close" aria-label="Fermer" onclick="gfModal.close(document.getElementById('promoAddModal'))"><svg class="ic" aria-hidden="true"><use href="#i-x"/></svg></button>
+    <h3>Nouveau code promo</h3>
+    <form method="POST" action="/admin/promos/add" class="gf-modal-fields" data-live-form data-live="promos-table" data-reset>
+      <div class="admin-form-grid admin-form-grid--two">
+        <div class="admin-field">
+          <label class="admin-label" for="promoCode">Code</label>
+          <input id="promoCode" type="text" name="code"  required class="admin-input" style="text-transform:uppercase">
+        </div>
+        <div class="admin-field">
+          <label class="admin-label" for="promoMax">Utilisations maximum <span class="admin-label-opt">(vide = illimité)</span></label>
+          <input id="promoMax" type="number" name="max_uses" min="1" class="admin-input">
+        </div>
+      </div>
+      <div class="admin-form-grid admin-form-grid--two">
+        <div class="admin-field">
+          <label class="admin-label" for="promo-add-type">Type de réduction</label>
+          <select id="promo-add-type" name="discount_type" required class="admin-input admin-input--select">
+            <option value="percent">Pourcentage (%)</option>
+            <option value="fixed">Montant fixe (€)</option>
+          </select>
+        </div>
+        <div class="admin-field">
+          <label class="admin-label" for="promo-add-value">Valeur</label>
+          <input id="promo-add-value" type="number" name="discount_value" placeholder="10" required min="0.01" step="0.01" class="admin-input">
+        </div>
+      </div>
+      <div class="admin-field">
+        <label class="admin-label" for="promo-add-expires">Expiration <span class="admin-label-opt">(optionnel)</span></label>
+        <input id="promo-add-expires" type="datetime-local" name="expires_at" class="admin-input">
+      </div>
+      <fieldset class="admin-field admin-checks" data-live-region="promo-types">
+        <legend class="admin-label">Valable sur <span class="admin-label-opt">(aucun coché = tous)</span></legend>
+        {{#each billetsTypes}}<label class="admin-check"><input type="checkbox" name="billet_ids" value="{{this.id}}"> {{this.nom}}</label>{{/each}}
+      </fieldset>
+      <div class="gf-modal-actions">
+        <button type="button" class="btn btn-secondary" onclick="gfModal.close(document.getElementById('promoAddModal'))">Annuler</button>
+        <button type="submit" class="btn btn-primary">Créer le code</button>
+      </div>
+    </form>
+  </div>
+</div>
+<div id="promoEditModal" class="gf-modal-backdrop">
+  <div class="gf-modal">
+    <button type="button" class="gf-modal-close" aria-label="Fermer" onclick="gfModal.close(document.getElementById('promoEditModal'))"><svg class="ic" aria-hidden="true"><use href="#i-x"/></svg></button>
+    <h3>Modifier le code <span id="promoEditCode"></span></h3>
+    <form id="promoEditForm" method="POST" class="gf-modal-fields" data-live-form data-live="promos-table">
+      <div class="admin-field">
+        <label class="admin-label" for="promoEditMax">Utilisations maximum <span class="admin-label-opt">(vide = illimité)</span></label>
+        <input id="promoEditMax" type="number" name="max_uses" min="1" class="admin-input">
+      </div>
+      <div class="admin-form-grid admin-form-grid--two">
+        <div class="admin-field">
+          <label class="admin-label" for="promo-edit-type">Type de réduction</label>
+          <select id="promo-edit-type" name="discount_type" required class="admin-input admin-input--select">
+            <option value="percent">Pourcentage (%)</option>
+            <option value="fixed">Montant fixe (€)</option>
+          </select>
+        </div>
+        <div class="admin-field">
+          <label class="admin-label" for="promo-edit-value">Valeur</label>
+          <input id="promo-edit-value" type="number" name="discount_value" placeholder="10" required min="0.01" step="0.01" class="admin-input">
+        </div>
+      </div>
+      <div class="admin-field">
+        <label class="admin-label" for="promo-edit-expires">Expiration <span class="admin-label-opt">(optionnel)</span></label>
+        <input id="promo-edit-expires" type="datetime-local" name="expires_at" class="admin-input">
+      </div>
+      <fieldset class="admin-field admin-checks" data-live-region="promo-types">
+        <legend class="admin-label">Valable sur <span class="admin-label-opt">(aucun coché = tous)</span></legend>
+        {{#each billetsTypes}}<label class="admin-check"><input type="checkbox" name="billet_ids" value="{{this.id}}"> {{this.nom}}</label>{{/each}}
+      </fieldset>
+      <div class="gf-modal-actions">
+        <button type="button" class="btn btn-secondary" onclick="gfModal.close(document.getElementById('promoEditModal'))">Annuler</button>
+        <button type="submit" class="btn btn-primary">Enregistrer</button>
+      </div>
+    </form>
+  </div>
+</div>
+<div id="promoBatchModal" class="gf-modal-backdrop">
+  <div class="gf-modal">
+    <button type="button" class="gf-modal-close" aria-label="Fermer" onclick="gfModal.close(document.getElementById('promoBatchModal'))"><svg class="ic" aria-hidden="true"><use href="#i-x"/></svg></button>
+    <h3>Générer un lot de codes</h3>
+    <form method="POST" action="/admin/promos/batch" class="gf-modal-fields" data-live-form data-live="promos-table" data-reset>
+      <p class="gf-modal-lead">Chaque code n'est utilisable qu'une seule fois.</p>
+      <div class="admin-form-grid admin-form-grid--two">
+        <div class="admin-field">
+          <label class="admin-label" for="batchPrefix">Préfixe</label>
+          <input id="batchPrefix" type="text" name="prefix"  maxlength="12" required class="admin-input" style="text-transform:uppercase">
+        </div>
+        <div class="admin-field">
+          <label class="admin-label" for="batchCount">Nombre <span class="admin-label-opt">(200 maximum)</span></label>
+          <input id="batchCount" type="number" name="count" min="1" max="200" value="10" required class="admin-input">
+        </div>
+      </div>
+      <div class="admin-form-grid admin-form-grid--two">
+        <div class="admin-field">
+          <label class="admin-label" for="promo-batch-type">Type de réduction</label>
+          <select id="promo-batch-type" name="discount_type" required class="admin-input admin-input--select">
+            <option value="percent">Pourcentage (%)</option>
+            <option value="fixed">Montant fixe (€)</option>
+          </select>
+        </div>
+        <div class="admin-field">
+          <label class="admin-label" for="promo-batch-value">Valeur</label>
+          <input id="promo-batch-value" type="number" name="discount_value" placeholder="10" required min="0.01" step="0.01" class="admin-input">
+        </div>
+      </div>
+      <div class="admin-field">
+        <label class="admin-label" for="promo-batch-expires">Expiration <span class="admin-label-opt">(optionnel)</span></label>
+        <input id="promo-batch-expires" type="datetime-local" name="expires_at" class="admin-input">
+      </div>
+      <fieldset class="admin-field admin-checks" data-live-region="promo-types">
+        <legend class="admin-label">Valable sur <span class="admin-label-opt">(aucun coché = tous)</span></legend>
+        {{#each billetsTypes}}<label class="admin-check"><input type="checkbox" name="billet_ids" value="{{this.id}}"> {{this.nom}}</label>{{/each}}
+      </fieldset>
+      <div class="gf-modal-actions">
+        <button type="button" class="btn btn-secondary" onclick="gfModal.close(document.getElementById('promoBatchModal'))">Annuler</button>
+        <button type="submit" class="btn btn-primary">Générer</button>
+      </div>
+    </form>
+  </div>
+</div>
+<div id="inviteModal" class="gf-modal-backdrop">
+  <div class="gf-modal">
+    <button type="button" class="gf-modal-close" aria-label="Fermer" onclick="gfModal.close(document.getElementById('inviteModal'))"><svg class="ic" aria-hidden="true"><use href="#i-x"/></svg></button>
+    <h3>Inviter dans l'équipe</h3>
+    <form id="inviteForm" class="gf-modal-fields">
+      <div class="admin-field">
+        <label class="admin-label" for="inviteEmail">Email</label>
+        <input id="inviteEmail" type="email" name="email" required class="admin-input">
+      </div>
+      <div class="admin-field">
+        <label class="admin-label" for="inviteRole">Rôle</label>
+        <select id="inviteRole" name="role" class="admin-input admin-input--select">
+          <option value="scanner">Scanner (scan des billets)</option>
+          <option value="tresorier">Trésorier (finances et dépenses)</option>
+          <option value="tester">Testeur (accès en mode restreint)</option>
+          <option value="admin">Administrateur (tous les droits)</option>
+        </select>
+      </div>
+      <p id="inviteResult" class="gf-modal-hint"></p>
+      <div class="gf-modal-actions">
+        <button type="button" class="btn btn-secondary" onclick="gfModal.close(document.getElementById('inviteModal'))">Annuler</button>
+        <button type="submit" class="btn btn-primary">Envoyer l'invitation</button>
+      </div>
+    </form>
+  </div>
+</div>
+<div id="editionNextModal" class="gf-modal-backdrop">
+  <div class="gf-modal">
+    <button type="button" class="gf-modal-close" aria-label="Fermer" onclick="gfModal.close(document.getElementById('editionNextModal'))"><svg class="ic" aria-hidden="true"><use href="#i-x"/></svg></button>
+    <h3>Préparer l'édition suivante</h3>
+    <form method="POST" action="/admin/editions/next" class="gf-modal-fields" data-confirm-form
+      data-confirm-title="Basculer sur cette édition ?" data-confirm="La billetterie et le scanner passent aussitôt sur la nouvelle édition. L'édition actuelle reste consultable en archive. Les sponsors en accord ou payés sont reconduits à contacter." data-confirm-label="Créer l'édition">
+      <div class="admin-form-grid admin-form-grid--two">
+        <div class="admin-field">
+          <label class="admin-label" for="nextNom">Nom</label>
+          <input id="nextNom" type="text" name="nom" required class="admin-input" >
+        </div>
+        <div class="admin-field">
+          <label class="admin-label" for="nextAnnee">Année</label>
+          <input id="nextAnnee" type="number" name="annee" required min="2020" max="2100" class="admin-input" value="{{suggestedYear}}">
+        </div>
+        <div class="admin-field">
+          <label class="admin-label" for="nextDate">Date</label>
+          <input id="nextDate" type="date" name="date_event" class="admin-input">
+        </div>
+        <div class="admin-field">
+          <label class="admin-label" for="nextLieu">Lieu</label>
+          <input id="nextLieu" type="text" name="lieu" class="admin-input" value="{{panel.edition.lieu}}">
+        </div>
+      </div>
+      <label class="admin-check"><input type="checkbox" name="copier_types" checked> Recopier les types de billets (désactivés)</label>
+      <div class="gf-modal-actions">
+        <button type="button" class="btn btn-secondary" onclick="gfModal.close(document.getElementById('editionNextModal'))">Annuler</button>
+        <button type="submit" class="btn btn-primary">Créer l'édition</button>
+      </div>
+    </form>
+  </div>
+</div>
+<div id="editionEditModal" class="gf-modal-backdrop">
+  <div class="gf-modal">
+    <button type="button" class="gf-modal-close" aria-label="Fermer" onclick="gfModal.close(document.getElementById('editionEditModal'))"><svg class="ic" aria-hidden="true"><use href="#i-x"/></svg></button>
+    <h3>Modifier l'édition</h3>
+    <form id="editionEditForm" method="POST" class="gf-modal-fields">
+      <div class="admin-form-grid admin-form-grid--two">
+        <div class="admin-field">
+          <label class="admin-label" for="editNom">Nom</label>
+          <input id="editNom" type="text" name="nom" required class="admin-input" >
+        </div>
+        <div class="admin-field">
+          <label class="admin-label" for="editAnnee">Année</label>
+          <input id="editAnnee" type="number" name="annee" required min="2020" max="2100" class="admin-input" value="{{suggestedYear}}">
+        </div>
+        <div class="admin-field">
+          <label class="admin-label" for="editDate">Date</label>
+          <input id="editDate" type="date" name="date_event" class="admin-input">
+        </div>
+        <div class="admin-field">
+          <label class="admin-label" for="editLieu">Lieu</label>
+          <input id="editLieu" type="text" name="lieu" class="admin-input" value="{{panel.edition.lieu}}">
+        </div>
+      </div>
+      <div class="gf-modal-actions">
+        <button type="button" class="btn btn-secondary" onclick="gfModal.close(document.getElementById('editionEditModal'))">Annuler</button>
+        <button type="submit" class="btn btn-primary">Enregistrer</button>
+      </div>
+    </form>
+  </div>
+</div>
+<div id="ticketEditModal" class="gf-modal-backdrop">
+  <div class="gf-modal">
+    <button type="button" class="gf-modal-close" aria-label="Fermer" onclick="gfModal.close(document.getElementById('ticketEditModal'))"><svg class="ic" aria-hidden="true"><use href="#i-x"/></svg></button>
+    <h3>Modifier le billet</h3>
+    <form id="ticketEditForm" class="gf-modal-fields">
+      <p class="gf-modal-lead">Le PDF est régénéré. Si l'email correspond à un compte, le billet y est rattaché.</p>
+      <div class="admin-field">
+        <label class="admin-label" for="ticketEditName">Nom sur le billet</label>
+        <input id="ticketEditName" type="text" name="beneficiaire" required class="admin-input">
+      </div>
+      <div class="admin-field">
+        <label class="admin-label" for="ticketEditEmail">Email</label>
+        <input id="ticketEditEmail" type="email" name="email" class="admin-input">
+      </div>
+      <p id="ticketEditError" class="gf-modal-err" role="alert"></p>
+      <div class="gf-modal-actions">
+        <button type="button" class="btn btn-secondary" onclick="gfModal.close(document.getElementById('ticketEditModal'))">Annuler</button>
+        <button type="submit" class="btn btn-primary">Enregistrer</button>
+      </div>
+    </form>
+  </div>
+</div>
+<div id="ficheDrawer" class="gf-modal-backdrop gf-drawer">
+  <div class="gf-modal">
+    <button type="button" class="gf-modal-close" aria-label="Fermer" onclick="gfModal.close(document.getElementById('ficheDrawer'))"><svg class="ic" aria-hidden="true"><use href="#i-x"/></svg></button>
+    <div id="ficheBody"></div>
+  </div>
+</div>
+
+<!-- Modal changement de rôle -->
+<div id="roleModal" class="gf-modal-backdrop">
+  <div class="gf-modal" style="max-width:420px;">
+    <button type="button" class="gf-modal-close" aria-label="Fermer" onclick="gfModal.close(document.getElementById('roleModal'))"><svg class="ic" aria-hidden="true"><use href="#i-x"/></svg></button>
+    <h3>Changer le rôle</h3>
+    <p class="text-muted gf-modal-lead">Compte <strong id="roleTarget"></strong></p>
+    <div class="gf-modal-fields">
+      <div class="admin-field">
+        <label class="admin-label" for="roleSelect">Rôle</label>
+        <select id="roleSelect" class="admin-input admin-input--select">
+          <option value="user">Client</option>
+          <option value="tester">Testeur (accès en mode restreint)</option>
+          <option value="scanner">Scanner (scan des billets)</option>
+          <option value="tresorier">Trésorier (finances et dépenses)</option>
+          <option value="admin">Administrateur (tous les droits)</option>
+        </select>
+      </div>
+      <div class="gf-modal-actions">
+        <button type="button" class="btn btn-secondary" onclick="gfModal.close(document.getElementById('roleModal'))">Annuler</button>
+        <button type="button" class="btn btn-primary" onclick="saveRole(this)">Appliquer</button>
+      </div>
+    </div>
+  </div>
+</div>
+
+<!-- Modal suppression billet -->
+<div id="deleteTicketBackdrop" class="gf-modal-backdrop gf-modal-backdrop--top">
+  <div class="gf-modal" style="max-width:420px;">
+    <h3 style="margin-bottom:8px;" id="deleteTicketTitle">Supprimer ce billet ?</h3>
+    <p class="gf-modal-lead" id="deleteTicketMsg"></p>
+    <div class="gf-modal-stack">
+      <form id="formRefund" method="POST" style="display:none;" data-live-form data-live="stats" data-after="billets">
+        <button type="submit" class="btn btn-primary" style="width:100%;">Rembourser ce billet</button>
+      </form>
+      <form id="formDelete" method="POST" style="display:none;" data-live-form data-live="stats" data-after="billets">
+        <button type="submit" class="btn btn-danger-outline" style="width:100%;">Supprimer définitivement</button>
+      </form>
+      <button type="button" onclick="closeDeleteModal()" class="btn btn-secondary" style="width:100%;">Annuler</button>
+    </div>
+  </div>
+</div>
+
+<script>
+function openDeleteModal(id, paid) {
+  const refundForm = document.getElementById('formRefund');
+  const deleteForm = document.getElementById('formDelete');
+  refundForm.action = `/admin/billets-emis/${id}/refund`;
+  deleteForm.action = `/admin/billets-emis/${id}/delete`;
+  refundForm.style.display = paid ? 'block' : 'none';
+  deleteForm.style.display = paid ? 'none' : 'block';
+  document.getElementById('deleteTicketTitle').textContent = paid ? 'Rembourser ce billet ?' : 'Supprimer ce billet ?';
+  document.getElementById('deleteTicketMsg').textContent = paid
+    ? 'Remboursement via Stripe : le billet reste dans l\'historique et sera refusé à l\'entrée. L\'acheteur reçoit un email.'
+    : 'Billet offert. La suppression est irréversible.';
+  gfModal.open(document.getElementById('deleteTicketBackdrop'), { focus: '#deleteTicketBackdrop button[type="button"]' });
+}
+function closeDeleteModal() {
+  gfModal.close(document.getElementById('deleteTicketBackdrop'));
+}
+</script>
+
+<script>
+    function openEditBillet(btn) {
+      const d = btn.dataset;
+      document.getElementById('form-edit-billet').action = '/admin/billets/' + d.id + '/edit';
+      document.getElementById('edit-billet-nom').value = d.nom;
+      document.getElementById('edit-billet-prix').value = d.prix;
+      document.getElementById('edit-billet-stock').value = d.stock || '';
+      document.getElementById('edit-billet-description').value = d.description || '';
+      document.getElementById('edit-billet-gallery').value = d.gallery || '';
+      document.getElementById('edit-billet-type').value = d.type || 'vente';
+      document.getElementById('edit-billet-debut').value = d.debut || '';
+      document.getElementById('edit-billet-fin').value = d.fin || '';
+      gfModal.open(document.getElementById('modal-edit-billet'), { guard: 'Les modifications seront perdues.' });
+    }
+    document.addEventListener('click', e => {
+      const btn = e.target.closest('.btn-edit-billet');
+      if (btn) openEditBillet(btn);
+    });
+
+    (function() {
+      const billetSel     = document.getElementById('gratuitBilletId');
+      const form          = document.getElementById('formGratuit');
+      const submitBtn     = document.getElementById('gratuitSubmitBtn');
+      const qtyInput      = form ? form.querySelector('input[name="quantity"]') : null;
+      const sponsorWrap   = document.getElementById('gratuitSponsorWrap');
+      const sponsorSel    = document.getElementById('gratuitSponsorId');
+      const artisteWrap   = document.getElementById('gratuitArtisteWrap');
+      const artisteSel    = document.getElementById('gratuitArtisteId');
+      const benefWrap     = document.getElementById('gratuitBeneficiaireWrap');
+      const nomAutoWrap   = document.getElementById('gratuitNomAutoWrap');
+      const nomAutoPreview= document.getElementById('gratuitNomAutoPreview');
+
+      if (!billetSel || !form) return;
+
+      function updateNomPreview() {
+        const type = getSelectedType();
+        if (type === 'sponsor') {
+          const opt = sponsorSel ? sponsorSel.options[sponsorSel.selectedIndex] : null;
+          const name = opt && opt.value ? opt.text : null;
+          nomAutoPreview.textContent = name ? `${name} - Billet 1, ${name} - Billet 2…` : 'Choisir un sponsor';
+        } else if (type === 'artiste') {
+          const opt = artisteSel ? artisteSel.options[artisteSel.selectedIndex] : null;
+          const name = opt && opt.value ? opt.text : null;
+          nomAutoPreview.textContent = name ? `${name} - Billet 1, ${name} - Billet 2…` : 'Choisir un artiste';
+        }
+      }
+
+      function getSelectedType() {
+        const opt = billetSel.options[billetSel.selectedIndex];
+        return opt ? (opt.dataset.type || '') : '';
+      }
+
+      function onBilletChange() {
+        const type   = getSelectedType();
+        const isFree = type === 'sponsor' || type === 'artiste';
+
+        // Sélecteurs entité
+        if (sponsorWrap) sponsorWrap.style.display = type === 'sponsor' ? '' : 'none';
+        if (artisteWrap) artisteWrap.style.display = type === 'artiste' ? '' : 'none';
+
+        // Champ bénéficiaire / aperçu auto
+        if (benefWrap)   benefWrap.style.display   = isFree ? 'none' : '';
+        if (nomAutoWrap) nomAutoWrap.style.display  = isFree ? '' : 'none';
+        if (isFree) updateNomPreview();
+
+        // Footer selon type
+        const footerNormal = document.getElementById('gratuitFooterNormal');
+        const footerAutre  = document.getElementById('gratuitFooterAutre');
+        if (footerNormal) footerNormal.style.display = type === 'autre' ? 'none' : '';
+        if (footerAutre)  footerAutre.style.display  = type === 'autre' ? 'flex' : 'none';
+        if (qtyInput) qtyInput.closest('.admin-field').style.display = type === 'autre' ? 'none' : '';
+
+        // Masquer email/nom pour "autre" (demandés après sélection du modèle)
+        const emailWrap = document.getElementById('gratuitEmail')?.closest('.admin-field');
+        const nomWrap   = document.getElementById('gratuitBeneficiaireWrap');
+        if (emailWrap) emailWrap.style.display = type === 'autre' ? 'none' : '';
+        if (nomWrap)   nomWrap.style.display   = (type === 'autre' || isFree) ? 'none' : '';
+
+        // Gestion quota : bloquer uniquement quand "vente" est explicitement choisi
+      }
+
+      document.addEventListener('gf:live-done', e => {
+        if (e.detail.form !== form || !e.detail.ok) return;
+        onBilletChange();
+        updateSubmitLabel(false);
+        // Sans email, le lien de téléchargement s'affiche ici : la modale reste ouverte
+        if (e.detail.success) gfModal.close(document.getElementById('emitModal'), { force: true });
+      });
+
+      billetSel.addEventListener('change', onBilletChange);
+      if (sponsorSel) sponsorSel.addEventListener('change', updateNomPreview);
+      if (artisteSel) artisteSel.addEventListener('change', updateNomPreview);
+    })();
+</script>
+
+<script>
+  const ICON = name => `<svg class="ic" aria-hidden="true"><use href="#i-${name}"/></svg>`;
+
+  // Échappement HTML pour toute donnée injectée via innerHTML (chemins, usernames, détails de menaces…)
+  function esc(s) {
+    return String(s ?? '').replace(/[&<>"']/g, c => ({ '&':'&amp;', '<':'&lt;', '>':'&gt;', '"':'&quot;', "'":'&#39;' }[c]));
+  }
+
+  // ── Toasts de feedback (système partagé : toast.js) — pilule sobre dans le panel ──
+  gfToast.mascot = null;
+  const toast = (msg, type = 'success', duration = 3500) => gfToast(msg, type, duration);
+  const toastError = err => toast(err.message, 'error', 6000);
+
+  // Feedback après les actions POST + redirect.
+  // Entrée : 'message' (type par défaut) ou ['message', 'type'] pour le surcharger.
+  (function() {
+    const MESSAGES = {
+      success: {
+        role:             'Rôle mis à jour.',
+        user_supprime:    'Compte supprimé.',
+        type_ajoute:      'Type de billet créé.',
+        type_modifie:     'Type de billet modifié.',
+        type_toggle:      'Statut du type mis à jour.',
+        type_supprime:    'Type de billet supprimé.',
+        promo_ajoute:     'Code promo créé.',
+        promo_toggle:     'Code promo mis à jour.',
+        promo_supprime:   'Code promo supprimé.',
+        settings:         'Paramètres enregistrés.',
+        banner:           'Bandeau enregistré.',
+        billet_supprime:  'Billet supprimé.',
+        billet_rembourse: 'Billet remboursé. L\'acheteur a reçu un email.',
+        billet_rembourse_sans_email: ['Billet remboursé. L\'email à l\'acheteur n\'est pas parti.', 'warning'],
+        type_ordre:       'Ordre mis à jour.',
+        promo_modifie:    'Code promo modifié.',
+        promo_lot:        'Lot de codes généré.',
+        edition_creee:    'Édition créée. Elle est maintenant l\'édition courante.',
+        edition_modifiee: 'Édition modifiée.',
+        edition_courante: 'Édition courante changée.',
+        email_renvoye:    'Email renvoyé.',
+        billets_gratuits_envoyes: 'Billets générés et envoyés.'
+      },
+      error: {
+        delete_error:      'Erreur lors de la suppression.',
+        billet_paye:       ['Billet payé : le rembourser au lieu de le supprimer.', 'warning'],
+        billet_rembourse_garde: ['Billet remboursé : il reste dans l\'historique comptable.', 'warning'],
+        refund_error:      'Le remboursement Stripe a échoué.',
+        no_stripe_session: 'Pas de session Stripe associée à ce billet.',
+        no_payment_intent: 'Paiement introuvable côté Stripe.',
+        email_error:       'Erreur lors du renvoi de l\'email.',
+        deja_rembourse:    ['Ce billet a déjà été remboursé.', 'warning'],
+        no_email:          ['Ce billet n\'a pas d\'adresse email.', 'warning']
+      }
+    };
+    gfLiveForm.messages = MESSAGES;
+    const show = (entry, defaultType) => {
+      const [msg, type] = Array.isArray(entry) ? entry : [entry, defaultType];
+      toast(msg, type);
+    };
+    const params = new URLSearchParams(location.search);
+    const s = params.get('success'), e = params.get('error');
+    let shown = false;
+    if (s === 'billets_gratuits_envoyes' && params.get('email_error')) {
+      toast('Billets créés, mais l\'envoi de l\'email a échoué.', 'warning');
+      shown = true;
+    } else if (s && MESSAGES.success[s]) { show(MESSAGES.success[s], 'success'); shown = true; }
+    if (e && MESSAGES.error[e]) { show(MESSAGES.error[e], 'error'); shown = true; }
+    // Nettoyer l'URL pour éviter un re-toast au refresh (F5)
+    if (shown) history.replaceState(null, '', location.pathname + location.hash);
+  })();
+
+  {{#if statsError}}
+  toast('Statistiques incomplètes : chargement en partie échoué.', 'error', 6000);
+  {{/if}}
+
+  // ── Check email billet gratuit ──
+  const gratuitEmail  = document.getElementById('gratuitEmail');
+  const gratuitBenef  = document.getElementById('gratuitBeneficiaire');
+  const gratuitHint   = document.getElementById('gratuitNomHint');
+  const gratuitSubmit = document.getElementById('gratuitSubmitBtn');
+
+  function updateSubmitLabel(hasEmail) {
+    if (gratuitSubmit) gratuitSubmit.textContent = hasEmail ? 'Générer et envoyer' : 'Générer et télécharger';
+  }
+
+  if (gratuitEmail) {
+    let emailCheckTimer;
+
+    // Pas d'email dès le départ → bouton téléchargement
+    updateSubmitLabel(false);
+
+    gratuitEmail.addEventListener('input', () => {
+      clearTimeout(emailCheckTimer);
+      const warning = document.getElementById('gratuitEmailWarning');
+      const val = gratuitEmail.value.trim();
+
+      warning.style.display = 'none';
+      updateSubmitLabel(!!val);
+
+      if (!val) {
+        if (gratuitHint) gratuitHint.textContent = '(requis sans email)';
+        return;
+      }
+      if (!val.includes('@')) return;
+
+      emailCheckTimer = setTimeout(async () => {
+        try {
+          const data = await gfApi(`/admin/check-email?email=${encodeURIComponent(val)}`);
+          if (gratuitEmail.value.trim() !== val) return;
+          if (data.found) {
+            if (!gratuitBenef.value || gratuitBenef.dataset.autofilled === 'true') {
+              gratuitBenef.value = data.username;
+              gratuitBenef.dataset.autofilled = 'true';
+            }
+            if (gratuitHint) gratuitHint.textContent = '(pré-rempli)';
+            warning.style.display = 'none';
+          } else {
+            if (gratuitHint) gratuitHint.textContent = '(requis)';
+            warning.style.display = 'block';
+          }
+        } catch {}
+      }, 500);
+    });
+  }
+
+  // ── Éditeur billet Autre + Modèles ──
+  let _aeBgDataUrl   = null;
+  let _aeLogoDataUrl = null;
+  let _aeBilletId    = null;
+  let _aeEditingId   = null; // id du modèle en cours d'édition
+  let _templates       = []; // cache des modèles (stockés côté serveur, partagés entre admins)
+  let _aeTemplateFiles = {}; // File objects en mémoire (session courante uniquement)
+
+  async function loadTemplates() {
+    try {
+      const rows = await gfApi('/admin/ticket-templates');
+      _templates = rows.map(row => ({ id: String(row.id), name: row.name, ...(row.data || {}) }));
+    } catch { _templates = []; }
+    renderTemplateSelector();
+  }
+
+  function renderTemplateSelector() {
+    const sel = document.getElementById('autreTemplateSelect');
+    if (!sel) return;
+    sel.innerHTML = '<option value="">Choisir un modèle</option>' +
+      _templates.map(t => `<option value="${t.id}">${esc(t.name)}</option>`).join('');
+    onAutreTemplateSelect();
+  }
+
+  function onAutreTemplateSelect() {
+    const sel   = document.getElementById('autreTemplateSelect');
+    const id    = sel ? sel.value : '';
+    const delBtn = document.getElementById('autreDeleteTplBtn');
+    const fields = document.getElementById('autreTicketFields');
+    const summary = document.getElementById('autreTplSummary');
+
+    if (!id) {
+      if (delBtn)  delBtn.style.display = 'none';
+      if (fields)  fields.style.display = 'none';
+      if (summary) summary.style.display = 'none';
+      return;
+    }
+    const tpl = _templates.find(t => t.id === id);
+    if (!tpl) return;
+
+    if (delBtn)  delBtn.style.display = '';
+    if (fields)  fields.style.display = 'flex';
+
+    // Résumé du modèle
+    if (summary) {
+      summary.innerHTML = [
+        `<strong>${esc(tpl.name)}</strong>`,
+        `Intitulé : <em>${esc(tpl.billetTitre || '—')}</em>`,
+        `Prix : <em>${parseFloat(tpl.prix) > 0 ? esc(tpl.prix) + ' €' : 'masqué'}</em>`,
+        `Talon : <span style="display:inline-block;width:11px;height:11px;background:${esc(tpl.stubColor)};border-radius:2px;vertical-align:middle;border:1px solid #ddd"></span>`,
+        `Opacité fond : <em>${esc(tpl.bgOpacity)}%</em>`,
+        tpl.bgFileName   ? `Fond : <em>${esc(tpl.bgFileName)}</em>`   : null,
+        tpl.logoFileName ? `Logo : <em>${esc(tpl.logoFileName)}</em>` : null,
+      ].filter(Boolean).join(' · ');
+      summary.style.display = '';
+    }
+  }
+
+  async function deleteAutreTemplate() {
+    const id = document.getElementById('autreTemplateSelect').value;
+    if (!id) return;
+    const accepted = await gfConfirm({
+      title: 'Supprimer ce modèle ?',
+      message: 'Ce modèle est commun à toute l\'équipe.',
+      confirmLabel: 'Supprimer',
+      danger: true
+    });
+    if (!accepted) return;
+    try {
+      await gfApi('/admin/ticket-templates/' + id, { method: 'DELETE' });
+      _templates = _templates.filter(t => t.id !== id);
+      renderTemplateSelector();
+      toast('Modèle supprimé.');
+    } catch (err) { toastError(err); }
+  }
+
+  // ── Éditeur ──
+  function openAutreEditor(templateId) {
+    const sel = document.getElementById('gratuitBilletId');
+    _aeBilletId    = sel ? sel.value : null;
+    _aeEditingId   = null;
+    _aeBgDataUrl   = null;
+    _aeLogoDataUrl = null;
+
+    // Reset des champs
+    document.getElementById('aeTplName').value   = '';
+    document.getElementById('aeTitle').value     = 'BILLET VIP';
+    document.getElementById('aePrice').value     = '0';
+    document.getElementById('aeStubColor').value = '#FFDE00';
+    document.getElementById('aeBgOpacity').value = '7';
+    document.getElementById('aeBgOpacityLabel').textContent = '7%';
+    gfFileField.clear(document.getElementById('aeBgFile'));
+    gfFileField.clear(document.getElementById('aeLogoFile'));
+    document.getElementById('aeBgFileName').textContent   = 'Fond par défaut';
+    document.getElementById('aeLogoFileName').textContent = 'Aucun';
+    document.getElementById('aePrevLogo').style.display   = 'none';
+    document.getElementById('autreEditorMsg').style.display = 'none';
+
+    // Charger un modèle existant
+    const id = templateId || document.getElementById('autreTemplateSelect').value;
+    if (id) {
+      const tpl = _templates.find(t => t.id === id);
+      if (tpl) {
+        _aeEditingId   = tpl.id;
+        _aeBgDataUrl   = tpl.bgDataUrl   || null;
+        _aeLogoDataUrl = tpl.logoDataUrl || null;
+        document.getElementById('aeTplName').value   = tpl.name;
+        document.getElementById('aeTitle').value     = tpl.billetTitre || '';
+        document.getElementById('aePrice').value     = tpl.prix || '0';
+        document.getElementById('aeStubColor').value = tpl.stubColor || '#FFDE00';
+        document.getElementById('aeBgOpacity').value = tpl.bgOpacity || '7';
+        document.getElementById('aeBgOpacityLabel').textContent = (tpl.bgOpacity || 7) + '%';
+        if (tpl.bgFileName)   document.getElementById('aeBgFileName').textContent   = tpl.bgFileName;
+        if (tpl.logoFileName) document.getElementById('aeLogoFileName').textContent = tpl.logoFileName;
+        if (tpl.logoDataUrl) {
+          document.getElementById('aePrevLogoImg').src = tpl.logoDataUrl;
+          document.getElementById('aePrevLogo').style.display = 'flex';
+        }
+      }
+    }
+
+    gfModal.open(document.getElementById('autreEditorOverlay'), {
+      focus: '#aeTplName',
+      guard: 'Les modifications seront perdues.'
+    });
+    aeScalePreview();
+    aeUpdate();
+  }
+
+  function closeAutreEditor(force) {
+    gfModal.close(document.getElementById('autreEditorOverlay'), { force: force === true });
+  }
+
+  function aeScalePreview() {
+    const wrap = document.getElementById('aePreviewWrap');
+    const box = wrap.parentElement;
+    if (!box.offsetWidth) return;
+    const style = getComputedStyle(box);
+    const avail = box.clientWidth - parseFloat(style.paddingLeft) - parseFloat(style.paddingRight);
+    const scale = Math.min(1, avail / 620);
+    wrap.style.transform = `scale(${scale})`;
+    wrap.style.marginBottom = `${(270 * scale) - 270}px`;
+  }
+  window.addEventListener('resize', aeScalePreview);
+
+  function aeUpdate() {
+    const title     = document.getElementById('aeTitle').value     || '';
+    const price     = parseFloat(document.getElementById('aePrice').value) || 0;
+    const stubColor = document.getElementById('aeStubColor').value || '#FFDE00';
+
+    document.getElementById('aePrevTitle').textContent = title.toUpperCase();
+
+    const priceEl = document.getElementById('aePrevPrice');
+    if (price > 0) { priceEl.textContent = price.toFixed(2) + ' €'; priceEl.style.display = ''; }
+    else             priceEl.style.display = 'none';
+
+    document.getElementById('aeStub').style.background = stubColor;
+    const isDark = isColorDark(stubColor);
+    const textColor = isDark ? 'rgba(255,255,255,.8)' : 'rgba(0,0,38,1)';
+    document.querySelectorAll('#aeStub [style*="color:rgba(0,0,38"]').forEach(el => el.style.color = textColor);
+
+    const bgEl = document.getElementById('aeBg');
+    bgEl.style.opacity = (parseFloat(document.getElementById('aeBgOpacity').value) || 7) / 100;
+    bgEl.style.backgroundImage = _aeBgDataUrl ? `url(${_aeBgDataUrl})` : "url('/images/wallpaper.jpg')";
+  }
+
+  function isColorDark(hex) {
+    const r = parseInt(hex.slice(1,3),16), g = parseInt(hex.slice(3,5),16), b = parseInt(hex.slice(5,7),16);
+    return (r*299 + g*587 + b*114) / 1000 < 128;
+  }
+
+  function aeUpdateOpacity(val) {
+    document.getElementById('aeBgOpacityLabel').textContent = val + '%';
+    aeUpdate();
+  }
+
+  function aeLoadBg(input) {
+    const file = input.files[0]; if (!file) return;
+    document.getElementById('aeBgFileName').textContent = file.name;
+    const reader = new FileReader();
+    reader.onload = e => { _aeBgDataUrl = e.target.result; aeUpdate(); };
+    reader.readAsDataURL(file);
+  }
+
+  function aeLoadLogo(input) {
+    const file = input.files[0]; if (!file) return;
+    document.getElementById('aeLogoFileName').textContent = file.name;
+    const reader = new FileReader();
+    reader.onload = e => {
+      _aeLogoDataUrl = e.target.result;
+      document.getElementById('aePrevLogoImg').src = e.target.result;
+      document.getElementById('aePrevLogo').style.display = 'flex';
+    };
+    reader.readAsDataURL(file);
+  }
+
+  async function saveAutreEditor() {
+    const msg     = document.getElementById('autreEditorMsg');
+    const tplName = document.getElementById('aeTplName').value.trim();
+    if (!tplName) { msg.textContent = 'Le nom du modèle est requis.'; msg.style.display = ''; return; }
+    msg.style.display = 'none';
+
+    const data = {
+      billetId:     _aeBilletId,
+      billetTitre:  document.getElementById('aeTitle').value.trim(),
+      prix:         document.getElementById('aePrice').value,
+      stubColor:    document.getElementById('aeStubColor').value,
+      bgOpacity:    document.getElementById('aeBgOpacity').value,
+      bgDataUrl:    _aeBgDataUrl   || null,
+      logoDataUrl:  _aeLogoDataUrl || null,
+      bgFileName:   _aeBgDataUrl   ? document.getElementById('aeBgFileName').textContent   : null,
+      logoFileName: _aeLogoDataUrl ? document.getElementById('aeLogoFileName').textContent : null,
+    };
+
+    try {
+      const d = await gfApi('/admin/ticket-templates', { method: 'POST', json: { id: _aeEditingId || null, name: tplName, data } });
+
+      const saved = { id: String(d.id), name: tplName, ...data };
+      _templates = _templates.filter(t => t.id !== saved.id);
+      _templates.push(saved);
+
+      // File objects en mémoire pour la génération immédiate (le dataURL sert de repli)
+      _aeTemplateFiles[saved.id] = {
+        bgFile:   document.getElementById('aeBgFile').files[0]   || null,
+        logoFile: document.getElementById('aeLogoFile').files[0] || null,
+      };
+
+      renderTemplateSelector();
+      // Sélectionner automatiquement le modèle qui vient d'être sauvegardé
+      document.getElementById('autreTemplateSelect').value = saved.id;
+      onAutreTemplateSelect();
+      closeAutreEditor(true);
+      toast('Modèle enregistré.');
+    } catch (err) {
+      msg.textContent = err.message + ' Modèle non enregistré : 10 Mo maximum pour les images.';
+      msg.style.display = '';
+    }
+  }
+
+  function generateAutreFromForm(button) {
+    return gfApi.busy(button, async () => {
+      const tplId = document.getElementById('autreTemplateSelect').value;
+      const name  = document.getElementById('autreFieldName').value.trim();
+      const tpl   = _templates.find(t => t.id === tplId);
+      if (!tpl)  { toast('Choisir un modèle.', 'warning'); return; }
+      if (!name) { toast('Le nom du bénéficiaire est requis.', 'warning'); document.getElementById('autreFieldName').focus(); return; }
+
+      const files = _aeTemplateFiles[tplId] || {};
+      const label = button.textContent;
+      button.textContent = 'Génération…';
+
+      const destEmail = document.getElementById('autreFieldEmail').value.trim();
+      const fd = new FormData();
+      fd.append('billetId',    tpl.billetId || document.getElementById('gratuitBilletId').value);
+      fd.append('billetTitre', tpl.billetTitre || '');
+      fd.append('beneficiaire',name);
+      fd.append('email',       destEmail);
+      fd.append('prix',        tpl.prix || '0');
+      fd.append('stubColor',   tpl.stubColor || '#FFDE00');
+      fd.append('bgOpacity',   tpl.bgOpacity || '7');
+      fd.append('quantity',    document.getElementById('autreFieldQty').value || '1');
+      fd.append('destEmail',   destEmail);
+      fd.append('message',     document.getElementById('autreFieldMessage').value.trim());
+
+      try {
+        // Images : fichier uploadé en priorité, sinon dataUrl → blob
+        if (files.bgFile) {
+          fd.append('bgImage', files.bgFile);
+        } else if (tpl.bgDataUrl) {
+          const res = await fetch(tpl.bgDataUrl); fd.append('bgImage', await res.blob(), 'bg.jpg');
+        }
+        if (files.logoFile) {
+          fd.append('logoImage', files.logoFile);
+        } else if (tpl.logoDataUrl) {
+          const res = await fetch(tpl.logoDataUrl); fd.append('logoImage', await res.blob(), 'logo.png');
+        }
+
+        const d = await gfApi('/admin/billets/autre/generate', { method: 'POST', body: fd });
+        if (d.downloadUrl) { const a = document.createElement('a'); a.href = d.downloadUrl; a.download = ''; a.click(); }
+        if (d.emailError) toast('Billet créé, mais : ' + d.emailError, 'warning', 6000);
+        else toast(destEmail ? 'Billet généré et envoyé à ' + destEmail + '.' : 'Billet généré et téléchargé.');
+        ['autreFieldName', 'autreFieldEmail', 'autreFieldMessage'].forEach(id => { document.getElementById(id).value = ''; });
+        document.getElementById('autreFieldQty').value = '1';
+        gfLiveForm.refresh('stats');
+      } catch (err) {
+        toastError(err);
+      } finally {
+        button.textContent = label;
+      }
+    });
+  }
+
+  function listError(el, err, retry) {
+    el.innerHTML = `<div class="admin-list-error"><p>${esc(err.message)}</p><button type="button" class="btn btn-sm btn-secondary" onclick="${retry}()">Réessayer</button></div>`;
+  }
+
+  let _loaderTimers = [];
+  function startLoader() {
+    _loaderTimers.forEach(clearTimeout); _loaderTimers = [];
+    const el  = document.getElementById('admin-loader');
+    const bar = document.getElementById('admin-loader-bar');
+    bar.style.transition = 'none';
+    bar.style.width = '0%';
+    el.classList.add('active');
+    void bar.offsetWidth;
+    // Progression organique : rapide au début, ralentit vers 85%
+    const steps = [[15, 0], [40, 300], [58, 800], [70, 1500], [78, 2500], [84, 4000]];
+    steps.forEach(([w, delay]) => {
+      _loaderTimers.push(setTimeout(() => {
+        bar.style.transition = `width ${delay === 0 ? '.3s' : '.8s'} cubic-bezier(.4,0,.2,1)`;
+        bar.style.width = w + '%';
+      }, delay));
+    });
+  }
+  function stopLoader() {
+    _loaderTimers.forEach(clearTimeout); _loaderTimers = [];
+    const el  = document.getElementById('admin-loader');
+    const bar = document.getElementById('admin-loader-bar');
+    // Compléter rapidement à 100% puis fade out
+    bar.style.transition = 'width .2s cubic-bezier(.4,0,.2,1)';
+    bar.style.width = '100%';
+    setTimeout(() => {
+      el.style.transition = 'opacity .4s ease';
+      el.style.opacity = '0';
+      setTimeout(() => {
+        el.classList.remove('active');
+        el.style.transition = '';
+        el.style.opacity = '';
+        bar.style.transition = 'none';
+        bar.style.width = '0%';
+      }, 400);
+    }, 220);
+  }
+
+  // ── Lineup ──
+  let _editingLineupId = null;
+  let _lineupCache = [];
+  const LINEUP_READ_ONLY = {{#if panel.isArchive}}true{{else}}false{{/if}};
+
+  async function loadLineup() {
+    const grid = document.getElementById('lineupGrid');
+    let artists;
+    try {
+      artists = await gfApi('/admin/lineup/list');
+    } catch (err) {
+      listError(grid, err, 'loadLineup');
+      return;
+    }
+    _lineupCache = artists;
+    let html = artists.map(a => `
+      <div class="admin-lineup-card${a.publie ? '' : ' admin-lineup-card--draft'}" data-id="${a.id}">
+        ${a.publie ? '' : '<span class="badge badge-pending admin-lineup-draft">Brouillon</span>'}
+        <img src="${esc(a.photo)}" alt="${esc(a.nom)}">
+        ${LINEUP_READ_ONLY ? '' : `<div class="admin-lineup-card-overlay">
+          <button type="button" class="admin-lineup-overlay-btn" title="${a.publie ? 'Repasser en brouillon' : 'Publier'}" aria-label="${a.publie ? 'Repasser en brouillon' : 'Publier'} ${esc(a.nom)}" onclick="toggleLineup(${a.id}, ${!a.publie})">${ICON(a.publie ? 'eye-off' : 'eye')}</button>
+          <button type="button" class="admin-lineup-overlay-btn" title="Modifier" aria-label="Modifier ${esc(a.nom)}" onclick="editLineup(${a.id})">
+            ${ICON('pencil')}
+          </button>
+          <button type="button" class="admin-lineup-overlay-btn admin-lineup-overlay-btn--delete" title="Supprimer" aria-label="Supprimer ${esc(a.nom)}" onclick="deleteLineup(${a.id})">
+            ${ICON('trash-2')}
+          </button>
+        </div>`}
+        <div class="admin-lineup-info">
+          <span class="admin-lineup-name">${esc(a.nom)}</span>
+          <span class="admin-lineup-time">${esc(a.heure_passage)}</span>
+        </div>
+      </div>
+    `).join('');
+    grid.innerHTML = html || '<div class="empty-state grid-span"><img src="/images/LOGO_ICON.png" alt=""><p>Aucun artiste pour cette édition.</p></div>';
+  }
+
+  async function toggleLineup(id, publie) {
+    try {
+      await gfApi(`/admin/lineup/${id}/publier`, { method: 'POST', headers: { 'Content-Type': 'application/x-www-form-urlencoded' }, body: 'publie=' + publie });
+      loadLineup();
+      toast(publie ? 'Artiste publié.' : 'Artiste repassé en brouillon.');
+    } catch (err) { toastError(err); }
+  }
+
+  function openLineupModal(artist = null) {
+    _editingLineupId = artist ? artist.id : null;
+    document.getElementById('lineupModalTitle').textContent = artist ? 'Modifier l\'artiste' : 'Ajouter un artiste';
+    document.getElementById('lineupFormNom').value          = artist ? artist.nom : '';
+    document.getElementById('lineupFormHeure').value        = artist ? artist.heure : '';
+    const photoInput = document.getElementById('lineupFormPhoto');
+    const backInput  = document.getElementById('lineupFormPhotoBack');
+    gfFileField.clear(photoInput);
+    gfFileField.clear(backInput);
+    if (artist) {
+      if (artist.photo)      gfFileField.setPreview(photoInput, artist.photo);
+      if (artist.photo_back) gfFileField.setPreview(backInput, artist.photo_back);
+    }
+    document.getElementById('lineupFormPhotoHint').textContent     = artist ? 'Vide : photo actuelle conservée.' : '';
+    document.getElementById('lineupFormPhotoBackHint').textContent = artist ? 'Vide : photo actuelle conservée.' : '';
+    document.getElementById('lineupFormErr').textContent = '';
+    gfModal.open(document.getElementById('lineupModal'), {
+      guard: 'Les modifications seront perdues.',
+      onClose() {
+        gfFileField.clear(document.getElementById('lineupFormPhoto'));
+        gfFileField.clear(document.getElementById('lineupFormPhotoBack'));
+        _editingLineupId = null;
+      }
+    });
+  }
+
+  function closeLineupModal(force) {
+    gfModal.close(document.getElementById('lineupModal'), { force: force === true });
+  }
+
+  function editLineup(id) {
+    const a = _lineupCache.find(x => x.id === id);
+    if (!a) return;
+    openLineupModal({ id: a.id, nom: a.nom, heure: a.heure_passage, photo: a.photo, photo_back: a.photo_back || '' });
+  }
+
+  async function deleteLineup(id) {
+    const a = _lineupCache.find(x => x.id === id);
+    const accepted = await gfConfirm({ title: 'Supprimer cet artiste ?', message: `« ${a ? a.nom : id} » sera retiré de la lineup.`, confirmLabel: 'Supprimer', danger: true });
+    if (!accepted) return;
+    startLoader();
+    try {
+      await gfApi(`/admin/lineup/${id}`, { method: 'DELETE' });
+      loadLineup();
+      gfLiveForm.refresh('gratuit-artistes');
+      toast('Artiste supprimé.');
+    } catch (err) {
+      toastError(err);
+    } finally {
+      stopLoader();
+    }
+  }
+
+  async function saveLineup(button) {
+    const nom   = document.getElementById('lineupFormNom').value.trim();
+    const heure = document.getElementById('lineupFormHeure').value.trim();
+    const photo      = document.getElementById('lineupFormPhoto').files[0];
+    const photo_back = document.getElementById('lineupFormPhotoBack').files[0];
+    const errEl = document.getElementById('lineupFormErr');
+
+    if (!nom)   { errEl.textContent = 'Le nom est requis.'; return; }
+    if (!heure) { errEl.textContent = 'L\'heure est requise.'; return; }
+    if (!_editingLineupId && !photo)      { errEl.textContent = 'La photo recto est requise.'; return; }
+    if (!_editingLineupId && !photo_back) { errEl.textContent = 'La photo verso est requise.'; return; }
+
+    const fd = new FormData();
+    fd.append('nom', nom);
+    fd.append('heure_passage', heure);
+    if (photo)      fd.append('photo', photo);
+    if (photo_back) fd.append('photo_back', photo_back);
+
+    const url = _editingLineupId ? `/admin/lineup/${_editingLineupId}/update` : '/admin/lineup/add';
+    errEl.textContent = '';
+    await gfApi.busy(button, async () => {
+      startLoader();
+      try {
+        await gfApi(url, { method: 'POST', body: fd });
+        closeLineupModal(true);
+        loadLineup();
+        gfLiveForm.refresh('gratuit-artistes');
+        toast('Artiste enregistré.');
+      } catch (err) {
+        errEl.textContent = err.message;
+      } finally {
+        stopLoader();
+      }
+    });
+  }
+
+  // ── Listes paginées côté serveur ──
+  function pagedList(config) {
+    let page = 1;
+    let pending = null;
+    const pager = config.pager;
+
+    async function load() {
+      if (pending) pending.abort();
+      const controller = pending = new AbortController();
+      config.body.setAttribute('aria-busy', 'true');
+      try {
+        const query = new URLSearchParams({ ...config.params(), page });
+        const data = await gfApi(config.url + '?' + query, { signal: controller.signal });
+        if (data.total && page > data.pages) { page = data.pages; return load(); }
+        config.body.innerHTML = data.rows.length
+          ? data.rows.map(config.row).join('')
+          : `<tr><td colspan="${config.columns}" class="text-center text-muted">${esc(config.empty(config.params()))}</td></tr>`;
+        if (config.onCount) config.onCount(data.total);
+        if (pager) {
+          pager.hidden = data.pages <= 1;
+          pager.querySelector('[data-page-info]').textContent = 'Page ' + data.page + ' / ' + data.pages;
+          pager.querySelector('[data-page-step="-1"]').disabled = data.page <= 1;
+          pager.querySelector('[data-page-step="1"]').disabled = data.page >= data.pages;
+        }
+      } catch (err) {
+        if (err.name === 'AbortError') return;
+        config.body.innerHTML = `<tr><td colspan="${config.columns}"><div class="admin-list-error"><p>${esc(err.message)}</p><button type="button" class="btn btn-sm btn-secondary" data-list-retry>Réessayer</button></div></td></tr>`;
+        config.body.querySelector('[data-list-retry]').addEventListener('click', load);
+      } finally {
+        if (pending === controller) config.body.removeAttribute('aria-busy');
+      }
+    }
+
+    if (pager) {
+      pager.addEventListener('click', e => {
+        const btn = e.target.closest('[data-page-step]');
+        if (!btn) return;
+        page += parseInt(btn.dataset.pageStep, 10);
+        load().then(() => document.getElementById(config.top).scrollIntoView({ block: 'start' }));
+      });
+    }
+
+    return {
+      load,
+      restart() { page = 1; return load(); }
+    };
+  }
+
+  function debounce(fn, wait) {
+    let timer;
+    return () => { clearTimeout(timer); timer = setTimeout(fn, wait); };
+  }
+
+  // ── Billets émis ──
+  const billetFilters = {
+    search:  document.getElementById('filterSearch'),
+    origine: document.getElementById('filterOrigine'),
+    statut:  document.getElementById('filterStatut'),
+    email:   document.getElementById('filterEmail')
+  };
+  const billetTypeFilter = () => document.getElementById('filterBillet');
+  const billetParams = () => ({
+    q: billetFilters.search.value.trim(),
+    origine: billetFilters.origine.value,
+    statut: billetFilters.statut.value,
+    email: billetFilters.email.value,
+    billet: billetTypeFilter().value
+  });
+  const selectedTickets = new Set();
+  const rowMenu = (items, context) => `<div class="row-menu">
+    <button type="button" class="admin-icon-btn" data-row-menu aria-haspopup="true" aria-expanded="false" aria-label="Plus d'actions${context ? ' : ' + esc(context) : ''}" title="Plus d'actions">${ICON('ellipsis')}</button>
+    <div class="row-menu-list" hidden>${items}</div>
+  </div>`;
+  const plural = (n, one, many) => `${n.toLocaleString('fr-BE')} ${n > 1 ? many : one}`;
+  const money = v => Number(v).toLocaleString('fr-BE', { minimumFractionDigits: 2, maximumFractionDigits: 2 }) + ' €';
+
+  function ticketStatus(b) {
+    if (b.rembourse) return `<span class="badge badge-danger">Remboursé</span>`;
+    if (b.utilise) return `<span class="badge badge-success" title="${esc(b.utilise_fmt || '')}">Entré</span>`;
+    return `<span class="badge badge-neutral">En attente</span>`;
+  }
+
+  function ticketActions(b) {
+    const items = [];
+    if (!b.rembourse) {
+      items.push(`<button type="button" data-ticket-action="resend" data-id="${b.id}" data-email="${esc(b.email)}">Renvoyer par email</button>`);
+      items.push(`<button type="button" data-ticket-action="edit" data-id="${b.id}" data-nom="${esc(b.nom)}" data-email="${esc(b.email)}">Modifier ou transférer</button>`);
+      if (b.utilise) items.push(`<button type="button" data-ticket-action="unscan" data-id="${b.id}">Annuler l'entrée</button>`);
+    }
+    if (!b.has_stripe) items.push(`<button type="button" class="row-menu-danger" data-ticket-action="delete" data-id="${b.id}" data-stripe="false">Supprimer</button>`);
+    else if (!b.rembourse) items.push(`<button type="button" class="row-menu-danger" data-ticket-action="delete" data-id="${b.id}" data-stripe="true">Rembourser</button>`);
+    return items.length ? rowMenu(items.join(''), b.nom || b.email) : '';
+  }
+
+  const billetsList = pagedList({
+    url: '/admin/api/billets',
+    body: document.getElementById('billetsBody'),
+    pager: document.getElementById('billetsPager'),
+    top: 'billetsFilters',
+    columns: 8,
+    params: billetParams,
+    empty: p => (p.q || p.origine || p.statut || p.billet || p.email) ? 'Aucun billet ne correspond à ces filtres.' : 'Aucun billet émis pour cette édition.',
+    onCount: total => {
+      document.getElementById('billetsCount').textContent = total.toLocaleString('fr-BE') + ' billet' + (total > 1 ? 's' : '');
+      document.getElementById('billetsExport').href = '/admin/export?' + new URLSearchParams(billetParams());
+      syncBulk();
+    },
+    row: b => `<tr class="${b.rembourse ? 'row-muted' : ''}">
+      <td class="col-check"><input type="checkbox" data-select-ticket="${b.id}" aria-label="Sélectionner ce billet" ${selectedTickets.has(String(b.id)) ? 'checked' : ''} ${b.rembourse ? 'disabled' : ''}></td>
+      <td data-label="Nom">
+        <button type="button" class="link-btn" data-fiche="${b.user_id ? 'user=' + b.user_id : 'billet=' + b.id}"><strong>${esc(b.nom)}</strong></button>
+        ${b.username ? `<br><span class="text-muted">@${esc(b.username)}</span>` : ''}
+        ${b.generated_by ? `<br><span class="text-muted admin-cell-note">Émis par ${esc(b.generated_by)}</span>` : ''}
+      </td>
+      <td data-label="Contact">
+        ${b.email ? `<span class="admin-cell-email">${esc(b.email)}</span>` : '<span class="text-muted">Pas d\'email</span>'}
+        ${b.phone ? `<br><span class="text-muted">${esc(b.phone)}</span>` : ''}
+      </td>
+      <td data-label="Billet">${esc(b.billet)}<br><span class="text-muted nowrap">${money(b.prix_paye)}</span></td>
+      <td data-label="Date" class="admin-cell-date">${esc(b.date_achat)}</td>
+      <td data-label="Statut">${ticketStatus(b)}${b.email_envoye === false && !b.rembourse ? '<br><span class="badge badge-danger badge-sub">Email non envoyé</span>' : ''}</td>
+      <td data-label="Code"><code class="code-unique">${esc(b.code_unique)}</code></td>
+      <td class="admin-row-actions">
+        ${b.has_pdf && !b.rembourse ? `<a href="/admin/download/${encodeURIComponent(b.code_unique)}" class="admin-icon-btn" title="Télécharger le PDF" aria-label="Télécharger le PDF" download>${ICON('download')}</a>` : ''}
+        ${ticketActions(b)}
+      </td>
+    </tr>`
+  });
+
+  const commandesList = pagedList({
+    url: '/admin/api/commandes',
+    body: document.getElementById('commandesBody'),
+    pager: document.getElementById('commandesPager'),
+    top: 'commandesPane',
+    columns: 7,
+    params: () => ({ q: document.getElementById('commandesSearch').value.trim() }),
+    empty: p => p.q ? 'Aucune commande ne correspond à cette recherche.' : 'Aucune commande pour cette édition.',
+    onCount: total => { document.getElementById('commandesCount').textContent = total.toLocaleString('fr-BE') + ' commande' + (total > 1 ? 's' : ''); },
+    row: c => `<tr>
+      <td data-label="Date" class="admin-cell-date">${esc(c.date)}</td>
+      <td data-label="Client"><strong>${esc(c.client)}</strong>${c.email ? `<br><span class="text-muted admin-cell-email">${esc(c.email)}</span>` : ''}</td>
+      <td data-label="Billets">${c.billets}</td>
+      <td data-label="Total" class="nowrap">${money(c.total)}</td>
+      <td data-label="Code promo">${c.promo ? `<code class="code-unique">${esc(c.promo)}</code>` : '<span class="text-muted">—</span>'}</td>
+      <td data-label="Statut">${c.rembourses === 0 ? '<span class="badge badge-success">Payée</span>'
+        : c.rembourses === c.billets ? '<span class="badge badge-danger">Remboursée</span>'
+        : `<span class="badge badge-pending">${c.rembourses} / ${c.billets} remboursé${c.rembourses > 1 ? 's' : ''}</span>`}</td>
+      <td class="admin-row-actions"><button type="button" class="btn btn-sm btn-secondary" data-fiche="session=${esc(c.session)}">Détails</button></td>
+    </tr>`
+  });
+
+  let listMode = 'billets';
+  const reloadActiveList = () => (listMode === 'billets' ? billetsList.load() : commandesList.load());
+  document.querySelector('#section-billets .segmented').addEventListener('click', e => {
+    const btn = e.target.closest('[data-list-mode]');
+    if (!btn) return;
+    listMode = btn.dataset.listMode;
+    document.querySelectorAll('[data-list-mode]').forEach(b => {
+      const on = b === btn;
+      b.classList.toggle('is-on', on);
+      b.setAttribute('aria-selected', String(on));
+    });
+    document.getElementById('billetsPane').hidden = listMode !== 'billets';
+    document.getElementById('commandesPane').hidden = listMode !== 'commandes';
+    reloadActiveList();
+  });
+
+  const reloadBilletsSoon = debounce(() => billetsList.restart(), 250);
+  billetFilters.search.addEventListener('input', reloadBilletsSoon);
+  const reloadCommandesSoon = debounce(() => commandesList.restart(), 250);
+  document.getElementById('commandesSearch').addEventListener('input', reloadCommandesSoon);
+
+  function syncFilterChips() {
+    Object.values(billetFilters).concat(billetTypeFilter()).forEach(el => {
+      if (el.tagName === 'SELECT') el.classList.toggle('bf-chip--on', !!el.value);
+    });
+  }
+  document.getElementById('billetsFilters').addEventListener('change', e => {
+    if (e.target.tagName !== 'SELECT') return;
+    syncFilterChips();
+    billetsList.restart();
+  });
+  document.getElementById('filterReset').addEventListener('click', () => {
+    Object.values(billetFilters).forEach(el => { el.value = ''; });
+    billetTypeFilter().value = '';
+    syncFilterChips();
+    billetsList.restart();
+  });
+
+  // Sélection et renvoi groupé
+  function syncBulk() {
+    const count = selectedTickets.size;
+    document.getElementById('billetsBulk').hidden = count === 0;
+    document.getElementById('billetsBulkCount').textContent = count + ' billet' + (count > 1 ? 's' : '') + ' sélectionné' + (count > 1 ? 's' : '');
+    const boxes = [...document.querySelectorAll('[data-select-ticket]:not(:disabled)')];
+    const master = document.getElementById('billetsSelectAll');
+    master.checked = boxes.length > 0 && boxes.every(b => b.checked);
+  }
+  document.getElementById('billetsBody').addEventListener('change', e => {
+    const id = e.target.dataset.selectTicket;
+    if (!id) return;
+    if (e.target.checked) selectedTickets.add(id); else selectedTickets.delete(id);
+    syncBulk();
+  });
+  document.getElementById('billetsSelectAll').addEventListener('change', e => {
+    document.querySelectorAll('[data-select-ticket]:not(:disabled)').forEach(box => {
+      box.checked = e.target.checked;
+      if (box.checked) selectedTickets.add(box.dataset.selectTicket); else selectedTickets.delete(box.dataset.selectTicket);
+    });
+    syncBulk();
+  });
+  document.getElementById('billetsBulkClear').addEventListener('click', () => {
+    selectedTickets.clear();
+    document.querySelectorAll('[data-select-ticket]').forEach(box => { box.checked = false; });
+    syncBulk();
+  });
+  document.getElementById('billetsBulkResend').addEventListener('click', async e => {
+    const ids = [...selectedTickets];
+    if (ids.length > 50) { toast('50 billets au maximum par envoi.', 'warning'); return; }
+    const accepted = await gfConfirm({ title: 'Renvoyer ces billets ?', message: plural(ids.length, 'billet sera renvoyé', 'billets seront renvoyés') + ' par email.', confirmLabel: 'Renvoyer' });
+    if (!accepted) return;
+    await gfApi.busy(e.currentTarget, async () => {
+      try {
+        const r = await gfApi('/admin/billets/resend-bulk', { method: 'POST', json: { ids } });
+        const failed = r.email_error + r.no_email + r.introuvable;
+        toast(`${plural(r.ok, 'billet envoyé', 'billets envoyés')}${failed ? `, ${plural(failed, 'échec', 'échecs')}` : ''}.`, failed ? 'warning' : 'success', 6000);
+        selectedTickets.clear();
+        billetsList.load();
+      } catch (err) { toastError(err); }
+    });
+  });
+
+  // Actions sur un billet, depuis la liste ou la fiche
+  async function ticketAction(btn) {
+    const { id, email, nom, stripe } = btn.dataset;
+    const action = btn.dataset.ticketAction;
+    if (action === 'delete') { openDeleteModal(id, stripe === 'true'); return; }
+    if (action === 'edit') { openTicketEdit(id, nom, email); return; }
+    if (action === 'unscan') {
+      const ok = await gfConfirm({ title: 'Annuler cette entrée ?', message: 'Le billet pourra être scanné à nouveau.', confirmLabel: 'Annuler l\'entrée', cancelLabel: 'Fermer' });
+      if (!ok) return;
+      try {
+        await gfApi(`/admin/billets-emis/${id}/unscan`, { method: 'POST' });
+        toast('Entrée annulée.');
+        afterTicketChange();
+      } catch (err) { toastError(err); }
+      return;
+    }
+    const accepted = await gfConfirm({
+      title: 'Renvoyer le billet ?',
+      message: email ? 'Le billet sera renvoyé à ' + email + '.' : 'Ce billet n\'a pas d\'adresse email.',
+      confirmLabel: 'Renvoyer'
+    });
+    if (!accepted) return;
+    await gfLiveForm.post(`/admin/billets/${id}/resend`, { button: btn });
+    afterTicketChange();
+  }
+  document.addEventListener('click', e => {
+    const action = e.target.closest('[data-ticket-action]');
+    if (action) { ticketAction(action); return; }
+    const fiche = e.target.closest('[data-fiche]');
+    if (fiche) openFiche(fiche.dataset.fiche);
+  });
+
+  function openTicketEdit(id, nom, email) {
+    const form = document.getElementById('ticketEditForm');
+    form.dataset.id = id;
+    document.getElementById('ticketEditName').value = nom || '';
+    document.getElementById('ticketEditEmail').value = email || '';
+    document.getElementById('ticketEditError').textContent = '';
+    gfModal.open(document.getElementById('ticketEditModal'), { guard: 'Les modifications seront perdues.', focus: '#ticketEditName' });
+  }
+  document.getElementById('ticketEditForm').addEventListener('submit', async e => {
+    e.preventDefault();
+    const form = e.currentTarget;
+    await gfApi.busy(form.querySelector('[type="submit"]'), async () => {
+      try {
+        await gfApi(`/admin/billets-emis/${form.dataset.id}/edit`, {
+          method: 'POST',
+          json: { beneficiaire: form.elements.beneficiaire.value, email: form.elements.email.value }
+        });
+        gfModal.close(document.getElementById('ticketEditModal'), { force: true });
+        toast('Billet modifié. PDF régénéré.');
+        afterTicketChange();
+      } catch (err) {
+        document.getElementById('ticketEditError').textContent = err.message;
+      }
+    });
+  });
+
+  // ── Fiche client ou commande ──
+  const CURRENT_ADMIN_ID = {{{safeJson adminUserId}}};
+  let currentFiche = null;
+  const ficheBody = document.getElementById('ficheBody');
+
+  function renderFiche({ user, tickets }, query) {
+    const isOrder = query.startsWith('session=');
+    const refundable = tickets.filter(t => t.has_stripe && !t.rembourse);
+    const paid = tickets.reduce((sum, t) => sum + Number(t.prix_paye), 0);
+    const head = user
+      ? `<h3>${esc(user.full_name || user.username)}</h3>
+         <p class="fiche-sub">@${esc(user.username)} · ${esc(user.email)}${user.phone ? ' · ' + esc(user.phone) : ''}</p>
+         <p class="fiche-tags">
+           <span class="badge badge-neutral">${esc(ROLE_LABELS[user.role] || user.role)}</span>
+           ${user.newsletter ? '<span class="badge badge-neutral">Newsletter</span>' : ''}
+           ${user.google ? '<span class="badge badge-neutral">Google</span>' : ''}
+           ${user.totp_enabled ? '<span class="badge badge-success">2FA</span>' : ''}
+           ${user.email_verified ? '' : '<span class="badge badge-pending">Email non vérifié</span>'}
+         </p>`
+      : `<h3>${esc(tickets[0] ? tickets[0].nom : 'Billet')}</h3><p class="fiche-sub">Sans compte${tickets[0] && tickets[0].email ? ' · ' + esc(tickets[0].email) : ''}</p>`;
+    const summary = `<div class="fiche-summary">
+      <div><strong>${tickets.length}</strong><span>billet${tickets.length > 1 ? 's' : ''}</span></div>
+      <div><strong>${money(paid)}</strong><span>payés</span></div>
+      <div><strong>${tickets.filter(t => t.utilise && !t.rembourse).length}</strong><span>entrée${tickets.filter(t => t.utilise).length > 1 ? 's' : ''}</span></div>
+    </div>`;
+    const list = tickets.length ? tickets.map(t => `<article class="fiche-ticket${t.rembourse ? ' row-muted' : ''}">
+        <div class="fiche-ticket-main">
+          <strong>${esc(t.billet)}</strong> ${ticketStatus(t)}
+          ${t.email_envoye === false && !t.rembourse ? '<span class="badge badge-danger badge-sub">Email non envoyé</span>' : ''}
+          <p class="text-muted">${esc(t.nom)} · ${money(t.prix_paye)} · ${esc(t.date_achat)}</p>
+          <p class="text-muted"><code class="code-unique">${esc(t.code_unique)}</code>${t.edition ? ' · ' + esc(t.edition) : ''}</p>
+          ${t.promo_code ? `<p class="text-muted">Code promo ${esc(t.promo_code)}</p>` : ''}
+          ${t.rembourse ? `<p class="text-muted">Remboursé le ${esc(t.rembourse_fmt)} (${money(t.rembourse_montant)})</p>` : ''}
+        </div>
+        <div class="fiche-ticket-actions">
+          ${t.has_pdf && !t.rembourse ? `<a href="/admin/download/${encodeURIComponent(t.code_unique)}" class="admin-icon-btn" title="Télécharger le PDF" aria-label="Télécharger le PDF" download>${ICON('download')}</a>` : ''}
+          ${ticketActions(t)}
+        </div>
+      </article>`).join('') : '<p class="text-muted">Aucun billet.</p>';
+    const refundAll = isOrder && refundable.length > 1
+      ? `<button type="button" class="btn btn-danger-outline" id="ficheRefundAll">Rembourser toute la commande (${refundable.length} billets)</button>` : '';
+    const reset2fa = user && user.totp_enabled && user.id !== CURRENT_ADMIN_ID
+      ? '<button type="button" class="btn btn-secondary" id="ficheReset2fa">Retirer la double authentification</button>' : '';
+    ficheBody.innerHTML = head + summary + `<div class="fiche-list">${list}</div>` + refundAll + reset2fa;
+    const reset2faBtn = document.getElementById('ficheReset2fa');
+    if (reset2faBtn) reset2faBtn.addEventListener('click', async () => {
+      const ok = await gfConfirm({
+        title: 'Retirer la double authentification ?',
+        message: `${user.full_name || user.username} se connectera avec son seul mot de passe et devra la réactiver. Ses sessions ouvertes seront fermées.`,
+        confirmLabel: 'Retirer',
+        danger: true
+      });
+      if (!ok) return;
+      try {
+        await gfApi.busy(reset2faBtn, () => gfApi(`/admin/users/${user.id}/2fa/reset`, { method: 'POST' }));
+        toast('Double authentification retirée.', 'success');
+        loadFiche(query);
+      } catch (err) { toast(err.message, 'error'); }
+    });
+    const refundBtn = document.getElementById('ficheRefundAll');
+    if (refundBtn) refundBtn.addEventListener('click', () => refundOrder(refundable, refundBtn));
+  }
+
+  async function refundOrder(tickets, button) {
+    const total = tickets.reduce((sum, t) => sum + Number(t.prix_paye), 0);
+    const ok = await gfConfirm({
+      title: 'Rembourser toute la commande ?',
+      message: `${tickets.length} billets, ${money(total)} au total, en un seul remboursement Stripe. Ils seront refusés à l'entrée et l'acheteur recevra un email.`,
+      confirmLabel: 'Rembourser',
+      danger: true
+    });
+    if (!ok) return;
+    await gfApi.busy(button, async () => {
+      try {
+        const result = await gfApi(`/admin/commandes/${encodeURIComponent(tickets[0].stripe_session_id)}/refund`, { method: 'POST' });
+        const done = `${result.billets} billet${result.billets > 1 ? 's' : ''} remboursé${result.billets > 1 ? 's' : ''}, ${money(result.montant)}.`;
+        if (result.emailEnvoye) toast(done, 'success');
+        else toast(done + ' L\'email à l\'acheteur n\'est pas parti.', 'warning', 6000);
+      } catch (err) {
+        toast(err.message, 'error', 6000);
+      }
+      gfLiveForm.refresh('stats');
+      afterTicketChange();
+    });
+  }
+
+  async function loadFiche(query) {
+    ficheBody.innerHTML = '<div class="row-skeleton-block"></div>';
+    try {
+      renderFiche(await gfApi('/admin/api/fiche?' + query), query);
+    } catch (err) {
+      ficheBody.innerHTML = `<p class="gf-modal-err">${esc(err.message)}</p>`;
+    }
+  }
+
+  function openFiche(query) {
+    currentFiche = query;
+    const drawer = document.getElementById('ficheDrawer');
+    if (!gfModal.isOpen(drawer)) gfModal.open(drawer, { onClose() { currentFiche = null; } });
+    loadFiche(query);
+  }
+  window.gfOpenFiche = openFiche;
+
+  function afterTicketChange() {
+    reloadActiveList();
+    if (currentFiche) loadFiche(currentFiche);
+  }
+
+  // ── Clients et équipe ──
+  const ROLE_LABELS = { user: 'Client', tester: 'Testeur', scanner: 'Scanner', tresorier: 'Trésorier', admin: 'Administrateur' };
+  const adminId = document.getElementById('adminMain').dataset.adminId;
+  const usersParams = () => ({
+    q: document.getElementById('usersSearch').value.trim(),
+    role: document.getElementById('usersRole').value,
+    newsletter: document.getElementById('usersNewsletter').value
+  });
+
+  const usersList = pagedList({
+    url: '/admin/api/users',
+    body: document.getElementById('usersBody'),
+    pager: document.getElementById('usersPager'),
+    top: 'section-users',
+    columns: 5,
+    params: usersParams,
+    empty: p => (p.q || p.role || p.newsletter) ? 'Aucun compte ne correspond à ces filtres.' : 'Aucun compte.',
+    onCount: total => {
+      document.getElementById('usersCount').textContent = total.toLocaleString('fr-BE') + ' compte' + (total > 1 ? 's' : '');
+      document.getElementById('usersExport').href = '/admin/export-comptes?' + new URLSearchParams(usersParams());
+    },
+    row: u => `<tr>
+      <td data-label="Compte">
+        <button type="button" class="link-btn" data-fiche="user=${u.id}"><strong>${esc(u.full_name || u.username)}</strong></button>
+        <br><span class="text-muted">@${esc(u.username)}</span>
+      </td>
+      <td data-label="Email"><span class="admin-cell-email">${esc(u.email)}</span></td>
+      <td data-label="Rôle"><span class="badge ${u.role === 'user' ? 'badge-neutral' : 'badge-admin'}">${esc(ROLE_LABELS[u.role] || u.role)}</span>${u.totp_enabled ? ' <span class="badge badge-success">2FA</span>' : ''}</td>
+      <td data-label="Billets">${u.billets}</td>
+      <td class="admin-row-actions">
+        ${rowMenu(`<button type="button" data-fiche="user=${u.id}">Voir la fiche</button>
+          <button type="button" data-user-action="role" data-id="${u.id}" data-username="${esc(u.username)}" data-role="${esc(u.role)}">Changer le rôle</button>
+          <button type="button" class="row-menu-danger" data-user-action="delete" data-id="${u.id}" data-username="${esc(u.username)}" ${String(u.id) === adminId ? 'disabled title="Compte connecté"' : ''}>Supprimer le compte</button>`, u.full_name || u.username)}
+      </td>
+    </tr>`
+  });
+  const reloadUsersSoon = debounce(() => usersList.restart(), 250);
+  document.getElementById('usersSearch').addEventListener('input', reloadUsersSoon);
+  ['usersRole', 'usersNewsletter'].forEach(id => document.getElementById(id).addEventListener('change', e => {
+    e.target.classList.toggle('bf-chip--on', !!e.target.value);
+    usersList.restart();
+  }));
+
+  document.addEventListener('click', async e => {
+    const btn = e.target.closest('[data-user-action]');
+    if (!btn) return;
+    const { id, username, role } = btn.dataset;
+    if (btn.dataset.userAction === 'role') {
+      openRoleModal(id, username, role);
+      return;
+    }
+    const accepted = await gfConfirm({
+      title: 'Supprimer ce compte ?',
+      message: 'Compte @' + username + '. Les billets payés restent dans l\'historique, les billets offerts sont supprimés.',
+      confirmLabel: 'Supprimer',
+      danger: true
+    });
+    if (!accepted) return;
+    const result = await gfLiveForm.post(`/admin/users/${id}/delete`, { live: 'stats' });
+    if (result.ok) usersList.load();
+  });
+
+  function openRoleModal(id, username, role) {
+    const select = document.getElementById('roleSelect');
+    const modal = document.getElementById('roleModal');
+    document.getElementById('roleTarget').textContent = '@' + username;
+    select.value = role;
+    modal.dataset.userId = id;
+    modal.dataset.username = username;
+    modal.dataset.currentRole = role;
+    gfModal.open(modal, { focus: '#roleSelect' });
+  }
+
+  async function saveRole(button) {
+    const modal = document.getElementById('roleModal');
+    const { userId, username, currentRole } = modal.dataset;
+    const role = document.getElementById('roleSelect').value;
+    if (role === currentRole) { gfModal.close(modal); return; }
+
+    const isSelf = userId === adminId;
+    if (role === 'admin' || isSelf) {
+      const accepted = await gfConfirm({
+        title: isSelf ? 'Modifier le rôle du compte connecté ?' : 'Donner tous les droits ?',
+        message: isSelf
+          ? 'L\'accès au panel sera perdu dès la prochaine page.'
+          : '@' + username + ' aura accès aux comptes, aux billets et aux remboursements.',
+        confirmLabel: 'Confirmer',
+        danger: true
+      });
+      if (!accepted) return;
+    }
+    const result = await gfLiveForm.post(`/admin/users/${userId}/role`, { fields: { role }, button });
+    if (result.ok) {
+      gfModal.close(modal, { force: true });
+      usersList.load();
+    }
+  }
+
+  document.getElementById('inviteForm').addEventListener('submit', async e => {
+    e.preventDefault();
+    const form = e.currentTarget;
+    const result = document.getElementById('inviteResult');
+    await gfApi.busy(form.querySelector('[type="submit"]'), async () => {
+      try {
+        const r = await gfApi('/admin/equipe/inviter', { method: 'POST', json: { email: form.elements.email.value, role: form.elements.role.value } });
+        if (r.emailError) {
+          result.textContent = 'Email non envoyé. Lien d\'invitation : ' + r.url;
+          return;
+        }
+        toast(r.existing ? 'Compte existant : rôle mis à jour.' : 'Invitation envoyée.');
+        form.reset();
+        result.textContent = '';
+        gfModal.close(document.getElementById('inviteModal'), { force: true });
+        usersList.load();
+      } catch (err) {
+        result.textContent = err.message;
+      }
+    });
+  });
+
+  // ── Types de billets, codes promo, éditions ──
+  function openEmitModal() {
+    document.querySelector('#emitModal [data-live-region="downloads"]').innerHTML = '';
+    gfModal.open(document.getElementById('emitModal'), { guard: 'Les modifications seront perdues.', focus: '#gratuitBilletId' });
+  }
+
+  function setPromoTypes(form, ids) {
+    const wanted = String(ids || '').split(',').filter(Boolean);
+    form.querySelectorAll('input[name="billet_ids"]').forEach(box => { box.checked = wanted.includes(box.value); });
+  }
+
+  document.addEventListener('click', e => {
+    const promo = e.target.closest('.btn-edit-promo');
+    if (promo) {
+      const d = promo.dataset;
+      const form = document.getElementById('promoEditForm');
+      form.action = `/admin/promos/${d.id}/edit`;
+      document.getElementById('promoEditCode').textContent = d.code;
+      document.getElementById('promoEditMax').value = d.max || '';
+      document.getElementById('promo-edit-type').value = d.type;
+      document.getElementById('promo-edit-value').value = d.value;
+      document.getElementById('promo-edit-expires').value = d.expires || '';
+      setPromoTypes(form, d.billets);
+      gfModal.open(document.getElementById('promoEditModal'), { guard: 'Les modifications seront perdues.' });
+      return;
+    }
+    const edition = e.target.closest('.btn-edit-edition');
+    if (edition) {
+      const d = edition.dataset;
+      document.getElementById('editionEditForm').action = `/admin/editions/${d.id}/edit`;
+      document.getElementById('editNom').value = d.nom;
+      document.getElementById('editAnnee').value = d.annee;
+      document.getElementById('editDate').value = d.date || '';
+      document.getElementById('editLieu').value = d.lieu || '';
+      gfModal.open(document.getElementById('editionEditModal'), { guard: 'Les modifications seront perdues.', focus: '#editNom' });
+    }
+  });
+
+  // Formulaires à confirmer qui rechargent la page : l'édition change tout le panel
+  document.addEventListener('submit', async e => {
+    const form = e.target;
+    if (!form.matches('[data-confirm-form]') || form.dataset.confirmed) return;
+    e.preventDefault();
+    const accepted = await gfConfirm({
+      title: form.dataset.confirmTitle,
+      message: form.dataset.confirm,
+      confirmLabel: form.dataset.confirmLabel || 'Confirmer'
+    });
+    if (!accepted) return;
+    form.dataset.confirmed = 'true';
+    form.submit();
+  });
+
+  document.addEventListener('click', e => {
+    if (!e.target.closest('#dashEmailFailures')) return;
+    billetFilters.email.value = 'echec';
+    syncFilterChips();
+    location.hash = 'section-billets';
+  });
+
+  // ── Galerie ──
+  const galleryGrid = document.getElementById('galleryGrid');
+  const galleryYear = document.getElementById('galleryYear');
+
+  async function loadGallery() {
+    if (!galleryYear.value) return;
+    galleryGrid.innerHTML = '<div class="grid-skeleton"></div><div class="grid-skeleton"></div><div class="grid-skeleton"></div>';
+    try {
+      const { photos, annee } = await gfApi('/admin/api/galerie?annee=' + galleryYear.value);
+      galleryGrid.innerHTML = photos.length
+        ? photos.map(p => `<figure class="gallery-photo">
+            <img src="${esc(p.url)}" alt="" loading="lazy">
+            <button type="button" class="admin-lineup-overlay-btn admin-lineup-overlay-btn--delete" title="Supprimer" aria-label="Supprimer cette photo" data-gallery-delete="${esc(p.name)}" data-annee="${annee}">${ICON('trash-2')}</button>
+          </figure>`).join('')
+        : '<div class="empty-state"><img src="/images/LOGO_ICON.png" alt=""><p>Aucune photo ajoutée depuis le panel pour cette année.</p></div>';
+    } catch (err) {
+      galleryGrid.innerHTML = `<p class="gf-modal-err">${esc(err.message)}</p>`;
+    }
+  }
+  galleryYear.addEventListener('change', loadGallery);
+
+  document.getElementById('galleryUpload').addEventListener('click', e => {
+    const input = document.getElementById('galleryFiles');
+    if (!input.files.length) { toast('Aucune photo sélectionnée.', 'warning'); return; }
+    if (input.files.length > 40) { toast('40 photos au maximum par envoi.', 'warning'); return; }
+    const fd = new FormData();
+    [...input.files].forEach(file => fd.append('photos', file));
+    return gfApi.busy(e.currentTarget, async () => {
+      startLoader();
+      try {
+        const r = await gfApi(`/admin/galerie/${galleryYear.value}/photos`, { method: 'POST', body: fd });
+        toast(`${plural(r.ajoutees, 'photo publiée', 'photos publiées')}${r.echecs.length ? `, ${plural(r.echecs.length, 'échec', 'échecs')}` : ''}.`, r.echecs.length ? 'warning' : 'success', 6000);
+        gfFileField.clear(input);
+        loadGallery();
+      } catch (err) {
+        toastError(err);
+      } finally {
+        stopLoader();
+      }
+    });
+  });
+
+  galleryGrid.addEventListener('click', async e => {
+    const btn = e.target.closest('[data-gallery-delete]');
+    if (!btn) return;
+    const ok = await gfConfirm({ title: 'Supprimer cette photo ?', message: 'Elle disparaîtra de la galerie du site.', confirmLabel: 'Supprimer', danger: true });
+    if (!ok) return;
+    try {
+      await gfApi(`/admin/galerie/${btn.dataset.annee}/photos/${encodeURIComponent(btn.dataset.galleryDelete)}`, { method: 'DELETE' });
+      loadGallery();
+    } catch (err) { toastError(err); }
+  });
+
+  // ── Tableau de bord : indicateurs et graphique des ventes ──
+  const CHART_SCRIPT = '/vendor/chartjs/chart.umd.js?v={{buildId}}';
+  const fmtInt = n => Math.round(n).toLocaleString('fr-BE');
+  const fmtEur = n => n.toLocaleString('fr-BE', { minimumFractionDigits: 2, maximumFractionDigits: 2 }) + ' €';
+  const fmtEurAxis = n => Math.round(n).toLocaleString('fr-BE') + ' €';
+  const cumul = values => { let sum = 0; return values.map(v => (v === null ? null : (sum += v))); };
+  const sumOf = values => values.reduce((a, v) => a + (v || 0), 0);
+  const panierSerie = s => {
+    const revenus = cumul(s.revenus);
+    const commandes = cumul(s.commandes);
+    return revenus.map((r, i) => (r === null || !commandes[i] ? null : r / commandes[i]));
+  };
+  const METRICS = {
+    revenus: { title: 'Revenu net cumulé', fmt: fmtEur, axis: fmtEurAxis, serie: s => cumul(s.revenus), total: t => t.revenus },
+    billets: { title: 'Billets vendus cumulés', fmt: fmtInt, axis: fmtInt, serie: s => cumul(s.billets), total: t => t.billets },
+    panier:  { title: 'Panier moyen', fmt: fmtEur, axis: fmtEurAxis, serie: panierSerie, total: t => (t.commandes ? t.revenus / t.commandes : null) },
+    rythme:  { title: 'Billets vendus par jour', fmt: fmtInt, axis: fmtInt, bars: true, serie: s => s.billets }
+  };
+  let salesData = {{{safeJson sales}}};
+  let salesDays = '';
+  let salesMetric = 'revenus';
+  let chartVentes = null;
+
+  const isDark = () => document.documentElement.getAttribute('data-theme') === 'dark';
+  const salesColor = () => (isDark() ? '#8aa0ff' : '#00007C');
+  const compareColor = () => (isDark() ? 'rgba(255,255,255,.45)' : '#8b909a');
+
+  function chartTheme() {
+    const dark = isDark();
+    return {
+      surface: dark ? '#111729' : '#fff',
+      grid: dark ? 'rgba(255,255,255,0.06)' : 'rgba(0,0,0,0.06)',
+      tick: dark ? 'rgba(255,255,255,0.62)' : '#646a76',
+      cross: dark ? 'rgba(255,255,255,0.28)' : 'rgba(0,0,38,0.22)',
+      tooltip: {
+        backgroundColor: dark ? '#111729' : '#fff',
+        titleColor: dark ? '#f0f2ff' : '#000026',
+        bodyColor: dark ? '#c8d0e0' : '#555',
+        borderColor: dark ? 'rgba(255,255,255,0.1)' : '#e4e6ea',
+        borderWidth: 1
+      }
+    };
+  }
+
+  const dayDate = iso => new Date(iso + 'T00:00:00Z');
+  const dayShort = iso => dayDate(iso).toLocaleDateString('fr-BE', { day: 'numeric', month: 'short', timeZone: 'UTC' });
+  function dayTitle(iso) {
+    const label = dayDate(iso).toLocaleDateString('fr-BE', { day: 'numeric', month: 'long', year: 'numeric', timeZone: 'UTC' });
+    if (!salesData.dateEvent) return label;
+    const j = Math.round((dayDate(salesData.dateEvent) - dayDate(iso)) / 864e5);
+    return j > 0 ? `${label} · J-${j}` : j === 0 ? `${label} · Jour J` : label;
+  }
+
+  const lastSaleIndex = () => salesData.current.billets.reduce((last, v, i) => (v === null ? last : i), -1);
+  const totalsUpTo = (series, end) => ({
+    billets: sumOf(series.billets.slice(0, end + 1)),
+    commandes: sumOf(series.commandes.slice(0, end + 1)),
+    revenus: sumOf(series.revenus.slice(0, end + 1))
+  });
+
+  function deltaHtml(value, reference, context) {
+    if (!reference) return '';
+    const pct = Math.round((value - reference) / reference * 100);
+    const trend = pct > 0 ? `<span class="kpi-trend kpi-trend--up"><svg class="ic" aria-hidden="true"><use href="#i-arrow-up"/></svg>${pct} %</span>`
+      : pct < 0 ? `<span class="kpi-trend kpi-trend--down"><svg class="ic" aria-hidden="true"><use href="#i-arrow-down"/></svg>${Math.abs(pct)} %</span>`
+      : '<span class="kpi-trend">Stable</span>';
+    return `${trend} ${esc(context)}`;
+  }
+
+  function sparkline(values) {
+    const points = values.filter(v => v !== null);
+    if (points.length < 2) return '';
+    const max = Math.max(...points) || 1;
+    const step = 100 / (points.length - 1);
+    const coords = points.map((v, i) => `${(i * step).toFixed(2)},${(26 - v / max * 24).toFixed(2)}`).join(' ');
+    return `<polyline points="${coords}" fill="none" stroke="currentColor" stroke-width="1.5" vector-effect="non-scaling-stroke"/>`;
+  }
+
+  function renderKpis() {
+    const end = lastSaleIndex();
+    const totals = totalsUpTo(salesData.current, end);
+    const compareTotals = salesData.compare ? totalsUpTo(salesData.compare, end) : null;
+    document.querySelectorAll('#dashKpis .kpi').forEach(tile => {
+      const key = tile.dataset.metric;
+      const metric = METRICS[key];
+      let value, delta;
+      if (key === 'rythme') {
+        value = salesData.sept.billets;
+        delta = deltaHtml(value, salesData.sept.precedent, 'par rapport aux 7 jours précédents');
+      } else {
+        value = metric.total(totals);
+        const refCompare = compareTotals ? metric.total(compareTotals) : 0;
+        const refPrecedent = salesData.precedent ? metric.total(salesData.precedent) : 0;
+        delta = !salesData.periode && !totals.billets ? ''
+          : refCompare ? deltaHtml(value, refCompare, `par rapport à ${salesData.compare.annee}`)
+          : refPrecedent ? deltaHtml(value, refPrecedent, `par rapport aux ${salesData.periode} jours précédents`) : '';
+      }
+      tile.querySelector('[data-kpi-value]').textContent = value === null ? '—' : metric.fmt(value);
+      tile.querySelector('[data-kpi-delta]').innerHTML = delta;
+      tile.querySelector('[data-kpi-spark]').innerHTML = sparkline(metric.serie(salesData.current));
+      const on = key === salesMetric;
+      tile.classList.toggle('is-on', on);
+      tile.setAttribute('aria-pressed', on);
+    });
+  }
+
+  function renderTypeBars() {
+    const types = salesData.parType;
+    document.getElementById('typeBars').innerHTML = types.length ? types.map(t => {
+      const pct = t.stock ? Math.min(100, Math.round(t.emis / t.stock * 100)) : null;
+      const quantite = t.stock ? `${fmtInt(t.emis)} <small>/ ${fmtInt(t.stock)}</small>` : `${fmtInt(t.emis)} <small>/ illimité</small>`;
+      return `<div class="type-bar">
+        <div class="type-bar-head"><span class="type-bar-name" title="${esc(t.nom)}">${esc(t.nom)}</span><span class="type-bar-qty">${quantite}</span></div>
+        ${pct === null ? '' : `<div class="type-bar-track"><span style="width:${pct}%"></span></div>`}
+        <div class="type-bar-meta">${fmtEur(t.revenus)}${t.stock && t.emis >= t.stock ? ' · Complet' : ''}</div>
+      </div>`;
+    }).join('') : '<p class="text-muted">Aucun type de billet.</p>';
+  }
+
+  const crosshair = {
+    id: 'salesCrosshair',
+    afterDatasetsDraw(chart) {
+      const active = chart.getActiveElements()[0];
+      if (!active) return;
+      const { ctx, chartArea } = chart;
+      ctx.save();
+      ctx.beginPath();
+      ctx.moveTo(active.element.x, chartArea.top);
+      ctx.lineTo(active.element.x, chartArea.bottom);
+      ctx.lineWidth = 1;
+      ctx.strokeStyle = chartTheme().cross;
+      ctx.stroke();
+      ctx.restore();
+    }
+  };
+
+  // Au-delà de 45 jours, les ventes par jour deviennent illisibles : elles passent à la semaine
+  const weeklyView = metric => metric.bars && salesData.jours.length > 45;
+  function byWeek(values) {
+    const weeks = [];
+    for (let i = 0; i < values.length; i += 7) {
+      const week = values.slice(i, i + 7);
+      weeks.push(week.every(v => v === null) ? null : sumOf(week));
+    }
+    return weeks;
+  }
+  const chartLabels = metric => (weeklyView(metric) ? salesData.jours.filter((_, i) => i % 7 === 0) : salesData.jours);
+  const chartValues = (metric, series) => (weeklyView(metric) ? byWeek(metric.serie(series)) : metric.serie(series));
+
+  function salesDatasets(metric) {
+    const color = salesColor();
+    const surface = chartTheme().surface;
+    const current = metric.bars
+      ? { type: 'bar', label: String(salesData.annee), data: chartValues(metric, salesData.current), backgroundColor: color, borderRadius: 4, maxBarThickness: 14, order: 2 }
+      : { type: 'line', label: String(salesData.annee), data: chartValues(metric, salesData.current), borderColor: color, backgroundColor: color, borderWidth: 2, pointRadius: 0, pointHoverRadius: 5, pointHoverBorderColor: surface, pointHoverBorderWidth: 2, cubicInterpolationMode: 'monotone', order: 1 };
+    if (!salesData.compare) return [current];
+    const grey = compareColor();
+    return [current, { type: 'line', label: String(salesData.compare.annee), data: chartValues(metric, salesData.compare), borderColor: grey, backgroundColor: grey, borderWidth: 2, borderDash: [5, 4], pointRadius: 0, pointHoverRadius: 4, pointHoverBorderColor: surface, pointHoverBorderWidth: 2, cubicInterpolationMode: 'monotone', order: 1 }];
+  }
+
+  function salesOptions(metric) {
+    const t = chartTheme();
+    const font = { family: 'Roboto Flex', size: 12 };
+    return {
+      responsive: true,
+      maintainAspectRatio: false,
+      animation: { duration: 250 },
+      interaction: { mode: 'index', intersect: false },
+      plugins: {
+        legend: { display: false },
+        tooltip: {
+          ...t.tooltip,
+          padding: 10,
+          boxWidth: 8,
+          boxHeight: 8,
+          usePointStyle: true,
+          itemSort: (a, b) => a.datasetIndex - b.datasetIndex,
+          filter: item => item.raw !== null,
+          titleFont: { ...font, weight: '600' },
+          bodyFont: font,
+          callbacks: {
+            title: items => (weeklyView(metric) ? `Semaine du ${dayShort(items[0].label)}` : dayTitle(items[0].label)),
+            label: ctx => `${ctx.dataset.label} : ${metric.fmt(ctx.parsed.y)}`
+          }
+        }
+      },
+      scales: {
+        x: { grid: { display: false }, border: { color: t.grid }, ticks: { color: t.tick, font, maxRotation: 0, autoSkipPadding: 24, callback(v) { return dayShort(this.getLabelForValue(v)); } } },
+        y: { beginAtZero: true, grid: { color: t.grid }, border: { display: false }, ticks: { color: t.tick, font, maxTicksLimit: 5, precision: 0, callback: v => metric.axis(v) } }
+      }
+    };
+  }
+
+  function renderSalesChart() {
+    const metric = METRICS[salesMetric];
+    document.getElementById('salesChartTitle').textContent = weeklyView(metric) ? 'Billets vendus par semaine' : metric.title;
+    const hasCurrent = salesData.current.billets.some(v => v > 0);
+    const hasData = hasCurrent || !!salesData.compare;
+    const message = document.getElementById('chartMessage');
+    message.hidden = hasData;
+    if (!hasData) message.textContent = salesDays ? 'Aucune vente sur cette période.' : 'Aucune vente.';
+    document.getElementById('salesChartBox').style.display = hasData ? '' : 'none';
+
+    const legend = document.getElementById('salesLegend');
+    legend.hidden = !salesData.compare;
+    if (salesData.compare) {
+      legend.innerHTML = `<span class="chart-legend-item"><span class="chart-legend-line" style="border-color:${salesColor()}"></span>${salesData.annee}</span>
+        <span class="chart-legend-item"><span class="chart-legend-line chart-legend-line--dash" style="border-color:${compareColor()}"></span>${salesData.compare.annee}</span>`;
+    }
+    if (!chartVentes) return;
+    chartVentes.data.labels = chartLabels(metric);
+    chartVentes.data.datasets = salesDatasets(metric);
+    chartVentes.options = salesOptions(metric);
+    chartVentes.update();
+    const end = lastSaleIndex();
+    const serie = metric.serie(salesData.current);
+    chartVentes.canvas.setAttribute('aria-label', `${metric.title} : ${end >= 0 && serie[end] !== null ? metric.fmt(serie[end]) : 'aucune vente'}`);
+  }
+
+  function renderDashboard() {
+    renderKpis();
+    renderTypeBars();
+    renderSalesChart();
+  }
+
+  let chartsStarted = false;
+  async function initCharts() {
+    if (chartsStarted) return;
+    chartsStarted = true;
+    try {
+      await new Promise((resolve, reject) => {
+        const tag = document.createElement('script');
+        tag.src = CHART_SCRIPT;
+        tag.onload = resolve;
+        tag.onerror = reject;
+        document.head.appendChild(tag);
+      });
+    } catch {
+      chartsStarted = false;
+      const message = document.getElementById('chartMessage');
+      message.textContent = 'Graphique indisponible.';
+      message.hidden = false;
+      document.getElementById('salesChartBox').style.display = 'none';
+      return;
+    }
+    chartVentes = new Chart(document.getElementById('chartVentes'), { data: { labels: [], datasets: [] }, plugins: [crosshair], options: salesOptions(METRICS[salesMetric]) });
+    renderSalesChart();
+  }
+
+  async function reloadCharts() {
+    salesData = await gfApi('/admin/api/sales' + (salesDays ? '?days=' + salesDays : ''));
+    renderDashboard();
+  }
+
+  document.querySelector('.chart-range').addEventListener('click', async e => {
+    const btn = e.target.closest('.chart-range-btn');
+    if (!btn) return;
+    salesDays = btn.dataset.days;
+    document.querySelectorAll('.chart-range-btn').forEach(b => b.classList.toggle('is-on', b === btn));
+    try { await reloadCharts(); } catch (err) { toastError(err); }
+  });
+  document.getElementById('dashKpis').addEventListener('click', e => {
+    const tile = e.target.closest('.kpi');
+    if (!tile) return;
+    salesMetric = tile.dataset.metric;
+    renderKpis();
+    renderSalesChart();
+  });
+  document.addEventListener('gf:theme-change', renderSalesChart);
+  renderDashboard();
+
+  const asblAccountForm = document.getElementById('asblAccountForm');
+  let asblAccountLoaded = false;
+  async function loadAsblAccount() {
+    if (asblAccountLoaded) return;
+    asblAccountLoaded = true;
+    try {
+      const account = await gfApi('/admin/api/asbl-compte');
+      asblAccountForm.elements.beneficiaire.value = account.beneficiaire;
+      asblAccountForm.elements.iban.value = account.iban;
+    } catch (err) {
+      asblAccountLoaded = false;
+      toast(err.message, 'error');
+    }
+  }
+  asblAccountForm.addEventListener('submit', e => {
+    e.preventDefault();
+    gfApi.busy(document.getElementById('asblAccountSave'), async () => {
+      try {
+        const result = await gfApi('/admin/settings/asbl-compte', {
+          method: 'POST',
+          json: { beneficiaire: asblAccountForm.elements.beneficiaire.value, iban: asblAccountForm.elements.iban.value }
+        });
+        if (result.unchanged) { toast('Aucune modification.', 'info'); return; }
+        asblAccountForm.elements.beneficiaire.value = result.beneficiaire;
+        asblAccountForm.elements.iban.value = result.iban;
+        toast('Compte bancaire de l\'ASBL enregistré.');
+      } catch (err) {
+        toast(err.message, 'error');
+      }
+    });
+  });
+
+  // ── Vues du panel : une section à l'écran, données chargées à l'ouverture ──
+  const viewLoaders = {
+    'section-stats': initCharts,
+    'section-billets': reloadActiveList,
+    'section-types-billets': (() => { let done = false; return () => { if (!done) { done = true; loadTemplates(); } }; })(),
+    'section-users': () => usersList.load(),
+    'section-lineup': loadLineup,
+    'section-galerie': loadGallery,
+    'section-settings': loadAsblAccount
+  };
+  const adminViews = new Map([...document.querySelectorAll('#adminMain > section')].map(el => [el.id, el]));
+  const navLinks = document.querySelectorAll('.admin-nav-item[data-view]');
+
+  if (location.hash === '#section-sponsors') location.replace('/admin/sponsors');
+
+  function showView(id, moveFocus) {
+    if (id === 'section-communication') return location.replace('/admin/mail#envois');
+    const view = adminViews.get(id) || adminViews.get('section-stats');
+    adminViews.forEach(el => el.classList.toggle('is-active', el === view));
+    navLinks.forEach(link => {
+      const current = link.dataset.view === view.id;
+      link.classList.toggle('active', current);
+      if (current) link.setAttribute('aria-current', 'page');
+      else link.removeAttribute('aria-current');
+    });
+    document.title = (view.dataset.pageTitle || view.querySelector('.admin-section-title').textContent.trim()) + ' | Panel Gertrude Festival';
+    window.scrollTo(0, 0);
+    if (moveFocus) view.querySelector('.admin-section-title').focus({ preventScroll: true });
+    if (viewLoaders[view.id]) viewLoaders[view.id]();
+  }
+
+  window.addEventListener('hashchange', () => showView(location.hash.slice(1), true));
+  document.addEventListener('gf:live-done', e => {
+    if (!e.detail.ok) return;
+    const { form } = e.detail;
+    if (form.dataset.after === 'billets') {
+      if (gfModal.isOpen(document.getElementById('deleteTicketBackdrop'))) closeDeleteModal();
+      afterTicketChange();
+    }
+    syncFilterChips();
+    if (form.dataset.live && form.dataset.live.split(',').includes('stats')) reloadCharts().catch(() => {});
+    if (form.id === 'formGratuit' && !e.detail.success) toast('Billets générés.');
+  });
+
+  showView(location.hash.slice(1), false);
+
+  // Date de l'édition : compte à rebours tant que le festival n'a pas eu lieu
+  (function () {
+    const el = document.getElementById('dashCountdown');
+    if (!el.dataset.date) return;
+    const date = new Date(el.dataset.date);
+    if (isNaN(date)) return;
+    const days = Math.ceil((date.setHours(23, 59, 59) - Date.now()) / 864e5);
+    const label = new Date(el.dataset.date).toLocaleDateString('fr-BE', { day: 'numeric', month: 'long', year: 'numeric' });
+    const suffix = days > 1 ? ` · dans ${days} jours` : days === 1 ? ' · demain' : days === 0 ? ' · aujourd\'hui' : '';
+    el.textContent = `${label} · ${el.textContent.trim()}${suffix}`;
+  })();
+
+  (function () {
+    const fiche = new URLSearchParams(location.search).get('fiche');
+    if (fiche) {
+      history.replaceState(null, '', location.pathname + location.hash);
+      openFiche(fiche);
+    }
+  })();
+</script>

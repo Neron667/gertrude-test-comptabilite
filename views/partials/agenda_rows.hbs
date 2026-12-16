@@ -1,0 +1,24 @@
+<div class="admin-table-card">
+  <table class="admin-table admin-table--cards">
+    <thead><tr><th scope="col">Date</th><th scope="col">Horaire</th><th scope="col">Réunion</th><th scope="col">Lieu</th><th scope="col"><span class="visually-hidden">Actions</span></th></tr></thead>
+    <tbody>
+      {{#each rows}}
+      <tr>
+        <td data-label="Date" class="agenda-date">{{this.dateLabel}}</td>
+        <td data-label="Horaire" class="nowrap">{{this.horaire}}</td>
+        <td data-label="Réunion"><strong>{{this.titre}}</strong>{{#if this.description}}<p class="agenda-desc">{{this.description}}</p>{{/if}}</td>
+        <td data-label="Lieu">{{this.lieu}}{{#if this.lien}}{{#if this.lieu}}<br>{{/if}}<a href="{{this.lien}}" target="_blank" rel="noopener noreferrer">Lien de la réunion<span class="visually-hidden"> (nouvel onglet)</span></a>{{/if}}</td>
+        <td class="agenda-actions">
+          <button type="button" class="btn btn-secondary btn-sm" data-agenda-edit data-id="{{this.id}}" data-titre="{{this.titre}}" data-journee="{{this.journee}}" data-debut="{{this.debutInput}}" data-fin="{{this.finInput}}" data-lieu="{{this.lieu}}" data-lien="{{this.lien}}" data-description="{{this.description}}">Modifier</button>
+          <div class="row-menu">
+            <button type="button" class="admin-icon-btn" data-row-menu aria-haspopup="true" aria-expanded="false" aria-label="Plus d'actions : {{this.titre}}" title="Plus d'actions"><svg class="ic" aria-hidden="true"><use href="#i-ellipsis"/></svg></button>
+            <div class="row-menu-list" hidden>
+              <button type="button" class="row-menu-danger" data-agenda-delete data-id="{{this.id}}" data-titre="{{this.titre}}">Supprimer</button>
+            </div>
+          </div>
+        </td>
+      </tr>
+      {{/each}}
+    </tbody>
+  </table>
+</div>

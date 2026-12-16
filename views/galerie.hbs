@@ -1,0 +1,182 @@
+<link rel="stylesheet" href="/stylesheets/galerie.css?v={{buildId}}">
+
+<div class="galerie-hero">
+  <div class="arches-container" aria-hidden="true">
+    <svg class="hero-arches" viewBox="0 0 1440 560" preserveAspectRatio="xMidYMax slice" xmlns="http://www.w3.org/2000/svg">
+      <ellipse cx="720" cy="700" rx="1060" ry="760" fill="#FEC00E"/>
+      <ellipse cx="720" cy="700" rx="870"  ry="630" fill="#EF5CA1"/>
+      <ellipse cx="720" cy="700" rx="690"  ry="510" fill="#ED0980"/>
+      <ellipse cx="720" cy="700" rx="520"  ry="400" fill="#00007C"/>
+      <ellipse cx="720" cy="700" rx="360"  ry="290" fill="#000026"/>
+      <ellipse cx="720" cy="700" rx="210"  ry="190" fill="#00007C"/>
+    </svg>
+  </div>
+  <div class="hero-content">
+    <p class="hero-eyebrow">{{tr.gallery.eyebrow}}</p>
+    <h1 class="hero-title">
+      {{tr.nav.gallery}}<span class="line2">Photos</span>
+    </h1>
+    <p class="hero-sub">{{tr.gallery.intro}}</p>
+  </div>
+</div>
+
+<div class="gl-page">
+
+  {{#each editions}}
+  <section class="gl-edition" id="edition-{{year}}" aria-labelledby="edition-title-{{year}}">
+    <div class="gl-edition-head">
+      <h2 class="gl-year" id="edition-title-{{year}}">{{year}}</h2>
+      {{#if photos.length}}
+      <p class="gl-edition-sub">{{lookup @root.tr.gallery subKey}}</p>
+      <p class="gl-edition-count">{{photos.length}} {{@root.tr.gallery.photos}}</p>
+      {{/if}}
+    </div>
+
+    {{#if photos.length}}
+    <div class="gl-grid">
+      {{#each photos}}
+      <a class="gl-item" href="{{full}}" data-full="{{full}}" style="--r:{{ratio}}; background-image:url({{lqip}})">
+        <img
+          src="{{src}}"
+          srcset="{{srcset}}"
+          sizes="{{sizes}}"
+          width="{{width}}"
+          height="{{height}}"
+          alt="{{@root.tr.gallery.photo_alt}} {{../year}} — {{number}}"
+          loading="{{loading}}"
+          decoding="async"
+        >
+      </a>
+      {{/each}}
+    </div>
+    {{else}}
+    <div class="gl-soon">
+      <div class="gl-soon-arches" aria-hidden="true">
+        <div class="gl-soon-arch gl-soon-arch--yellow"><img src="/images/galerie/teaser-2026/E2026_2.webp" alt="" width="336" height="420" loading="lazy" decoding="async" style="object-position: 38% center"></div>
+        <div class="gl-soon-arch gl-soon-arch--pink"><img src="/images/galerie/teaser-2026/E2026_4.webp" alt="" width="525" height="420" loading="lazy" decoding="async" style="object-position: 40% center"></div>
+        <div class="gl-soon-arch gl-soon-arch--green"><img src="/images/galerie/teaser-2026/E2026_3.webp" alt="" width="630" height="420" loading="lazy" decoding="async" style="object-position: 42% center"></div>
+        <div class="gl-soon-arch gl-soon-arch--amber"><img src="/images/galerie/teaser-2026/E2026_1.webp" alt="" width="336" height="420" loading="lazy" decoding="async" style="object-position: 53% center"></div>
+      </div>
+      <div class="gl-soon-text">
+        <p class="gl-soon-title" lang="en">Coming soon</p>
+        <p class="gl-soon-sub">{{@root.tr.gallery.soon}}</p>
+      </div>
+    </div>
+    {{/if}}
+  </section>
+  {{/each}}
+
+</div>
+
+<div class="gl-lightbox" id="lightbox" role="dialog" aria-modal="true" aria-label="{{tr.gallery.lightbox}}" hidden>
+  <button class="gl-lb-btn gl-lb-close" id="lightboxClose" aria-label="{{tr.gallery.close}}">
+    <svg width="20" height="20" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round"><line x1="5" y1="5" x2="19" y2="19"/><line x1="19" y1="5" x2="5" y2="19"/></svg>
+  </button>
+  <button class="gl-lb-btn gl-lb-prev" id="lightboxPrev" aria-label="{{tr.gallery.prev}}">
+    <svg width="22" height="22" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><polyline points="15 5 8 12 15 19"/></svg>
+  </button>
+  <button class="gl-lb-btn gl-lb-next" id="lightboxNext" aria-label="{{tr.gallery.next}}">
+    <svg width="22" height="22" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><polyline points="9 5 16 12 9 19"/></svg>
+  </button>
+  <img class="gl-lb-img" id="lightboxImg" alt="">
+  <p class="gl-lb-counter" id="lightboxCounter"></p>
+</div>
+
+<script>
+(function () {
+  var box     = document.getElementById('lightbox');
+  var image   = document.getElementById('lightboxImg');
+  var counter = document.getElementById('lightboxCounter');
+  var closeBtn = document.getElementById('lightboxClose');
+  var group   = [];
+  var current = 0;
+  var opener  = null;
+
+  document.querySelectorAll('.gl-item img').forEach(function (thumb) {
+    if (thumb.complete) return;
+    var item = thumb.parentElement;
+    item.classList.add('is-loading');
+    function done() { item.classList.remove('is-loading'); }
+    thumb.addEventListener('load', done);
+    thumb.addEventListener('error', done);
+  });
+
+  function preload(index) {
+    new Image().src = group[(index + group.length) % group.length].dataset.full;
+  }
+
+  function show(index) {
+    current = (index + group.length) % group.length;
+    var item  = group[current];
+    var thumb = item.querySelector('img');
+    var full  = item.dataset.full;
+
+    image.src = thumb.currentSrc || thumb.src;
+    image.alt = thumb.alt;
+    counter.textContent = (current + 1) + ' / ' + group.length;
+
+    var loader = new Image();
+    loader.onload = function () {
+      if (group[current] === item) image.src = full;
+    };
+    loader.src = full;
+
+    preload(current + 1);
+    preload(current - 1);
+  }
+
+  function open(item) {
+    group  = Array.prototype.slice.call(item.closest('.gl-grid').querySelectorAll('.gl-item'));
+    opener = item;
+    box.hidden = false;
+    document.body.classList.add('gl-lightbox-open');
+    show(group.indexOf(item));
+    closeBtn.focus();
+  }
+
+  function close() {
+    box.hidden = true;
+    document.body.classList.remove('gl-lightbox-open');
+    image.removeAttribute('src');
+    if (group[current]) group[current].focus();
+    else if (opener) opener.focus();
+  }
+
+  document.querySelectorAll('.gl-item').forEach(function (item) {
+    item.addEventListener('click', function (event) {
+      if (event.metaKey || event.ctrlKey || event.shiftKey) return;
+      event.preventDefault();
+      open(item);
+    });
+  });
+
+  closeBtn.addEventListener('click', close);
+  document.getElementById('lightboxPrev').addEventListener('click', function () { show(current - 1); });
+  document.getElementById('lightboxNext').addEventListener('click', function () { show(current + 1); });
+  box.addEventListener('click', function (event) { if (event.target === box) close(); });
+
+  document.addEventListener('keydown', function (event) {
+    if (box.hidden) return;
+    if (event.key === 'Escape')     close();
+    if (event.key === 'ArrowLeft')  show(current - 1);
+    if (event.key === 'ArrowRight') show(current + 1);
+    if (event.key === 'Tab') {
+      var buttons = Array.prototype.slice.call(box.querySelectorAll('button'));
+      var position = buttons.indexOf(document.activeElement);
+      var step = event.shiftKey ? -1 : 1;
+      event.preventDefault();
+      buttons[(position + step + buttons.length) % buttons.length].focus();
+    }
+  });
+
+  var touchX = null;
+  box.addEventListener('touchstart', function (event) { touchX = event.touches[0].clientX; }, { passive: true });
+  box.addEventListener('touchend', function (event) {
+    if (touchX === null) return;
+    var distance = event.changedTouches[0].clientX - touchX;
+    touchX = null;
+    if (Math.abs(distance) < 45) return;
+    show(current + (distance > 0 ? -1 : 1));
+  }, { passive: true });
+})();
+</script>

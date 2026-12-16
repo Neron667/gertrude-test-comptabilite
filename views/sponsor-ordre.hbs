@@ -1,0 +1,40 @@
+{{> admin_theme}}
+<link rel="stylesheet" href="/stylesheets/admin.css?v={{buildId}}">
+<link rel="stylesheet" href="/stylesheets/sponsor-suivi.css?v={{buildId}}">
+
+<div class="admin-layout">
+{{> admin_sidebar active="sponsors"}}
+<main class="admin-main admin-main--page" id="adminMain" tabindex="-1">
+<div class="jourj-page">
+  <div class="jourj-header">
+    <h1 class="jourj-title">Sponsors</h1>
+    <div class="segmented" role="navigation" aria-label="Vues des sponsors">
+      <a class="segmented-btn" href="/admin/sponsors">Fiches</a>
+      <a class="segmented-btn is-on" href="/admin/sponsors/ordre" aria-current="page">Ordre sur le site</a>
+    </div>
+  </div>
+  {{#if sponsors.length}}
+  <div class="admin-sponsors-grid" id="soGrid">
+    {{#each sponsors}}
+    <div class="admin-sponsor-card{{#unless this.active}} admin-sponsor-card--hidden{{/unless}}" data-id="{{this.id}}" draggable="true">
+      <div class="admin-sponsor-card-logo"><img src="{{this.logo_path}}" alt="{{this.name}}"></div>
+      <div class="admin-sponsor-card-info">
+        <span class="admin-sponsor-card-name">{{this.name}}</span>
+        <span class="admin-sponsor-card-badge{{#if this.active}} admin-sponsor-card-badge--active{{/if}}">{{#if this.active}}Affiché{{else}}Masqué{{/if}}</span>
+      </div>
+      <div class="admin-sponsor-card-overlay">
+        <button type="button" class="admin-lineup-overlay-btn" data-move="-1" title="Monter" aria-label="Monter {{this.name}}"><svg class="ic" aria-hidden="true"><use href="#i-arrow-left"/></svg></button>
+        <button type="button" class="admin-lineup-overlay-btn" data-move="1" title="Descendre" aria-label="Descendre {{this.name}}"><svg class="ic" aria-hidden="true"><use href="#i-arrow-right"/></svg></button>
+        {{#if this.fiche_id}}<a class="admin-lineup-overlay-btn" href="/admin/sponsors/{{this.fiche_id}}" title="Ouvrir la fiche" aria-label="Ouvrir la fiche de {{this.name}}"><svg class="ic" aria-hidden="true"><use href="#i-pencil"/></svg></a>{{/if}}
+      </div>
+    </div>
+    {{/each}}
+  </div>
+  {{else}}
+    <div class="empty-state">Aucun sponsor sur le site.</div>
+  {{/if}}
+</div>
+</main>
+</div>
+
+<script src="/javascripts/sponsor-ordre.js?v={{buildId}}"></script>

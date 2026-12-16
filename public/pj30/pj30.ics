@@ -1,0 +1,16 @@
+BEGIN:VCALENDAR
+VERSION:2.0
+PRODID:-//Parlement Jeunesse//30 ans//FR
+CALSCALE:GREGORIAN
+BEGIN:VEVENT
+UID:pj-30-ans-2027@parlementjeunesse.be
+DTSTAMP:20261102T120000Z
+DTSTART;VALUE=DATE:20270410
+DTEND;VALUE=DATE:20270411
+SUMMARY:30 ans du Parlement Jeunesse
+LOCATION:Coin Culture\, Campus du Solbosch ULB\, Avenue Paul Héger\, 1000 
+ Bruxelles
+DESCRIPTION:Soirée des alumni du Parlement Jeunesse. Programme et inscript
+ ions à venir.
+END:VEVENT
+END:VCALENDAR

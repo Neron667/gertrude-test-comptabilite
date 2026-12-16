@@ -1,0 +1,234 @@
+{{> admin_theme}}
+<link rel="stylesheet" href="/stylesheets/admin.css?v={{buildId}}">
+<link rel="stylesheet" href="/stylesheets/filefield.css?v={{buildId}}">
+<link rel="stylesheet" href="/stylesheets/sponsor-suivi.css?v={{buildId}}">
+
+<div class="admin-layout">
+{{> admin_sidebar active="sponsors"}}
+<main class="admin-main admin-main--page" id="adminMain" tabindex="-1">
+<div class="jourj-page" id="sfPage" data-id="{{fiche.id}}" data-version="{{fiche.version}}" data-edition="{{panel.edition.id}}" data-activity="{{lastActivityId}}" data-me="{{user.id}}" data-email="{{fiche.contact_email}}">
+  <a class="page-back" href="/admin/sponsors"><svg class="ic" aria-hidden="true"><use href="#i-arrow-left"/></svg>Sponsors</a>
+  <div class="jourj-header">
+    <h1 class="jourj-title">{{fiche.nom}}</h1>
+    <span class="badge {{fiche.statutBadge}}">{{fiche.statutLabel}}</span>
+        <div class="page-actions ss-head-actions">
+      <button type="button" class="btn btn-primary" id="sfWrite">Écrire un email</button>
+      <button type="button" class="btn btn-secondary" id="sfEdit">Modifier</button>
+      {{#unless fiche.sponsor_id}}
+      <div class="row-menu">
+        <button type="button" class="admin-icon-btn" data-row-menu aria-haspopup="true" aria-expanded="false" aria-label="Plus d'actions" title="Plus d'actions"><svg class="ic" aria-hidden="true"><use href="#i-ellipsis"/></svg></button>
+        <div class="row-menu-list" hidden><button type="button" class="row-menu-danger" id="sfDelete" data-nom="{{fiche.nom}}">Supprimer</button></div>
+      </div>
+      {{/unless}}
+    </div>
+  </div>
+
+  <p class="ss-update-banner" id="sfUpdated" role="status" hidden>
+    <span id="sfUpdatedText"></span>
+    <button type="button" class="btn btn-secondary btn-sm" id="sfReload">Actualiser</button>
+  </p>
+
+  <div class="ss-grid">
+    <div class="ss-main">
+      <section class="ss-card" aria-labelledby="sfFollowTitle">
+        <h2 class="section-subtitle" id="sfFollowTitle">Suivi · {{panel.edition.nom}}</h2>
+        {{#unless fiche.participe}}
+        <div class="ss-absent">
+          <p class="text-muted">Ce sponsor ne figure pas dans cette édition.</p>
+          {{#if canAddToEdition}}<button type="button" class="btn btn-secondary btn-sm" id="sfAddEdition">Ajouter à l'édition</button>{{/if}}
+        </div>
+        {{/unless}}
+        <form id="sfFollow" class="ss-follow">
+          {{#if fiche.participe}}
+          <div class="admin-field">
+            <label class="admin-label" for="sfStatut">Statut</label>
+            <select class="admin-input admin-input--select" id="sfStatut" name="statut"{{#if archive}} disabled{{/if}}>
+              {{#each statuts}}<option value="{{this.value}}"{{#if this.selected}} selected{{/if}}>{{this.label}}</option>{{/each}}
+            </select>
+          </div>
+          {{/if}}
+          <div class="admin-field">
+            <label class="admin-label" for="sfResponsable">Responsable</label>
+            <select class="admin-input admin-input--select" id="sfResponsable" name="responsable_id">
+              <option value="">Aucun</option>
+              {{#each team}}<option value="{{this.id}}"{{#if this.selected}} selected{{/if}}>{{this.nom}}</option>{{/each}}
+            </select>
+            {{#unless isMine}}<button type="button" class="ss-link" id="sfTake">Prendre en charge</button>{{/unless}}
+          </div>
+          {{#if fiche.participe}}
+          <div class="admin-field">
+            <label class="admin-label" for="sfMontant">Montant (€)</label>
+            <input class="admin-input" id="sfMontant" name="montant" type="text" inputmode="decimal" maxlength="12" value="{{fiche.montant}}"{{#if archive}} disabled{{/if}}>
+          </div>
+          <div class="admin-field ss-span">
+            <label class="admin-label" for="sfAction">Prochaine action</label>
+            <input class="admin-input" id="sfAction" name="prochaine_action" type="text" maxlength="300" value="{{fiche.prochaine_action}}"{{#if archive}} disabled{{/if}}>
+          </div>
+          <div class="admin-field">
+            <label class="admin-label" for="sfDate">Échéance</label>
+            <input class="admin-input" id="sfDate" name="prochaine_date" type="date" value="{{fiche.prochaine_date_iso}}"{{#if archive}} disabled{{/if}}>
+          </div>
+          <div class="admin-field ss-span-all">
+            <label class="admin-label" for="sfContreparties">Contreparties</label>
+            <textarea class="admin-input" id="sfContreparties" name="contreparties" rows="2" maxlength="2000"{{#if archive}} disabled{{/if}}>{{fiche.contreparties}}</textarea>
+          </div>
+          {{/if}}
+          <div class="ss-follow-save">
+            {{#if archive}}<span class="text-muted ss-archive-note">Archive : seul le responsable se modifie.</span>{{/if}}
+            <button type="submit" class="btn btn-primary" id="sfFollowSave">Enregistrer</button>
+          </div>
+        </form>
+      </section>
+
+      <section class="ss-card" aria-labelledby="sfJournalTitle">
+        <h2 class="section-subtitle" id="sfJournalTitle">Journal</h2>
+        <form id="sfLog" class="ss-log">
+          <select class="admin-input admin-input--select" id="sfLogType" aria-label="Type d'action">
+            {{#each manualTypes}}<option value="{{this.value}}">{{this.label}}</option>{{/each}}
+          </select>
+          <textarea class="admin-input" id="sfLogText" rows="2" maxlength="5000" aria-label="Détail de l'action"></textarea>
+          <button type="submit" class="btn btn-secondary" id="sfLogSave">Ajouter</button>
+        </form>
+        <ol class="ss-timeline">
+          {{#each activities}}
+          <li class="ss-entry ss-entry--{{this.type}}">
+            <div class="ss-entry-head">
+              <strong>{{this.typeLabel}}</strong>{{#if this.echec}} <span class="badge badge-danger">Échec</span>{{/if}}
+              <span class="text-muted">{{this.auteur_nom}} · {{this.dateFmt}}</span>
+            </div>
+            {{#if this.isEmail}}
+              <p class="ss-entry-meta">À {{this.email_dest}} · {{this.email_sujet}}</p>
+              <details class="ss-entry-body"><summary>Message</summary><p>{{this.detail}}</p></details>
+            {{else}}
+              {{#if this.detail}}<p class="ss-entry-text">{{this.detail}}</p>{{/if}}
+            {{/if}}
+          </li>
+          {{/each}}
+        </ol>
+      </section>
+    </div>
+
+    <aside class="ss-side" >
+    <section class="ss-card" aria-labelledby="sfSiteTitle">
+      <h2 class="section-subtitle" id="sfSiteTitle">Affichage sur le site</h2>
+      {{#if fiche.surSite}}
+        <div class="ss-site-logo"><img src="{{fiche.site_logo}}" alt="{{fiche.nom}}"></div>
+        <p class="ss-site-state"><span class="badge {{#if fiche.enLigne}}badge-success{{else}}badge-neutral{{/if}}">{{#if fiche.enLigne}}Affiché{{else}}Masqué{{/if}}</span></p>
+        <p class="ss-site-text">{{fiche.site_since}}</p>
+        {{#if fiche.site_description}}<p class="ss-site-text text-muted">{{fiche.site_description}}</p>{{/if}}
+        <div class="ss-site-actions">
+          <button type="button" class="btn btn-secondary btn-sm" id="sfSiteEdit">Modifier</button>
+          <button type="button" class="btn btn-secondary btn-sm" id="sfSiteToggle">{{#if fiche.enLigne}}Masquer{{else}}Afficher{{/if}}</button>
+          <div class="row-menu">
+            <button type="button" class="admin-icon-btn" data-row-menu aria-haspopup="true" aria-expanded="false" aria-label="Plus d'actions" title="Plus d'actions"><svg class="ic" aria-hidden="true"><use href="#i-ellipsis"/></svg></button>
+            <div class="row-menu-list" hidden><button type="button" class="row-menu-danger" id="sfSiteRemove" data-nom="{{fiche.nom}}">Retirer du site</button></div>
+          </div>
+        </div>
+      {{else}}
+        <p class="ss-site-text text-muted">Non affiché.</p>
+        <button type="button" class="btn btn-secondary btn-sm" id="sfSiteEdit">Publier sur le site</button>
+      {{/if}}
+    </section>
+    <section class="ss-card" aria-labelledby="sfHistoryTitle">
+      <h2 class="section-subtitle" id="sfHistoryTitle">Par édition</h2>
+      {{#if historique.length}}
+      <table class="ss-history">
+        <thead><tr><th scope="col">Édition</th><th scope="col">Statut</th><th scope="col">Montant</th></tr></thead>
+        <tbody>
+          {{#each historique}}
+          <tr{{#if this.isSelected}} class="is-selected" aria-current="true"{{/if}}>
+            <td>{{this.annee}}</td>
+            <td><span class="badge {{this.statutBadge}}">{{this.statutLabel}}</span></td>
+            <td>{{#if this.montantFmt}}{{this.montantFmt}}{{else}}<span class="text-muted">Non renseigné</span>{{/if}}</td>
+          </tr>
+          {{#if this.contreparties}}<tr class="ss-history-detail{{#if this.isSelected}} is-selected{{/if}}"><td colspan="3">{{this.contreparties}}</td></tr>{{/if}}
+          {{/each}}
+        </tbody>
+      </table>
+      {{else}}
+      <p class="ss-site-text text-muted">Aucune édition.</p>
+      {{/if}}
+    </section>
+    <section class="ss-card" aria-labelledby="sfInfoTitle">
+      <h2 class="section-subtitle" id="sfInfoTitle">Coordonnées</h2>
+      <dl class="page-info ss-info">
+        <dt>Contact</dt><dd>{{#if fiche.contact_nom}}{{fiche.contact_nom}}{{else}}Non renseigné{{/if}}</dd>
+        <dt>Email</dt><dd>{{#if fiche.contact_email}}<a href="mailto:{{fiche.contact_email}}">{{fiche.contact_email}}</a>{{else}}Non renseigné{{/if}}</dd>
+        <dt>Téléphone</dt><dd>{{#if fiche.contact_telephone}}<a href="tel:{{fiche.contact_telephone}}">{{fiche.contact_telephone}}</a>{{else}}Non renseigné{{/if}}</dd>
+        <dt>Site web</dt><dd>{{#if fiche.site_web}}<a href="{{fiche.site_web}}" target="_blank" rel="noopener noreferrer">{{fiche.site_web}}</a>{{else}}Non renseigné{{/if}}</dd>
+      </dl>
+      {{#if fiche.notes}}<h3 class="ss-notes-title">Notes</h3><p class="ss-notes">{{fiche.notes}}</p>{{/if}}
+    </section>
+    </aside>
+  </div>
+</div>
+</main>
+</div>
+
+<div id="sfEditModal" class="gf-modal-backdrop">
+  <div class="gf-modal">
+    <button type="button" class="gf-modal-close" data-sf-close aria-label="Fermer"><svg class="ic" aria-hidden="true"><use href="#i-x"/></svg></button>
+    <h3>Modifier la fiche</h3>
+    <form id="sfEditForm" class="gf-modal-fields" novalidate>
+      <div class="admin-field"><label class="admin-label" for="sfNom">Sponsor</label><input class="admin-input" id="sfNom" name="nom" type="text" maxlength="200" value="{{fiche.nom}}" required></div>
+      <div class="admin-field"><label class="admin-label" for="sfContact">Contact</label><input class="admin-input" id="sfContact" name="contact_nom" type="text" maxlength="200" value="{{fiche.contact_nom}}"></div>
+      <div class="admin-field"><label class="admin-label" for="sfEmail">Email</label><input class="admin-input" id="sfEmail" name="contact_email" type="email" maxlength="254" value="{{fiche.contact_email}}"></div>
+      <div class="admin-field"><label class="admin-label" for="sfTel">Téléphone</label><input class="admin-input" id="sfTel" name="contact_telephone" type="tel" maxlength="50" value="{{fiche.contact_telephone}}"></div>
+      <div class="admin-field"><label class="admin-label" for="sfSite">Site web</label><input class="admin-input" id="sfSite" name="site_web" type="url" maxlength="500" value="{{fiche.site_web}}"></div>
+      <div class="admin-field"><label class="admin-label" for="sfNotes">Notes</label><textarea class="admin-input" id="sfNotes" name="notes" rows="4" maxlength="5000">{{fiche.notes}}</textarea></div>
+      {{#if fiche.surSite}}<p class="gf-modal-hint">Le nom et le site web sont repris sur le site public.</p>{{/if}}
+      <p class="gf-modal-err" id="sfEditError" role="alert"></p>
+      <div class="gf-modal-actions">
+        <button type="button" class="btn btn-secondary" data-sf-close>Annuler</button>
+        <button type="submit" class="btn btn-primary" id="sfEditSave">Enregistrer</button>
+      </div>
+    </form>
+  </div>
+</div>
+
+<div id="sfSiteModal" class="gf-modal-backdrop">
+  <div class="gf-modal">
+    <button type="button" class="gf-modal-close" data-sf-close aria-label="Fermer"><svg class="ic" aria-hidden="true"><use href="#i-x"/></svg></button>
+    <h3>{{#if fiche.surSite}}Modifier l'affichage{{else}}Publier sur le site{{/if}}</h3>
+    <form id="sfSiteForm" class="gf-modal-fields" novalidate>
+      <div class="admin-field">
+        <span class="admin-label">Logo{{#if fiche.surSite}} <span class="admin-label-opt">(optionnel)</span>{{/if}}</span>
+        <input id="sfSiteLogo" name="logo" type="file" accept="image/png,image/jpeg,image/webp" aria-label="Logo" data-filefield="Déposer le logo (4 Mo max.)">
+      </div>
+      <div class="admin-field">
+        <label class="admin-label" for="sfSiteSince">Partenaire depuis</label>
+        <input class="admin-input" id="sfSiteSince" name="since" type="text" maxlength="150" value="{{#if fiche.surSite}}{{fiche.site_since}}{{else}}{{sinceDefaut}}{{/if}}" required>
+      </div>
+      <div class="admin-field">
+        <label class="admin-label" for="sfSiteDesc">Description <span class="admin-label-opt">(optionnel)</span></label>
+        <textarea class="admin-input" id="sfSiteDesc" name="description" rows="4" maxlength="2000">{{fiche.site_description}}</textarea>
+      </div>
+      <p class="gf-modal-err" id="sfSiteError" role="alert"></p>
+      <div class="gf-modal-actions">
+        <button type="button" class="btn btn-secondary" data-sf-close>Annuler</button>
+        <button type="submit" class="btn btn-primary" id="sfSiteSave">{{#if fiche.surSite}}Enregistrer{{else}}Publier{{/if}}</button>
+      </div>
+    </form>
+  </div>
+</div>
+
+<div id="sfMailModal" class="gf-modal-backdrop">
+  <div class="gf-modal">
+    <button type="button" class="gf-modal-close" data-sf-close aria-label="Fermer"><svg class="ic" aria-hidden="true"><use href="#i-x"/></svg></button>
+    <h3>Écrire un email</h3>
+    <form id="sfMailForm" class="gf-modal-fields" novalidate>
+      <div class="admin-field"><label class="admin-label" for="sfMailTo">Destinataire</label><input class="admin-input" id="sfMailTo" type="email" maxlength="254" required></div>
+      <div class="admin-field"><label class="admin-label" for="sfMailSubject">Objet</label><input class="admin-input" id="sfMailSubject" type="text" maxlength="200" required></div>
+      <div class="admin-field"><label class="admin-label" for="sfMailBody">Message</label><textarea class="admin-input" id="sfMailBody" rows="9" maxlength="20000" required></textarea></div>
+      <p class="gf-modal-hint">Réponses adressées à {{user.email}}.</p>
+      <p class="gf-modal-err" id="sfMailError" role="alert"></p>
+      <div class="gf-modal-actions">
+        <button type="button" class="btn btn-secondary" data-sf-close>Annuler</button>
+        <button type="submit" class="btn btn-primary" id="sfMailSend">Envoyer</button>
+      </div>
+    </form>
+  </div>
+</div>
+
+<script src="/javascripts/filefield.js?v={{buildId}}"></script>
+<script src="/javascripts/sponsor-fiche.js?v={{buildId}}"></script>

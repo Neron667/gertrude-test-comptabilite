@@ -1,0 +1,135 @@
+<link rel="stylesheet" href="/stylesheets/login.css?v={{buildId}}">
+<link rel="stylesheet" href="/stylesheets/register.css?v={{buildId}}">
+
+<div class="reg-page">
+  <div class="reg-colorstrip"></div>
+  <div class="reg-layout">
+    {{> auth_brand eyebrow=tr.auth.verify_eyebrow}}
+
+    <div class="reg-form-panel">
+      <a href="/" class="reg-mobile-logo-wrap">
+        <img src="/images/logoheader3.png" alt="Gertrude Festival" class="reg-mobile-logo">
+      </a>
+
+      <div class="reg-card">
+        <div class="vp-icon" aria-hidden="true">✉️</div>
+        <div class="reg-card-header">
+          <h1 class="reg-card-title vp-title">{{tr.auth.verify_title}}</h1>
+        </div>
+
+        <p class="vp-email-display">
+          {{tr.auth.verify_sent_to}}<br><strong id="currentEmailDisplay">{{email}}</strong><br>
+          {{tr.auth.verify_click}}
+        </p>
+
+        <div class="vp-actions">
+          <button class="vp-resend-btn" id="resendBtn" type="button">{{tr.auth.verify_resend}}</button>
+          <p class="vp-resend-feedback" id="resendFeedback" role="status"></p>
+
+          <button class="vp-change-toggle" type="button" id="changeToggle" aria-expanded="false" aria-controls="changeForm">{{tr.auth.verify_change}}</button>
+
+          <form class="vp-change-form" id="changeForm">
+            <div class="reg-field">
+              <label for="newEmailInput">{{tr.auth.verify_new_email}}</label>
+              <input type="email" id="newEmailInput" placeholder="jules@email.com" autocomplete="email">
+            </div>
+            <p class="vp-resend-feedback err" id="changeFeedback" role="alert"></p>
+            <button class="vp-change-submit" type="submit">{{tr.auth.verify_update}}</button>
+          </form>
+        </div>
+
+        <p class="vp-hint">{{tr.auth.verify_hint}}</p>
+      </div>
+
+      <p class="reg-login-link reg-login-link--spaced"><a href="/auth/login">{{tr.auth.back_to_login}}</a></p>
+    </div>
+  </div>
+</div>
+
+<script>
+  (function () {
+    const T = {{{safeJson tr.auth}}};
+    const COOLDOWN_KEY = 'vp_resend_until';
+    const COOLDOWN_MS = 60000;
+    let currentEmail = {{{safeJson email}}};
+
+    const resendBtn = document.getElementById('resendBtn');
+    const resendFeedback = document.getElementById('resendFeedback');
+    const changeForm = document.getElementById('changeForm');
+    const changeToggle = document.getElementById('changeToggle');
+    const changeFeedback = document.getElementById('changeFeedback');
+    const newEmailInput = document.getElementById('newEmailInput');
+
+    function startCountdown(until) {
+      resendBtn.disabled = true;
+      const tick = setInterval(() => {
+        const remaining = Math.ceil((until - Date.now()) / 1000);
+        if (remaining <= 0) {
+          clearInterval(tick);
+          resendBtn.disabled = false;
+          resendBtn.textContent = T.verify_resend;
+        } else {
+          resendBtn.textContent = `${T.verify_resend} (${remaining}s)`;
+        }
+      }, 500);
+    }
+
+    function setCooldown() {
+      const until = Date.now() + COOLDOWN_MS;
+      try { sessionStorage.setItem(COOLDOWN_KEY, until); } catch (e) {}
+      startCountdown(until);
+    }
+
+    function say(el, message, isError) {
+      el.classList.toggle('err', !!isError);
+      el.textContent = message;
+    }
+
+    async function post(url, body) {
+      const res = await fetch(url, { method: 'POST', headers: { 'Content-Type': 'application/json' }, body: JSON.stringify(body) });
+      const data = await res.json().catch(() => ({}));
+      if (!res.ok || data.ok === false) throw new Error(data.error || T.err_network);
+      return data;
+    }
+
+    try {
+      const until = parseInt(sessionStorage.getItem(COOLDOWN_KEY) || '0', 10);
+      if (until > Date.now()) startCountdown(until);
+    } catch (e) {}
+
+    resendBtn.addEventListener('click', async () => {
+      try {
+        await post('/auth/resend-verification', { email: currentEmail });
+        say(resendFeedback, T.verify_resent);
+        setCooldown();
+      } catch (err) {
+        say(resendFeedback, err.message, true);
+      }
+    });
+
+    changeToggle.addEventListener('click', () => {
+      const open = changeForm.classList.toggle('open');
+      changeToggle.setAttribute('aria-expanded', String(open));
+      if (open) newEmailInput.focus();
+    });
+
+    changeForm.addEventListener('submit', async event => {
+      event.preventDefault();
+      const newEmail = newEmailInput.value.trim();
+      say(changeFeedback, '', true);
+      if (!newEmail) return say(changeFeedback, T.verify_enter_email, true);
+      try {
+        await post('/auth/change-pending-email', { currentEmail, newEmail });
+        currentEmail = newEmail.toLowerCase();
+        document.getElementById('currentEmailDisplay').textContent = currentEmail;
+        changeForm.classList.remove('open');
+        changeToggle.setAttribute('aria-expanded', 'false');
+        newEmailInput.value = '';
+        say(resendFeedback, T.verify_updated);
+        setCooldown();
+      } catch (err) {
+        say(changeFeedback, err.message, true);
+      }
+    });
+  })();
+</script>

@@ -1,0 +1,11 @@
+User-agent: *
+Allow: /
+Disallow: /admin
+Disallow: /admin/
+Disallow: /auth/
+Disallow: /check
+Disallow: /scanner
+Disallow: /cart/
+Disallow: /lang/
+
+Sitemap: https://www.gertrudefestival.be/sitemap.xml

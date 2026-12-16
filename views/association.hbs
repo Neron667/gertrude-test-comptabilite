@@ -1,0 +1,42 @@
+<link rel="stylesheet" href="/stylesheets/association.css?v={{buildId}}">
+
+<main class="asso-page">
+  <div class="asso-inner">
+    <p class="asso-eyebrow">Gertrude Festival ASBL</p>
+    <h1 class="asso-title">{{tr.association.title}}</h1>
+    <p class="asso-lead">{{tr.association.lead}}</p>
+
+    <section class="asso-section reveal" aria-labelledby="asso-mission">
+      <h2 id="asso-mission">{{tr.association.mission_title}}</h2>
+      <p>{{tr.association.mission}}</p>
+    </section>
+
+    <section class="asso-section reveal" aria-labelledby="asso-activities">
+      <h2 id="asso-activities">{{tr.association.activities_title}}</h2>
+      <ul>
+        {{#each tr.association.activities}}<li>{{this}}</li>{{/each}}
+      </ul>
+    </section>
+
+    <section class="asso-section reveal" id="asbl" aria-labelledby="asso-asbl">
+      <h2 id="asso-asbl">{{tr.association.asbl_title}}</h2>
+      <p>{{tr.association.asbl_p1}}</p>
+      <p>{{tr.association.asbl_p2}}</p>
+    </section>
+
+    <section class="asso-section reveal" aria-labelledby="asso-legal">
+      <h2 id="asso-legal">{{tr.association.legal_title}}</h2>
+      <dl class="asso-legal">
+        <div><dt>{{tr.association.legal_name}}</dt><dd>Gertrude Festival ASBL</dd></div>
+        <div><dt>{{tr.association.legal_form}}</dt><dd>{{tr.association.legal_form_value}}</dd></div>
+        <div>
+          <dt>{{tr.association.legal_number}}</dt>
+          <dd>BE 1024.526.866 · <a href="https://kbopub.economie.fgov.be/kbopub/toonondernemingps.html?ondernemingsnummer=1024526866" target="_blank" rel="noopener noreferrer">{{tr.association.legal_kbo}}</a></dd>
+        </div>
+        <div><dt>{{tr.association.legal_seat}}</dt><dd>{{tr.association.legal_seat_value}}</dd></div>
+        <div><dt>{{tr.association.legal_contact}}</dt><dd><a href="mailto:info@gertrudefestival.be">info@gertrudefestival.be</a></dd></div>
+        <div><dt>{{tr.association.legal_site}}</dt><dd>{{tr.association.legal_site_value}}</dd></div>
+      </dl>
+    </section>
+  </div>
+</main>

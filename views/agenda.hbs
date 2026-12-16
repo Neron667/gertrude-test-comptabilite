@@ -1,0 +1,90 @@
+{{> admin_theme}}
+<link rel="stylesheet" href="/stylesheets/admin.css?v={{buildId}}">
+<link rel="stylesheet" href="/stylesheets/agenda.css?v={{buildId}}">
+
+<div class="admin-layout">
+{{> admin_sidebar active="agenda"}}
+<main class="admin-main admin-main--page" id="adminMain" tabindex="-1">
+<div class="jourj-page">
+  <div class="jourj-header">
+    <h1 class="jourj-title">Agenda</h1>
+    <button type="button" class="btn btn-primary" id="agendaNew">Nouvelle réunion</button>
+  </div>
+
+  <section class="agenda-subscribe" aria-labelledby="agendaSubscribeTitle">
+    <h2 class="section-subtitle" id="agendaSubscribeTitle">Abonnement</h2>
+    <div class="agenda-link-row">
+      <input class="admin-input" id="agendaLink" type="text" readonly value="{{links.ics}}" aria-label="Lien d'abonnement">
+      <button type="button" class="btn btn-secondary" id="agendaCopy">Copier le lien</button>
+    </div>
+    <div class="agenda-apps">
+      <a class="btn btn-secondary btn-sm" href="{{links.google}}" target="_blank" rel="noopener noreferrer">Google Agenda</a>
+      <a class="btn btn-secondary btn-sm" href="{{links.webcal}}">Calendrier (Apple)</a>
+      <a class="btn btn-secondary btn-sm" href="{{links.outlook}}" target="_blank" rel="noopener noreferrer">Outlook</a>
+      <div class="row-menu">
+        <button type="button" class="admin-icon-btn" data-row-menu aria-haspopup="true" aria-expanded="false" aria-label="Plus d'actions" title="Plus d'actions"><svg class="ic" aria-hidden="true"><use href="#i-ellipsis"/></svg></button>
+        <div class="row-menu-list" hidden>
+          <button type="button" class="row-menu-danger" id="agendaRotate">Remplacer le lien</button>
+        </div>
+      </div>
+    </div>
+    <p class="page-sub">Lecture de l'agenda ouverte à toute personne disposant du lien.</p>
+  </section>
+
+  <h2 class="section-subtitle">À venir</h2>
+  {{#if upcoming.length}}
+    {{> agenda_rows rows=upcoming}}
+  {{else}}
+    <div class="empty-state">Aucune réunion à venir.</div>
+  {{/if}}
+
+  {{#if past.length}}
+    <h2 class="section-subtitle">Passées</h2>
+    {{> agenda_rows rows=past}}
+  {{/if}}
+</div>
+</main>
+</div>
+
+<div id="agendaModal" class="gf-modal-backdrop">
+  <div class="gf-modal">
+    <button type="button" id="agendaModalClose" class="gf-modal-close" aria-label="Fermer"><svg class="ic" aria-hidden="true"><use href="#i-x"/></svg></button>
+    <h3 id="agendaModalTitle">Nouvelle réunion</h3>
+    <form id="agendaForm" class="gf-modal-fields" novalidate>
+      <div class="admin-field">
+        <label class="admin-label" for="agendaTitre">Titre</label>
+        <input class="admin-input" id="agendaTitre" name="titre" type="text" maxlength="200" required>
+      </div>
+      <label class="agenda-check"><input type="checkbox" id="agendaJournee"> Journée entière</label>
+      <div class="agenda-dates">
+        <div class="admin-field">
+          <label class="admin-label" for="agendaDebut">Début</label>
+          <input class="admin-input" id="agendaDebut" name="debut" type="datetime-local" required>
+        </div>
+        <div class="admin-field">
+          <label class="admin-label" for="agendaFin">Fin</label>
+          <input class="admin-input" id="agendaFin" name="fin" type="datetime-local">
+        </div>
+      </div>
+      <div class="admin-field">
+        <label class="admin-label" for="agendaLieu">Lieu <span class="admin-label-opt">(optionnel)</span></label>
+        <input class="admin-input" id="agendaLieu" name="lieu" type="text" maxlength="300">
+      </div>
+      <div class="admin-field">
+        <label class="admin-label" for="agendaLien">Lien de la réunion <span class="admin-label-opt">(optionnel)</span></label>
+        <input class="admin-input" id="agendaLien" name="lien" type="url" maxlength="1000">
+      </div>
+      <div class="admin-field">
+        <label class="admin-label" for="agendaDescription">Description <span class="admin-label-opt">(optionnel)</span></label>
+        <textarea class="admin-input" id="agendaDescription" name="description" rows="3" maxlength="4000"></textarea>
+      </div>
+      <p id="agendaError" class="gf-modal-err" role="alert"></p>
+      <div class="gf-modal-actions">
+        <button type="button" id="agendaCancel" class="btn btn-secondary">Annuler</button>
+        <button type="submit" id="agendaSave" class="btn btn-primary">Enregistrer</button>
+      </div>
+    </form>
+  </div>
+</div>
+
+<script src="/javascripts/agenda.js?v={{buildId}}"></script>

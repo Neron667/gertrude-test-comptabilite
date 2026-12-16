@@ -1,0 +1,137 @@
+{{> admin_theme}}
+<link rel="stylesheet" href="/stylesheets/admin.css?v={{buildId}}">
+
+<div class="admin-layout">
+  {{> admin_sidebar active="profil"}}
+  <main class="admin-main" id="adminMain" tabindex="-1">
+    <header class="page-head">
+      <div>
+        <h1 class="admin-section-title">Mon profil</h1>
+        <p class="page-sub">{{#if profil.full_name}}{{profil.full_name}} · {{/if}}@{{profil.username}} · {{profil.email}}</p>
+      </div>
+      <div class="page-actions"><a class="btn btn-secondary" href="/auth/account">Modifier le compte</a></div>
+    </header>
+
+    <div class="settings-card profil-card" id="twoFactor" data-enabled="{{#if profil.totp_enabled}}1{{else}}0{{/if}}">
+      <h3>Double authentification</h3>
+      {{#if profil.totp_enabled}}
+        <p><span class="badge badge-success">Activée</span> <span class="text-muted">{{profil.recovery}} code{{#if (gt profil.recovery 1)}}s{{/if}} de secours restant{{#if (gt profil.recovery 1)}}s{{/if}}</span></p>
+        <p class="text-muted">Saisir un code de l'application et le mot de passe pour la désactiver.</p>
+        <form class="inline-field" id="tfaDisable">
+          <div class="admin-field">
+            <label class="admin-label" for="tfaDisableCode">Code à 6 chiffres</label>
+            <input id="tfaDisableCode" class="admin-input" inputmode="numeric" autocomplete="one-time-code" required>
+          </div>
+          <div class="admin-field">
+            <label class="admin-label" for="tfaDisablePassword">Mot de passe <span class="admin-label-opt">compte Google : laisser vide</span></label>
+            <input id="tfaDisablePassword" class="admin-input" type="password" autocomplete="current-password">
+          </div>
+          <button type="submit" class="btn btn-danger-outline">Désactiver</button>
+        </form>
+      {{else}}
+        <p class="text-muted">Un code à usage unique est demandé à chaque connexion.</p>
+        <button type="button" class="btn btn-primary" id="tfaStart">Activer</button>
+        <div id="tfaSetup" hidden>
+          <div class="profil-qr">
+            <img id="tfaQr" alt="QR code pour l'application d'authentification">
+            <div>
+              <p class="text-muted">Scanner ce QR code avec une application d'authentification, ou saisir cette clé :</p>
+              <p class="profil-secret" id="tfaSecret"></p>
+            </div>
+          </div>
+          <form class="inline-field" id="tfaConfirm">
+            <div class="admin-field">
+              <label class="admin-label" for="tfaCode">Code de l'application</label>
+              <input id="tfaCode" class="admin-input" inputmode="numeric" autocomplete="one-time-code" required>
+            </div>
+            <button type="submit" class="btn btn-primary">Confirmer</button>
+          </form>
+        </div>
+      {{/if}}
+      <div id="tfaCodes" hidden>
+        <p><strong>Codes de secours</strong> : à conserver. Chacun n'est valable qu'une fois et ils ne seront plus affichés.</p>
+        <div class="profil-codes" id="tfaCodesList"></div>
+        <a class="btn btn-primary" href="/admin/profil">Terminer</a>
+      </div>
+    </div>
+    <div class="settings-card profil-card">
+      <h3>Compte de remboursement</h3>
+      <form id="ibanForm" class="gf-modal-fields" novalidate>
+        <div class="admin-field"><label class="admin-label" for="ibanTitulaire">Titulaire du compte</label><input class="admin-input" id="ibanTitulaire" type="text" maxlength="200" value="{{compteTitulaire}}"></div>
+        <div class="admin-field"><label class="admin-label" for="ibanValue">IBAN</label><input class="admin-input" id="ibanValue" type="text" maxlength="50" autocomplete="off" value="{{compteIban}}"></div>
+        <p class="gf-modal-err" id="ibanError" role="alert"></p>
+        <div class="gf-modal-actions">
+          {{#if compteIban}}<button type="button" class="btn btn-secondary" id="ibanRemove">Retirer</button>{{/if}}
+          <button type="submit" class="btn btn-primary" id="ibanSave">Enregistrer</button>
+        </div>
+      </form>
+    </div>
+  </main>
+</div>
+
+<script>
+  gfToast.mascot = null;
+  (function () {
+    const startBtn = document.getElementById('tfaStart');
+    const fail = err => gfToast(err.message, 'error', 6000);
+    if (startBtn) {
+      startBtn.addEventListener('click', () => gfApi.busy(startBtn, async () => {
+        try {
+          const d = await gfApi('/admin/profil/2fa/start', { method: 'POST' });
+          document.getElementById('tfaQr').src = d.qr;
+          document.getElementById('tfaSecret').textContent = d.secret;
+          document.getElementById('tfaSetup').hidden = false;
+          startBtn.hidden = true;
+          document.getElementById('tfaCode').focus();
+        } catch (err) { fail(err); }
+      }));
+      document.getElementById('tfaConfirm').addEventListener('submit', async e => {
+        e.preventDefault();
+        try {
+          const d = await gfApi('/admin/profil/2fa/confirm', { method: 'POST', json: { code: document.getElementById('tfaCode').value } });
+          document.getElementById('tfaSetup').hidden = true;
+          const list = document.getElementById('tfaCodesList');
+          list.replaceChildren(...d.codes.map(code => Object.assign(document.createElement('span'), { textContent: code })));
+          document.getElementById('tfaCodes').hidden = false;
+        } catch (err) { fail(err); }
+      });
+    }
+    const disable = document.getElementById('tfaDisable');
+    if (disable) {
+      disable.addEventListener('submit', async e => {
+        e.preventDefault();
+        const ok = await gfConfirm({ title: 'Désactiver la double authentification ?', message: 'Le mot de passe redevient la seule protection du compte.', confirmLabel: 'Désactiver', danger: true });
+        if (!ok) return;
+        try {
+          await gfApi('/admin/profil/2fa/disable', { method: 'POST', json: { code: document.getElementById('tfaDisableCode').value, password: document.getElementById('tfaDisablePassword').value } });
+          location.reload();
+        } catch (err) { fail(err); }
+      });
+    }
+  })();
+</script>
+<script>
+  (function () {
+    const form = document.getElementById('ibanForm');
+    const errorEl = document.getElementById('ibanError');
+    form.addEventListener('submit', event => {
+      event.preventDefault();
+      errorEl.textContent = '';
+      gfApi.busy(document.getElementById('ibanSave'), async () => {
+        try {
+          await gfApi('/admin/depenses/mon-iban', { method: 'POST', json: { titulaire: document.getElementById('ibanTitulaire').value, iban: document.getElementById('ibanValue').value } });
+          location.reload();
+        } catch (err) { errorEl.textContent = err.message; }
+      });
+    });
+    const remove = document.getElementById('ibanRemove');
+    if (remove) remove.addEventListener('click', async () => {
+      const confirmed = await gfConfirm({ title: 'Retirer cet IBAN ?', message: 'Il ne sera plus proposé pour les prochaines dépenses.', confirmLabel: 'Retirer', danger: true });
+      if (!confirmed) return;
+      try {
+        await gfApi('/admin/depenses/mon-iban/retirer', { method: 'POST' });
+        location.reload();
+      } catch (err) { errorEl.textContent = err.message; }
+    });
+  })();
+</script>

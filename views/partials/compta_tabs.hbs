@@ -1,0 +1,21 @@
+<div class="cp-head">
+  <div>
+    <h1 class="jourj-title">Comptabilité</h1>
+    {{#if exercice}}<p class="page-sub">{{exercice.libelle}} · {{exercice.periode}}{{#if exercice.cloture}} · <span class="badge badge-neutral">Clôturé</span>{{/if}}</p>{{/if}}
+  </div>
+  {{#if exercices.length}}
+  <form class="cp-exercice" method="POST" action="/admin/comptabilite/exercice">
+    <input type="hidden" name="back" value="">
+    <label class="admin-label" for="cpExercice">Exercice</label>
+    <select class="admin-input admin-input--select" id="cpExercice" name="id">
+      {{#each exercices}}<option value="{{this.id}}"{{#if this.selected}} selected{{/if}}>{{this.libelle}}{{#if this.cloture}} (clôturé){{/if}}</option>{{/each}}
+    </select>
+  </form>
+  {{/if}}
+</div>
+<nav class="segmented cp-tabs" aria-label="Vues de la comptabilité">
+  <a class="segmented-btn{{#if (eq tab "apercu")}} is-on{{/if}}" href="/admin/comptabilite"{{#if (eq tab "apercu")}} aria-current="page"{{/if}}>Vue d'ensemble</a>
+  <a class="segmented-btn{{#if (eq tab "journal")}} is-on{{/if}}" href="/admin/comptabilite/journal"{{#if (eq tab "journal")}} aria-current="page"{{/if}}>Journal</a>
+  <a class="segmented-btn{{#if (eq tab "budget")}} is-on{{/if}}" href="/admin/comptabilite/budget"{{#if (eq tab "budget")}} aria-current="page"{{/if}}>Budget</a>
+  <a class="segmented-btn{{#if (eq tab "parametres")}} is-on{{/if}}" href="/admin/comptabilite/parametres"{{#if (eq tab "parametres")}} aria-current="page"{{/if}}>Paramètres</a>
+</nav>

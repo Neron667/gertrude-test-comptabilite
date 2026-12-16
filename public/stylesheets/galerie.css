@@ -1,0 +1,356 @@
+/* ===================================================
+   PAGE GALERIE — une section par édition
+   Grille justifiée sans JS : chaque photo connaît son ratio, la mise en page
+   est donc figée avant le chargement et rien ne saute pendant le défilement.
+   =================================================== */
+
+/* ── HERO ────────────────────────────────────────── */
+.galerie-hero {
+  position: relative;
+  min-height: 68vh;
+  background: #000026;
+  overflow: hidden;
+  display: flex;
+  align-items: flex-end;
+  padding: 0 6vw 9vh;
+}
+
+.galerie-hero .arches-container {
+  position: absolute;
+  inset: 0;
+  overflow: hidden;
+  pointer-events: none;
+}
+
+.galerie-hero .hero-arches {
+  width: 100%;
+  height: 100%;
+}
+
+.galerie-hero::after {
+  content: '';
+  position: absolute;
+  inset: 0;
+  background: linear-gradient(
+    to right,
+    rgba(0, 0, 38, 0.80) 0%,
+    rgba(0, 0, 38, 0.40) 45%,
+    transparent 70%
+  );
+  pointer-events: none;
+  z-index: 1;
+}
+
+.galerie-hero .hero-content {
+  position: relative;
+  z-index: 2;
+  max-width: 860px;
+}
+
+.galerie-hero .hero-eyebrow {
+  font-family: 'Roboto Flex', system-ui, sans-serif;
+  font-weight: 600;
+  font-size: clamp(0.68rem, 1.3vw, 0.82rem);
+  letter-spacing: .3em;
+  text-transform: uppercase;
+  color: #FEC00E;
+  margin-bottom: 18px;
+}
+
+.galerie-hero .hero-title {
+  font-family: 'Classica', Georgia, serif;
+  font-weight: 700;
+  font-size: clamp(4.5rem, 13vw, 11rem);
+  line-height: 0.85;
+  text-transform: uppercase;
+  color: #FFDE00;
+  margin-bottom: 24px;
+  letter-spacing: .01em;
+}
+
+.galerie-hero .hero-title .line2 {
+  display: block;
+  margin-left: clamp(2rem, 10vw, 8rem);
+  margin-top: -0.06em;
+  color: #FFFFFF;
+}
+
+.galerie-hero .hero-sub {
+  font-family: 'Classica', sans-serif;
+  font-weight: 400;
+  font-size: clamp(0.8rem, 1.6vw, 1.1rem);
+  letter-spacing: 3px;
+  text-transform: uppercase;
+  color: rgba(255, 255, 255, 0.72); /* contraste AA sur fond navy */
+}
+
+.gl-page {
+  --gl-row: 235px;
+  --gl-gap: 10px;
+  position: relative;
+  padding: clamp(48px, 6vw, 80px) clamp(16px, 4vw, 64px) clamp(70px, 9vw, 120px);
+  background: #000026;
+  overflow: hidden;
+}
+
+/* ── ÉDITION ─────────────────────────────────────── */
+.gl-edition {
+  max-width: 1480px;
+  margin: 0 auto clamp(64px, 9vw, 110px);
+}
+
+.gl-edition:last-child { margin-bottom: 0; }
+
+.gl-edition-head {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: baseline;
+  gap: 6px clamp(14px, 2vw, 24px);
+  padding-bottom: 16px;
+  margin-bottom: clamp(18px, 2.4vw, 28px);
+  border-bottom: 1px solid rgba(255, 255, 255, 0.16);
+}
+
+.gl-year {
+  margin: 0;
+  color: #fff;
+  font-family: 'Classica', Georgia, serif;
+  font-size: clamp(2.2rem, 5vw, 3.6rem);
+  font-weight: 700;
+  line-height: 1;
+}
+
+.gl-edition-sub {
+  flex: 1 1 260px;
+  margin: 0;
+  color: rgba(255, 255, 255, 0.72);
+  font-size: clamp(0.9rem, 1.3vw, 1rem);
+}
+
+.gl-edition-count {
+  margin: 0;
+  color: #FEC00E;
+  font-size: 0.78rem;
+  font-weight: 700;
+  letter-spacing: 0.16em;
+  text-transform: uppercase;
+}
+
+/* ── GRILLE JUSTIFIÉE ────────────────────────────── */
+.gl-grid {
+  display: flex;
+  flex-wrap: wrap;
+  gap: var(--gl-gap);
+}
+
+/* Largeur proportionnelle au ratio : toutes les photos d'une rangée ont la même hauteur */
+.gl-item {
+  position: relative;
+  display: block;
+  flex: var(--r) 1 calc(var(--gl-row) * var(--r));
+  aspect-ratio: var(--r);
+  overflow: hidden;
+  border-radius: 6px;
+  background-color: #00007C;
+  background-position: center;
+  background-size: cover;
+  cursor: zoom-in;
+}
+
+/* Empêche la dernière rangée, souvent incomplète, de s'étirer */
+.gl-grid::after {
+  content: '';
+  flex: 1000 1 0;
+}
+
+.gl-item img {
+  display: block;
+  width: 100%;
+  height: 100%;
+  object-fit: cover;
+  transition: opacity 0.35s ease, transform 0.45s cubic-bezier(0.22, 1, 0.36, 1);
+}
+
+.gl-item.is-loading img { opacity: 0; }
+
+.gl-item:focus-visible {
+  outline: 3px solid #FFDE00;
+  outline-offset: 2px;
+}
+
+@media (hover: hover) {
+  .gl-item:hover img { transform: scale(1.035); }
+}
+
+/* ── COMING SOON ─────────────────────────────────── */
+.gl-soon {
+  position: relative;
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  min-height: clamp(280px, 38vw, 460px);
+  overflow: hidden;
+  border-radius: 6px;
+  background: #00007C;
+}
+
+.gl-soon-arches {
+  position: absolute;
+  inset: clamp(20px, 3vw, 40px) clamp(16px, 5vw, 80px) 0;
+  display: grid;
+  grid-template-columns: repeat(4, minmax(0, 1fr));
+  gap: clamp(10px, 2vw, 28px);
+  opacity: 0.55;
+  -webkit-mask-image: linear-gradient(to bottom, #000 45%, transparent 100%);
+  mask-image: linear-gradient(to bottom, #000 45%, transparent 100%);
+}
+
+.gl-soon-arch {
+  overflow: hidden;
+  border: clamp(2px, 0.4vw, 6px) solid var(--ring);
+  border-radius: 999px 999px 0 0;
+}
+
+.gl-soon-arch:nth-child(even) { margin-top: clamp(16px, 3vw, 40px); }
+
+.gl-soon-arch--yellow { --ring: #FFDE00; }
+.gl-soon-arch--pink   { --ring: #ED0980; }
+.gl-soon-arch--green  { --ring: #2AC255; }
+.gl-soon-arch--amber  { --ring: #FEC00E; }
+
+/* Photos floutées : un avant-goût, pas encore l'album */
+.gl-soon-arch img {
+  display: block;
+  width: 100%;
+  height: 100%;
+  object-fit: cover;
+  filter: blur(7px);
+  transform: scale(1.12);
+}
+
+.gl-soon-text {
+  position: relative;
+  z-index: 1;
+  padding: 24px 20px;
+  text-align: center;
+}
+
+.gl-soon-title {
+  margin: 0;
+  color: #FFDE00;
+  font-family: 'Classica', Georgia, serif;
+  font-size: clamp(2.6rem, 9vw, 7rem);
+  font-weight: 700;
+  line-height: 1;
+  text-transform: uppercase;
+  text-shadow: 0 2px 24px rgba(0, 0, 38, 0.6);
+}
+
+.gl-soon-sub {
+  margin: 12px 0 0;
+  color: #fff;
+  font-size: clamp(0.95rem, 1.5vw, 1.1rem);
+  text-shadow: 0 1px 10px rgba(0, 0, 38, 0.9);
+}
+
+/* ── LIGHTBOX ────────────────────────────────────── */
+.gl-lightbox {
+  position: fixed;
+  inset: 0;
+  z-index: 9999;
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  background: rgba(0, 0, 20, 0.95);
+}
+
+.gl-lightbox[hidden] { display: none; }
+
+.gl-lb-img {
+  max-width: 92vw;
+  max-height: 86svh;
+  object-fit: contain;
+  border-radius: 4px;
+}
+
+.gl-lb-btn {
+  position: fixed;
+  z-index: 1;
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  width: 46px;
+  height: 46px;
+  border: 1px solid rgba(255, 255, 255, 0.22);
+  border-radius: 50%;
+  background: rgba(0, 0, 38, 0.6);
+  color: #fff;
+  cursor: pointer;
+  transition: background 0.2s, color 0.2s, border-color 0.2s;
+}
+
+.gl-lb-btn:hover {
+  border-color: #FFDE00;
+  background: #FFDE00;
+  color: #000026;
+}
+
+.gl-lb-btn:focus-visible {
+  outline: 3px solid #FFDE00;
+  outline-offset: 2px;
+}
+
+.gl-lb-close { top: 20px; right: 22px; }
+.gl-lb-prev  { top: 50%; left: 20px; margin-top: -23px; }
+.gl-lb-next  { top: 50%; right: 20px; margin-top: -23px; }
+
+.gl-lb-counter {
+  position: fixed;
+  bottom: 14px;
+  left: 50%;
+  margin: 0;
+  color: rgba(255, 255, 255, 0.78);
+  font-size: 0.75rem;
+  font-weight: 600;
+  letter-spacing: 0.2em;
+  transform: translateX(-50%);
+}
+
+body.gl-lightbox-open { overflow: hidden; }
+
+/* ── RESPONSIVE ──────────────────────────────────── */
+@media (max-width: 1024px) {
+  .galerie-hero {
+    min-height: 60vh;
+    padding: 80px 6vw 7vh;
+  }
+
+  .galerie-hero .hero-title {
+    font-size: clamp(3.5rem, 11vw, 7rem);
+  }
+
+  .gl-page { --gl-row: 180px; }
+}
+
+@media (max-width: 640px) {
+  .gl-page {
+    --gl-row: 130px;
+    --gl-gap: 6px;
+    padding-top: 44px;
+  }
+
+  .gl-item { border-radius: 4px; }
+
+  .gl-lb-close { top: 12px; right: 12px; }
+  .gl-lb-prev  { left: 8px; }
+  .gl-lb-next  { right: 8px; }
+  .gl-lb-btn {
+    width: 40px;
+    height: 40px;
+  }
+}
+
+@media (prefers-reduced-motion: reduce) {
+  .gl-item img { transition: none; }
+  .gl-item:hover img { transform: none; }
+}

@@ -1,0 +1,8 @@
+.verify-main { max-width: 640px; margin: 0 auto; padding: 140px 20px 80px; color: #000026; }
+.verify-title { margin: 0 0 12px; font-family: 'Classica', Georgia, serif; font-size: 2rem; color: #00007C; }
+.verify-intro { margin: 0 0 20px; line-height: 1.5; }
+.verify-privacy { margin: 10px 0 20px; font-size: .85rem; color: #555b68; }
+.verify-result { padding: 14px 16px; background: #f4f5f8; border-left: 4px solid #6f7480; overflow-wrap: anywhere; }
+.verify-result p { margin: 6px 0 0; font-size: .92rem; }
+.verify-result--ok { border-left-color: #2AC255; }
+.verify-result--error { border-left-color: #e53935; }

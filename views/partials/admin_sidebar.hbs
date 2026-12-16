@@ -1,0 +1,110 @@
+{{> admin_icons}}
+<link rel="stylesheet" href="/stylesheets/modal.css?v={{buildId}}">
+<a class="admin-skip" href="#adminMain">Aller au contenu</a>
+
+<div class="admin-topbar">
+  <a href="{{#if panel.isTreasurer}}/admin/finances{{else}}/admin{{/if}}"><img src="/images/logoheader3.png" alt="Gertrude Festival"></a>
+  <button class="admin-hamburger" id="adminHamburger" type="button" aria-label="Menu" aria-expanded="false" aria-controls="adminSidebar">
+    <span></span><span></span><span></span>
+  </button>
+</div>
+<div class="admin-sidebar-overlay" id="adminOverlay"></div>
+
+<aside class="admin-sidebar" id="adminSidebar">
+  <div class="admin-sidebar-logo">
+    <a href="{{#if panel.isTreasurer}}/admin/finances{{else}}/admin{{/if}}"><img src="/images/logoheader3.png" alt="Gertrude Festival"></a>
+  </div>
+
+  <div class="admin-sidebar-tools">
+    {{#unless panel.isTreasurer}}
+    <button type="button" class="admin-search-btn" id="adminSearchOpen">
+      <svg class="ic" aria-hidden="true"><use href="#i-search"/></svg>
+      <span>Rechercher</span>
+      <kbd>Ctrl K</kbd>
+    </button>
+    {{/unless}}
+    <div class="admin-bell">
+      <button type="button" class="admin-bell-btn" id="adminBell" data-row-menu aria-haspopup="true" aria-expanded="false" title="Notifications">
+        <svg class="ic" aria-hidden="true"><use href="#i-bell"/></svg>
+        <b class="admin-bell-count" hidden>0</b>
+      </button>
+      <div class="row-menu-list admin-bell-list" id="adminBellList" hidden></div>
+    </div>
+  </div>
+
+  <nav class="admin-nav" aria-label="Navigation du panel">
+    {{#if panel.isTreasurer}}
+      <p class="admin-nav-group">Gestion</p>
+      <a href="/admin/finances" class="admin-nav-item{{#if (eq active "finances")}} active{{/if}}"><svg class="ic" aria-hidden="true"><use href="#i-wallet"/></svg>Finances</a>
+      <a href="/admin/depenses" class="admin-nav-item{{#if (eq active "depenses")}} active{{/if}}"{{#if (eq active "depenses")}} aria-current="page"{{/if}}><svg class="ic" aria-hidden="true"><use href="#i-receipt"/></svg>Dépenses</a>
+      <a href="/admin/comptabilite" class="admin-nav-item{{#if (eq active "comptabilite")}} active{{/if}}"{{#if (eq active "comptabilite")}} aria-current="page"{{/if}}><svg class="ic" aria-hidden="true"><use href="#i-book-open"/></svg>Comptabilité</a>
+    {{else}}
+    <a href="/admin#section-stats" class="admin-nav-item" data-view="section-stats"><svg class="ic" aria-hidden="true"><use href="#i-layout-dashboard"/></svg>Tableau de bord</a>
+
+    <p class="admin-nav-group">Billetterie</p>
+    <a href="/admin#section-billets" class="admin-nav-item" data-view="section-billets"><svg class="ic" aria-hidden="true"><use href="#i-ticket"/></svg>Commandes et billets</a>
+    <a href="/admin#section-types-billets" class="admin-nav-item" data-view="section-types-billets"><svg class="ic" aria-hidden="true"><use href="#i-tags"/></svg>Types de billets</a>
+    <a href="/admin#section-promos" class="admin-nav-item" data-view="section-promos"><svg class="ic" aria-hidden="true"><use href="#i-percent"/></svg>Codes promo</a>
+    <a href="/admin#section-users" class="admin-nav-item" data-view="section-users"><svg class="ic" aria-hidden="true"><use href="#i-users"/></svg>Clients et équipe</a>
+
+    <p class="admin-nav-group">Programmation</p>
+    <a href="/admin#section-lineup" class="admin-nav-item" data-view="section-lineup"><svg class="ic" aria-hidden="true"><use href="#i-music"/></svg>Lineup</a>
+    <a href="/admin/sponsors" class="admin-nav-item{{#if (eq active "sponsors")}} active{{/if}}"{{#if (eq active "sponsors")}} aria-current="page"{{/if}}><svg class="ic" aria-hidden="true"><use href="#i-handshake"/></svg>Sponsors</a>
+    <a href="/admin#section-galerie" class="admin-nav-item" data-view="section-galerie"><svg class="ic" aria-hidden="true"><use href="#i-images"/></svg>Galerie</a>
+
+    <p class="admin-nav-group">Jour J</p>
+    <a href="/check" class="admin-nav-item"><svg class="ic" aria-hidden="true"><use href="#i-scan-line"/></svg>Scanner</a>
+    <a href="/admin/jourj" class="admin-nav-item{{#if (eq active "jourj")}} active{{/if}}"{{#if (eq active "jourj")}} aria-current="page"{{/if}}><svg class="ic" aria-hidden="true"><use href="#i-activity"/></svg>Entrées en direct</a>
+
+    <p class="admin-nav-group">Gestion</p>
+    <a href="/admin/finances" class="admin-nav-item{{#if (eq active "finances")}} active{{/if}}"{{#if (eq active "finances")}} aria-current="page"{{/if}}><svg class="ic" aria-hidden="true"><use href="#i-wallet"/></svg>Finances</a>
+    <a href="/admin/depenses" class="admin-nav-item{{#if (eq active "depenses")}} active{{/if}}"{{#if (eq active "depenses")}} aria-current="page"{{/if}}><svg class="ic" aria-hidden="true"><use href="#i-receipt"/></svg>Dépenses</a>
+    <a href="/admin/comptabilite" class="admin-nav-item{{#if (eq active "comptabilite")}} active{{/if}}"{{#if (eq active "comptabilite")}} aria-current="page"{{/if}}><svg class="ic" aria-hidden="true"><use href="#i-book-open"/></svg>Comptabilité</a>
+    <a href="/admin/agenda" class="admin-nav-item{{#if (eq active "agenda")}} active{{/if}}"{{#if (eq active "agenda")}} aria-current="page"{{/if}}><svg class="ic" aria-hidden="true"><use href="#i-calendar"/></svg>Agenda</a>
+    <a href="/admin/mail" class="admin-nav-item{{#if (eq active "mail")}} active{{/if}}"{{#if (eq active "mail")}} aria-current="page"{{/if}}><svg class="ic" aria-hidden="true"><use href="#i-mail"/></svg>Messagerie<b class="admin-nav-count" id="adminMailCount" hidden></b></a>
+    <a href="/admin/signatures" class="admin-nav-item{{#if (eq active "documents")}} active{{/if}}"{{#if (eq active "documents")}} aria-current="page"{{/if}}><svg class="ic" aria-hidden="true"><use href="#i-file-text"/></svg>Documents</a>
+    <a href="/admin/votes" class="admin-nav-item{{#if (eq active "votes")}} active{{/if}}"{{#if (eq active "votes")}} aria-current="page"{{/if}}><svg class="ic" aria-hidden="true"><use href="#i-vote"/></svg>Votes</a>
+
+    <p class="admin-nav-group">Système</p>
+    <a href="/admin/security" class="admin-nav-item{{#if (eq active "security")}} active{{/if}}"{{#if (eq active "security")}} aria-current="page"{{/if}}><svg class="ic" aria-hidden="true"><use href="#i-shield"/></svg>Sécurité{{#if panel.threatCount}}<b class="admin-nav-count admin-nav-count--danger" title="Menaces actives">{{panel.threatCount}}</b>{{/if}}</a>
+    <a href="/admin#section-settings" class="admin-nav-item" data-view="section-settings"><svg class="ic" aria-hidden="true"><use href="#i-settings"/></svg>Paramètres</a>
+    {{/if}}
+  </nav>
+
+  <div class="admin-sidebar-foot">
+    <form class="admin-edition-picker" method="POST" action="/admin/editions/select">
+      <input type="hidden" name="back" value="">
+      <label for="adminEdition">Édition</label>
+      <select id="adminEdition" name="id">
+        {{#each panel.editions}}
+        <option value="{{this.id}}"{{#if this.selected}} selected{{/if}}>{{this.nom}}{{#unless this.courante}} (archive){{/unless}}</option>
+        {{/each}}
+      </select>
+    </form>
+    <div class="admin-profile">
+      <a class="admin-profile-link" href="/admin/profil">
+        <span class="admin-avatar">{{user.initiale}}</span>
+        <span class="admin-profile-name">{{user.displayName}}</span>
+      </a>
+      <button class="admin-icon-btn" id="themeToggle" type="button" aria-label="Changer de thème" title="Changer de thème">
+        <svg class="ic" id="themeIcon" aria-hidden="true"><use href="#i-moon"/></svg>
+      </button>
+      <a class="admin-icon-btn" href="/" title="Voir le site public" aria-label="Voir le site public"><svg class="ic" aria-hidden="true"><use href="#i-globe"/></svg></a>
+      <form method="POST" action="/auth/logout" class="admin-logout-form"><button type="submit" class="admin-icon-btn" title="Se déconnecter" aria-label="Se déconnecter"><svg class="ic" aria-hidden="true"><use href="#i-log-out"/></svg></button></form>
+    </div>
+  </div>
+</aside>
+
+{{#if panel.isArchive}}
+<div class="admin-archive-bar" role="status">
+  Archive : <strong>{{panel.edition.nom}}</strong>
+</div>
+{{/if}}
+
+<script src="/javascripts/modal.js?v={{buildId}}"></script>
+<script src="/javascripts/api.js?v={{buildId}}"></script>
+<script src="/javascripts/admin-shell.js?v={{buildId}}"></script>
+<script src="/javascripts/tabs.js?v={{buildId}}" defer></script>
+<script type="application/json" id="gfNotifData">{{{safeJson panel.notifications}}}</script>
+<script src="/javascripts/notifications.js?v={{buildId}}" defer></script>
+{{#unless panel.isTreasurer}}<script src="/javascripts/search.js?v={{buildId}}"></script>{{/unless}}

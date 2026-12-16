@@ -1,0 +1,96 @@
+{{> admin_theme}}
+<link rel="stylesheet" href="/stylesheets/admin.css?v={{buildId}}">
+<link rel="stylesheet" href="/stylesheets/sponsor-suivi.css?v={{buildId}}">
+
+<div class="admin-layout">
+{{> admin_sidebar active="sponsors"}}
+<main class="admin-main admin-main--page" id="adminMain" tabindex="-1">
+<div class="jourj-page">
+  <div class="jourj-header">
+    <div>
+      <h1 class="jourj-title">Sponsors</h1>
+      <p class="page-sub">{{panel.edition.nom}} · {{participantsCount}} dans l'édition · Payé {{payeFmt}} · Accord {{accordFmt}}</p>
+    </div>
+    <div class="segmented" role="navigation" aria-label="Vues des sponsors">
+      <a class="segmented-btn is-on" href="/admin/sponsors" aria-current="page">Fiches</a>
+      <a class="segmented-btn" href="/admin/sponsors/ordre">Ordre sur le site</a>
+    </div>
+    <button type="button" class="btn btn-primary" id="ssNew">Nouvelle fiche</button>
+  </div>
+
+  <div class="page-filters">
+    <input class="admin-input" id="ssSearch" type="search" placeholder="Nom, contact, email" aria-label="Rechercher une fiche">
+    <select class="admin-input admin-input--select" id="ssStatut" aria-label="Filtrer par statut">
+      <option value="">Tous les statuts</option>
+      {{#each statuts}}<option value="{{this.value}}">{{this.label}}</option>{{/each}}
+      <option value="hors">Hors édition</option>
+    </select>
+    <select class="admin-input admin-input--select" id="ssOwner" aria-label="Filtrer par responsable">
+      <option value="">Tous les responsables</option>
+      <option value="mine">Mes fiches</option>
+      <option value="none">Sans responsable</option>
+    </select>
+  </div>
+
+  {{#if fiches.length}}
+  <div class="admin-table-card">
+    <table class="admin-table admin-table--cards">
+      <thead><tr><th scope="col">Sponsor</th><th scope="col">Statut</th><th scope="col">Montant</th><th scope="col">Site</th><th scope="col">Responsable</th><th scope="col">Prochaine action</th><th scope="col">Dernière activité</th></tr></thead>
+      <tbody id="ssRows">
+        {{#each fiches}}
+        <tr data-recherche="{{this.recherche}}" data-statut="{{this.filtreStatut}}" data-owner="{{#if this.mine}}mine{{else}}{{#if this.responsable_id}}other{{else}}none{{/if}}{{/if}}">
+          <td data-label="Sponsor"><a class="ss-name" href="/admin/sponsors/{{this.id}}">{{this.nom}}</a>{{#if this.contact_nom}}<br><span class="text-muted">{{this.contact_nom}}</span>{{/if}}</td>
+          <td data-label="Statut"><span class="badge {{this.statutBadge}}">{{this.statutLabel}}</span></td>
+          <td data-label="Montant">{{#if this.montantFmt}}{{this.montantFmt}}{{else}}<span class="text-muted">Non renseigné</span>{{/if}}</td>
+          <td data-label="Site">{{#if this.surSite}}{{#if this.enLigne}}Affiché{{else}}Masqué{{/if}}{{else}}<span class="text-muted">Non</span>{{/if}}</td>
+          <td data-label="Responsable">{{#if this.responsable_nom}}{{this.responsable_nom}}{{else}}<span class="text-muted">Aucun</span>{{/if}}</td>
+          <td data-label="Prochaine action">{{#if this.prochaine_action}}{{this.prochaine_action}}{{/if}}{{#if this.prochaineDateFmt}}<br><span class="{{#if this.enRetard}}page-late{{else}}text-muted{{/if}}">{{this.prochaineDateFmt}}{{#if this.enRetard}} · en retard{{/if}}</span>{{/if}}</td>
+          <td data-label="Dernière activité">{{#if this.derniereFmt}}{{this.derniereFmt}}<br><span class="text-muted">{{this.derniere_par}}</span>{{else}}<span class="text-muted">Aucune</span>{{/if}}</td>
+        </tr>
+        {{/each}}
+      </tbody>
+    </table>
+    <p class="empty-state" id="ssNoMatch" hidden>Aucune fiche pour ces filtres.</p>
+  </div>
+  {{else}}
+    <div class="empty-state">Aucune fiche.</div>
+  {{/if}}
+</div>
+</main>
+</div>
+
+<div id="ssModal" class="gf-modal-backdrop">
+  <div class="gf-modal">
+    <button type="button" class="gf-modal-close" data-ss-close aria-label="Fermer"><svg class="ic" aria-hidden="true"><use href="#i-x"/></svg></button>
+    <h3>Nouvelle fiche</h3>
+    <form id="ssForm" class="gf-modal-fields" novalidate>
+      <div class="admin-field">
+        <label class="admin-label" for="ssNom">Sponsor</label>
+        <input class="admin-input" id="ssNom" name="nom" type="text" maxlength="200" required>
+      </div>
+      <div class="admin-field">
+        <label class="admin-label" for="ssContact">Contact <span class="admin-label-opt">(optionnel)</span></label>
+        <input class="admin-input" id="ssContact" name="contact_nom" type="text" maxlength="200">
+      </div>
+      <div class="admin-field">
+        <label class="admin-label" for="ssEmail">Email <span class="admin-label-opt">(optionnel)</span></label>
+        <input class="admin-input" id="ssEmail" name="contact_email" type="email" maxlength="254">
+      </div>
+      <div class="admin-field">
+        <label class="admin-label" for="ssResponsable">Responsable</label>
+        <select class="admin-input admin-input--select" id="ssResponsable" name="responsable_id">
+          <option value="">Aucun</option>
+          {{#each team}}<option value="{{this.id}}"{{#if (eq this.id ../user.id)}} selected{{/if}}>{{this.nom}}</option>{{/each}}
+        </select>
+      </div>
+      {{#if panel.isArchive}}<p class="gf-modal-hint">La fiche entre dans l'édition courante, {{editionCouranteNom}}.</p>{{/if}}
+      <p class="gf-modal-err" id="ssError" role="alert"></p>
+      <div class="gf-modal-actions">
+        <button type="button" class="btn btn-secondary" data-ss-close>Annuler</button>
+        <button type="submit" class="btn btn-primary" id="ssSave">Créer</button>
+      </div>
+    </form>
+  </div>
+</div>
+
+<script src="/javascripts/sponsor-suivi.js?v={{buildId}}"></script>

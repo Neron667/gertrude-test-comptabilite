@@ -1,0 +1,62 @@
+/* Comptabilité : complète admin.css et depenses.css (cartes, grilles et actions des fiches). */
+.cp-head { display: flex; flex-wrap: wrap; align-items: flex-end; justify-content: space-between; gap: 12px; margin-bottom: 14px; }
+.cp-head .page-sub { margin: 4px 0 0; }
+.cp-exercice { display: flex; flex-direction: column; gap: 4px; min-width: 240px; }
+.cp-exercice .admin-label { margin: 0; }
+.cp-tabs { margin-bottom: 18px; }
+.cp-actions { justify-content: flex-end; margin: -6px 0 14px; }
+
+.cp-neg { color: var(--danger-tx); }
+.cp-in { color: var(--success-tx); }
+.cp-num { text-align: right; font-variant-numeric: tabular-nums; }
+.cp-alert { margin: 0 0 10px; }
+.cp-alert a { color: inherit; text-decoration: underline; }
+.cp-alert--danger { border-color: var(--danger-tx); color: var(--danger-tx); }
+
+.cp-columns { display: grid; grid-template-columns: repeat(2, minmax(0, 1fr)); gap: 16px; align-items: start; }
+.cp-columns .section-subtitle { margin-top: 28px; }
+.cp-card { padding: 16px 18px; background: var(--card-bg); border: 1px solid var(--card-border); border-radius: var(--radius); box-shadow: var(--shadow-sm); }
+.cp-left { justify-content: flex-start; margin-top: 10px; }
+.cp-grid-3 { grid-template-columns: repeat(3, minmax(0, 1fr)); }
+.cp-grid-4 { grid-template-columns: repeat(4, minmax(0, 1fr)); }
+
+/* Compte de résultat */
+.cp-resultat .cp-group td { padding-top: 14px; font-size: 12px; font-weight: 700; letter-spacing: .04em; text-transform: uppercase; color: var(--text-muted); }
+.cp-bar { display: block; max-width: 220px; height: 4px; margin-top: 6px; border-radius: 4px; background: var(--neutral-bg); overflow: hidden; }
+.cp-bar span { display: block; max-width: 100%; height: 100%; background: var(--accent); border-radius: 4px; }
+.cp-bar--over span { background: var(--danger-tx); }
+
+/* Journal */
+.cp-journal tr.cp-annulee td, tr.cp-annulee td { opacity: .55; }
+.cp-journal tr.cp-annulee strong { text-decoration: line-through; }
+
+/* Saisie */
+.cp-modal { max-width: 640px; }
+.cp-sens { display: flex; flex-wrap: wrap; gap: 6px; margin: 0 0 12px; padding: 0; border: none; }
+.cp-sens-opt { display: inline-flex; align-items: center; gap: 6px; padding: 6px 12px; border: 1px solid var(--card-border); border-radius: var(--radius-sm); font-size: 13.5px; font-weight: 600; color: var(--text-body); cursor: pointer; }
+.cp-sens-opt:has(input:checked) { border-color: var(--accent); color: var(--accent-tx); background: color-mix(in srgb, var(--accent) 8%, transparent); }
+.cp-regle { margin: 4px 0 10px; }
+.cp-more { margin: 4px 0 10px; }
+.cp-more > summary { cursor: pointer; font-size: 13.5px; font-weight: 600; color: var(--text-muted); margin-bottom: 8px; }
+.cp-more.cp-card > summary { margin-bottom: 0; }
+.cp-more.cp-card[open] > summary { margin-bottom: 12px; }
+.cp-again { margin-right: auto; }
+
+/* Budget */
+.cp-budget .admin-input { max-width: 140px; margin-left: auto; text-align: right; }
+.cp-budget-foot { display: flex; flex-wrap: wrap; align-items: center; justify-content: flex-end; gap: 16px; margin-top: 16px; }
+.cp-budget-result { margin: 0; font-size: 15px; }
+
+/* Historique */
+.cp-histo { margin: 0; padding: 0; list-style: none; display: flex; flex-direction: column; gap: 10px; font-size: 13px; }
+.cp-histo > li { padding-bottom: 10px; border-bottom: 1px solid var(--card-border); }
+.cp-histo > li:last-child { padding-bottom: 0; border-bottom: none; }
+.cp-histo ul { margin: 6px 0 0; padding-left: 18px; color: var(--text-body); }
+.cp-histo-head { color: var(--text-muted); }
+.cp-histo-old { text-decoration: line-through; color: var(--text-muted); }
+
+@media (max-width: 900px) {
+  .cp-columns, .cp-grid-3, .cp-grid-4 { grid-template-columns: 1fr; }
+  .cp-exercice { min-width: 0; width: 100%; }
+  .cp-actions { justify-content: flex-start; margin-top: 0; }
+}

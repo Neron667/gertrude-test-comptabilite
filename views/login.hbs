@@ -1,0 +1,83 @@
+<link rel="stylesheet" href="/stylesheets/login.css?v={{buildId}}">
+
+<div class="auth">
+  <div class="auth-colorstrip" aria-hidden="true"></div>
+
+  <aside class="auth-brand">
+    <a href="/" class="auth-brand-logo-link">
+      <img src="/images/logoheader3.png" alt="Gertrude Festival" class="auth-brand-logo">
+    </a>
+    <div class="auth-brand-content">
+      <p class="auth-brand-eyebrow">{{tr.auth.login_eyebrow}}</p>
+      <p class="auth-brand-date">27 JUIN 2026 · RHODE-SAINT-GENÈSE</p>
+    </div>
+    <svg class="auth-brand-arches" viewBox="0 0 500 500" fill="none" xmlns="http://www.w3.org/2000/svg" aria-hidden="true">
+      <path d="M500 500 A340 340 0 0 0 -180 500" stroke="rgba(255,222,0,0.10)" stroke-width="1.5" fill="none"/>
+      <path d="M500 500 A250 250 0 0 0 0 500"    stroke="rgba(255,222,0,0.08)" stroke-width="1.5" fill="none"/>
+      <path d="M500 500 A170 170 0 0 0 160 500"  stroke="rgba(255,222,0,0.06)" stroke-width="1.5" fill="none"/>
+      <path d="M500 500 A100 100 0 0 0 300 500"  stroke="rgba(255,222,0,0.05)" stroke-width="1.5" fill="none"/>
+    </svg>
+  </aside>
+
+  <main class="auth-panel">
+
+    <a href="/" class="auth-logo-link">
+      <img src="/images/logoheader3.png" alt="Gertrude Festival" class="auth-logo">
+    </a>
+
+    {{#if error}}
+    <p class="auth-alert auth-alert--error" role="alert">{{error}}</p>
+    {{/if}}
+    {{#if (eq redirect '/billets')}}
+    <p class="auth-alert auth-alert--info">🎟️ {{tr.auth.login_context}}</p>
+    {{/if}}
+    {{#if reset}}
+    <p class="auth-alert auth-alert--ok">{{tr.auth.reset_success}}</p>
+    {{/if}}
+    {{#if verified}}
+    <p class="auth-alert auth-alert--ok">{{tr.auth.email_verified}}</p>
+    {{/if}}
+
+    <div class="auth-box">
+
+      <h1 class="auth-title">{{tr.auth.login_title}}</h1>
+
+      <form class="auth-form" action="/auth/login" method="POST" id="loginForm" data-check-required>
+        <input type="hidden" name="redirect" value="{{redirect}}">
+
+        <div class="auth-field">
+          <input type="text" id="login-username" name="username" value="{{username}}" placeholder=" " required autocomplete="username" autocapitalize="none" autocorrect="off" spellcheck="false"{{#unless username}} autofocus{{/unless}}>
+          <label for="login-username">{{tr.auth.username_or_email}}</label>
+        </div>
+
+        <div class="auth-field">
+          <input type="password" id="login-password" name="password" placeholder=" " required autocomplete="current-password"{{#if username}} autofocus{{/if}}>
+          <label for="login-password">{{tr.auth.password}}</label>
+          <button type="button" class="auth-eye" data-password-toggle="login-password" aria-label="{{tr.auth.show_password}}" tabindex="-1"></button>
+        </div>
+
+        <label class="auth-remember">
+          <input type="checkbox" name="remember"{{#if remember}} checked{{/if}}>
+          <span>{{tr.auth.remember}}</span>
+        </label>
+
+        <button type="submit" class="auth-submit">{{tr.auth.login_btn}}</button>
+      </form>
+
+      <p class="auth-or">{{tr.auth.or_separator}}</p>
+
+      <a class="auth-google" href="/auth/google?mode=login{{#if redirect}}&redirect={{redirect}}{{/if}}">
+        {{> google_icon}}
+        <span>{{tr.auth.google_login}}</span>
+      </a>
+
+      <div class="auth-links">
+        <a href="/auth/forgot">{{tr.auth.forgot_link}}</a>
+        <a href="/auth/register{{#if redirect}}?redirect={{redirect}}{{/if}}">{{tr.auth.create_account}}</a>
+      </div>
+
+    </div>
+  </main>
+</div>
+
+<script src="/javascripts/password-field.js?v={{buildId}}" defer></script>

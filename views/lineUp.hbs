@@ -1,0 +1,68 @@
+<link rel="stylesheet" href="/stylesheets/lineup.css?v={{buildId}}">
+
+<div class="lineup-hero">
+  <div class="arches-container" aria-hidden="true">
+    <svg class="hero-arches" viewBox="0 0 1440 560" preserveAspectRatio="xMidYMax slice" xmlns="http://www.w3.org/2000/svg">
+      <ellipse cx="720" cy="700" rx="1060" ry="760" fill="#FEC00E"/>
+      <ellipse cx="720" cy="700" rx="870"  ry="630" fill="#EF5CA1"/>
+      <ellipse cx="720" cy="700" rx="690"  ry="510" fill="#ED0980"/>
+      <ellipse cx="720" cy="700" rx="520"  ry="400" fill="#00007C"/>
+      <ellipse cx="720" cy="700" rx="360"  ry="290" fill="#000026"/>
+      <ellipse cx="720" cy="700" rx="210"  ry="190" fill="#00007C"/>
+    </svg>
+  </div>
+
+  <div class="hero-content">
+    <p class="hero-eyebrow">{{tr.lineup.eyebrow}}</p>
+    <h1 class="hero-title">
+      {{tr.lineup.title_1}}<span class="line2">{{tr.lineup.title_2}}</span>
+    </h1>
+    <p class="hero-sub">{{tr.lineup.hero_sub}}</p>
+  </div>
+</div>
+
+<section class="lineup-section">
+
+  {{#if (eq user.role "admin")}}
+  <div style="text-align:center;margin-bottom:2rem;">
+    <a href="/admin#section-lineup" class="btn-add" style="display:inline-block;text-decoration:none;">⚙️ Gérer la lineup</a>
+  </div>
+  {{/if}}
+
+  <div class="lineup-list">
+    {{#each lineUpTable}}
+    <div class="lineup-card flip-card" role="button" tabindex="0" aria-label="{{this.nom}}">
+      <div class="flip-card-inner">
+
+        <div class="flip-card-front">
+          <img src="{{this.photo}}" alt="{{this.nom}}" class="lineup-image" loading="lazy" decoding="async">
+          <div class="lineup-overlay">
+            <span class="lineup-time">{{this.heure_passage}}</span>
+          </div>
+        </div>
+
+        <div class="flip-card-back">
+          <img src="{{this.photo_back}}" alt="" class="lineup-image" loading="lazy" decoding="async">
+        </div>
+
+      </div>
+    </div>
+    {{/each}}
+  </div>
+
+  <a href="/billets" class="lineup-cta-btn">{{tr.home.book_cta}}</a>
+
+</section>
+
+<script src="/javascripts/flip-card.js?v={{buildId}}"></script>
+<script>
+  document.addEventListener('DOMContentLoaded', function () {
+    gfFlipCard({
+      cardSelector:  '.flip-card',
+      innerSelector: '.flip-card-inner',
+      backdropClass: 'flip-backdrop',
+      cloneClass:    'flip-card-clone',
+      ratio: 4 / 3
+    });
+  });
+</script>

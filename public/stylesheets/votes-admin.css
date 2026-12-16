@@ -1,0 +1,59 @@
+/* Panel : votes des assemblées générales */
+.va-link { color: var(--text-heading); text-decoration: none; }
+.va-link:hover strong { text-decoration: underline; }
+
+.va-kpis { grid-template-columns: repeat(4, minmax(0, 1fr)); margin-bottom: 20px; }
+.va-toolbar { display: flex; flex-wrap: wrap; align-items: center; justify-content: space-between; gap: 10px; margin-bottom: 14px; }
+.va-toolbar .page-sub { margin: 0; max-width: 60ch; }
+.va-search { flex: 0 1 280px; min-width: 0; }
+.va-lines { font-family: ui-monospace, SFMono-Regular, Menlo, monospace; font-size: 13px; }
+
+.va-res {
+  margin-bottom: 12px; padding: 18px 20px;
+  background: var(--card-bg); border: 1px solid var(--card-border); border-radius: var(--radius); box-shadow: var(--shadow-sm);
+}
+.va-res.is-open { border-left: 3px solid var(--accent); }
+.va-point {
+  margin-bottom: 12px; padding: 18px 20px;
+  background: var(--card-bg); border: 1px solid var(--card-border); border-radius: var(--radius); box-shadow: var(--shadow-sm);
+}
+.va-point.is-open { border-left: 3px solid var(--accent); }
+.va-subs { display: flex; flex-direction: column; gap: 10px; margin-top: 14px; }
+.va-res--sub { margin: 0; padding: 14px 16px; box-shadow: none; background: var(--neutral-bg); border-color: transparent; }
+.va-res--sub .badge-neutral { background: var(--card-bg); }
+.va-res--sub.is-open .badge-neutral { background: var(--neutral-bg); }
+.va-res--sub.is-open { background: var(--card-bg); border-color: var(--card-border); border-left: 3px solid var(--accent); }
+.va-res-head { display: flex; align-items: flex-start; justify-content: space-between; gap: 12px; }
+.va-res-title { margin: 0; font-size: 15px; font-weight: 600; line-height: 1.4; color: var(--text-heading); overflow-wrap: anywhere; }
+.va-res-actions { display: flex; flex-shrink: 0; align-items: center; gap: 6px; }
+.va-badges { display: flex; flex-wrap: wrap; align-items: center; gap: 6px; margin: 8px 0 0; font-size: 12.5px; }
+.va-res-desc { margin: 10px 0 0; font-size: 13.5px; color: var(--text-body); white-space: pre-line; overflow-wrap: anywhere; }
+
+.va-progress { display: flex; align-items: center; gap: 12px; margin-top: 12px; font-size: 13px; color: var(--text-muted); }
+.va-progress .va-bar-track { flex: 1; max-width: 320px; }
+.va-bar-track { display: block; height: 8px; border-radius: 999px; background: var(--neutral-bg); overflow: hidden; }
+.va-bar-track > span { display: block; height: 100%; border-radius: 999px; background: var(--accent); }
+
+.va-result { margin-top: 14px; padding-top: 12px; border-top: 1px solid var(--card-border); }
+.va-bars { margin: 10px 0 6px; padding: 0; list-style: none; display: flex; flex-direction: column; gap: 6px; max-width: 460px; }
+.va-bar { display: grid; grid-template-columns: 90px 1fr 40px; align-items: center; gap: 10px; font-size: 13px; }
+.va-bar strong { text-align: right; font-variant-numeric: tabular-nums; }
+.va-bar--pour .va-bar-track > span { background: var(--success-tx); }
+.va-bar--contre .va-bar-track > span { background: var(--danger-tx); }
+.va-bar--abstention .va-bar-track > span { background: var(--neutral-tx); }
+
+.va-voters { margin-top: 12px; font-size: 13px; }
+.va-voters summary { cursor: pointer; color: var(--text-muted); font-weight: 600; }
+.va-voters ul { margin: 8px 0 0; padding: 0; list-style: none; max-height: 320px; overflow-y: auto; }
+.va-voters li { display: flex; justify-content: space-between; gap: 12px; padding: 5px 0; border-bottom: 1px solid var(--card-border); }
+
+.va-row-actions { white-space: nowrap; text-align: right; }
+
+@media (max-width: 900px) {
+  .va-kpis { grid-template-columns: repeat(2, minmax(0, 1fr)); }
+  .va-res-head { flex-direction: column; }
+  .va-row-actions { text-align: left; }
+}
+
+.va-seal { display: flex; flex-wrap: wrap; align-items: center; gap: 8px 10px; margin: 8px 0 0; font-size: 13px; }
+.va-seal code { font-size: 12px; }

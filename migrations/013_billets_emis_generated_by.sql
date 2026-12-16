@@ -1,0 +1,1 @@
+ALTER TABLE billets_emis ADD COLUMN IF NOT EXISTS generated_by TEXT DEFAULT NULL;

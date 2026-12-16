@@ -1,0 +1,37 @@
+<link rel="stylesheet" href="/stylesheets/login.css?v={{buildId}}">
+<link rel="stylesheet" href="/stylesheets/register.css?v={{buildId}}">
+
+<div class="reg-page">
+  <div class="reg-colorstrip"></div>
+  <div class="reg-layout">
+    {{> auth_brand eyebrow=tr.auth.forgot_eyebrow}}
+
+    <div class="reg-form-panel">
+      <a href="/" class="reg-mobile-logo-wrap">
+        <img src="/images/logoheader3.png" alt="Gertrude Festival" class="reg-mobile-logo">
+      </a>
+
+      {{#if sent}}
+      <div class="reg-alert reg-alert--success" role="status">{{tr.auth.forgot_sent}}</div>
+      {{else}}
+      {{#if error}}<p class="login-error reg-alert" role="alert">{{error}}</p>{{/if}}
+
+      <div class="reg-card">
+        <div class="reg-card-header">
+          <h1 class="reg-card-title">{{tr.auth.forgot_title}}</h1>
+        </div>
+        <p class="reg-card-intro">{{tr.auth.forgot_intro}}</p>
+        <form class="reg-form" action="/auth/forgot" method="POST">
+          <div class="reg-field">
+            <label for="forgot-email">{{tr.auth.email_label}}</label>
+            <input type="email" id="forgot-email" name="email" placeholder="jules@email.com" required autocomplete="email" autofocus>
+          </div>
+          <button type="submit" class="reg-submit">{{tr.auth.send_link}}</button>
+        </form>
+      </div>
+      {{/if}}
+
+      <p class="reg-login-link reg-login-link--spaced"><a href="/auth/login">{{tr.auth.back_to_login}}</a></p>
+    </div>
+  </div>
+</div>

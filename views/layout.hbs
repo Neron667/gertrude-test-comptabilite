@@ -1,0 +1,367 @@
+<!DOCTYPE html>
+<html lang="{{#if panel}}fr{{else if frOnly}}fr{{else if (eq lang 'en')}}en{{else}}fr{{/if}}">
+<head>
+  <meta charset="UTF-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1.0">
+
+  <title>{{#if seo.title}}{{seo.title}}{{else}}Gertrude Festival{{/if}}</title>
+  <meta name="description" content="{{seo.description}}">
+  {{#if seo.noindex}}<meta name="robots" content="noindex, nofollow">{{/if}}
+  {{#if seo.canonical}}<link rel="canonical" href="{{seo.canonical}}">{{/if}}
+  {{#each seo.alternates}}<link rel="alternate" hreflang="{{this.hreflang}}" href="{{this.href}}">
+  {{/each}}
+
+  <meta property="og:type" content="website">
+  <meta property="og:site_name" content="Gertrude Festival">
+  <meta property="og:title" content="{{seo.title}}">
+  <meta property="og:description" content="{{seo.description}}">
+  <meta property="og:image" content="https://www.gertrudefestival.be/images/og-share.jpg">
+  <meta property="og:image:url" content="https://www.gertrudefestival.be/images/og-share.jpg">
+  <meta property="og:image:type" content="image/jpeg">
+  <meta property="og:image:width" content="1200">
+  <meta property="og:image:height" content="630">
+  <meta property="og:image:alt" content="{{seo.imageAlt}}">
+  {{#if seo.canonical}}<meta property="og:url" content="{{seo.canonical}}">{{/if}}
+  <meta property="og:locale" content="{{seo.ogLocale}}">
+  {{#if seo.ogLocaleAlt}}<meta property="og:locale:alternate" content="{{seo.ogLocaleAlt}}">{{/if}}
+
+  <meta name="twitter:card" content="summary_large_image">
+  <meta name="twitter:title" content="{{seo.title}}">
+  <meta name="twitter:description" content="{{seo.description}}">
+  <meta name="twitter:image" content="https://www.gertrudefestival.be/images/og-share.jpg">
+  <meta name="twitter:image:alt" content="{{seo.imageAlt}}">
+
+  {{{seo.jsonLd}}}
+  {{#if pageJsonLd}}{{{pageJsonLd}}}{{/if}}
+
+  <link rel="icon" type="image/png" href="/images/logoheader1-192.png">
+  <link rel="apple-touch-icon" href="/images/logoheader1-192.png">
+  <meta name="theme-color" content="#000026">
+  <link rel="preload" as="font" href="/fonts/Classica-Book.woff2" type="font/woff2" crossorigin>
+  <link rel="preload" as="font" href="/fonts/Classica-Bold.woff2" type="font/woff2" crossorigin>
+  <link rel="preconnect" href="https://fonts.googleapis.com">
+  <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
+  <link href="https://fonts.googleapis.com/css2?family=Roboto+Flex:opsz,wght@8..144,400..800&display=swap" rel="stylesheet">
+  <link rel="stylesheet" href="/stylesheets/style.css?v={{buildId}}">
+  <link rel="stylesheet" href="/stylesheets/layout.css?v={{buildId}}">
+  <link rel="stylesheet" href="/stylesheets/footer.css?v={{buildId}}">
+  <link rel="stylesheet" href="/stylesheets/toast.css?v={{buildId}}">
+  <link rel="stylesheet" href="/stylesheets/reveal.css?v={{buildId}}">
+  <script src="/javascripts/toast.js?v={{buildId}}"></script>
+  <script src="/javascripts/reveal.js?v={{buildId}}"></script>
+  <script>gfToast.mascot = '/images/LOGO_ICON-162.png';</script>
+</head>
+
+<body>
+  {{#unless hideNav}}<div class="header">
+  <header>
+    <div class="nav-center">
+      <a href="{{seo.home}}" class="nav-logo-link">
+        <img src="/images/logoheader3.png" class="logo" alt="Gertrude Festival">
+      </a>
+
+      <div class="nav-links">
+        <a class="nav-link" href="{{langPrefix}}/lineUp">{{tr.nav.lineup}}</a>
+        <a class="nav-link" href="{{langPrefix}}/billets">{{tr.nav.tickets}}</a>
+        <a class="nav-link" href="{{langPrefix}}/galerie">{{tr.nav.gallery}}</a>
+        <a class="nav-link" href="{{langPrefix}}/info">{{tr.nav.info}}</a>
+        <a class="nav-link" href="{{langPrefix}}/association">{{tr.nav.association}}</a>
+        {{#if user}}{{#if (eq user.role "admin")}}<a class="nav-link nav-link-admin" href="/admin">{{tr.nav.admin}}</a>{{/if}}{{/if}}
+        {{#if user}}{{#if (eq user.role "tresorier")}}<a class="nav-link nav-link-admin" href="/admin/finances">{{tr.nav.admin}}</a>{{/if}}{{/if}}
+        {{#if user}}{{#if (eq user.role "scanner")}}<a class="nav-link nav-link-admin" href="/check">{{tr.nav.scanner}}</a>{{/if}}{{/if}}
+      </div>
+
+      <div class="nav-auth">
+        <div class="auth-top">
+          {{#if user}}
+            <a class="nav-icon-link nav-account-link" href="/auth/account" title="{{tr.nav.account}}" aria-label="{{tr.nav.account}} — {{user.displayName}}">
+              <span class="nav-avatar" aria-hidden="true">{{#if user.avatar}}<img src="{{user.avatar}}" alt="" referrerpolicy="no-referrer">{{else}}{{user.initiale}}{{/if}}</span>
+              <span class="nav-icon-label" aria-hidden="true">{{user.displayName}}</span>
+            </a>
+            <button class="nav-icon-link nav-logout-btn" onclick="logoutAjax()" title="{{tr.nav.logout}}" aria-label="{{tr.nav.logout}}">
+              <svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true">
+                <path d="M9 21H5a2 2 0 0 1-2-2V5a2 2 0 0 1 2-2h4"/>
+                <polyline points="16 17 21 12 16 7"/>
+                <line x1="21" y1="12" x2="9" y2="12"/>
+              </svg>
+            </button>
+          {{else}}
+            <a class="nav-icon-link" href="/auth/login" title="{{tr.nav.login}}" aria-label="{{tr.nav.login}}">
+              <svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true">
+                <path d="M20 21v-2a4 4 0 0 0-4-4H8a4 4 0 0 0-4 4v2"/>
+                <circle cx="12" cy="7" r="4"/>
+              </svg>
+              <span class="nav-icon-label" aria-hidden="true">{{tr.nav.login}}</span>
+            </a>
+          {{/if}}
+        </div>
+      </div>
+    </div>
+
+    <button class="hamburger-menu" aria-label="Menu">
+      <span></span>
+      <span></span>
+      <span></span>
+    </button>
+
+  <div class="mobile-overlay" id="mobileOverlay"></div>
+
+  <nav class="mobile-menu" id="mobileMenu" aria-label="Menu principal">
+
+    <div class="mobile-menu-logo">
+      <a href="{{seo.home}}"><img src="/images/logoheader3.png" alt="Gertrude Festival"></a>
+    </div>
+
+    <div class="mobile-menu-nav">
+      <a class="mobile-nav-item" href="{{langPrefix}}/lineUp" style="--i:0">{{tr.nav.lineup}}</a>
+      <a class="mobile-nav-item" href="{{langPrefix}}/billets" style="--i:1">{{tr.nav.tickets}}</a>
+      <a class="mobile-nav-item" href="{{langPrefix}}/info" style="--i:2">{{tr.nav.info}}</a>
+      <a class="mobile-nav-item" href="{{langPrefix}}/galerie" style="--i:3">{{tr.nav.gallery}}</a>
+      <a class="mobile-nav-item" href="{{langPrefix}}/association" style="--i:4">{{tr.nav.association}}</a>
+      {{#if user}}{{#if (eq user.role "admin")}}<a class="mobile-nav-item mobile-nav-admin" href="/admin" style="--i:5">{{tr.nav.admin}}</a>{{/if}}{{/if}}
+      {{#if user}}{{#if (eq user.role "tresorier")}}<a class="mobile-nav-item mobile-nav-admin" href="/admin/finances" style="--i:5">{{tr.nav.admin}}</a>{{/if}}{{/if}}
+      {{#if user}}{{#if (eq user.role "scanner")}}<a class="mobile-nav-item mobile-nav-admin" href="/check" style="--i:5">{{tr.nav.scanner}}</a>{{/if}}{{/if}}
+      <div class="mobile-lang-switcher" style="--i:5">
+        <a href="{{seo.langSwitch.fr}}" hreflang="fr" class="lang-btn{{#if (eq lang 'fr')}} lang-btn--active{{/if}}">FR</a>
+        <span class="lang-sep">|</span>
+        <a href="{{seo.langSwitch.en}}" hreflang="en" class="lang-btn{{#if (eq lang 'en')}} lang-btn--active{{/if}}">EN</a>
+      </div>
+    </div>
+
+    <div class="mobile-menu-auth">
+      {{#if user}}
+        <a href="/auth/account" class="mobile-username mobile-username-link">{{user.displayName}}</a>
+        <button class="mobile-auth-link mobile-logout-btn" onclick="logoutAjax()">{{tr.nav.logout}}</button>
+      {{else}}
+        <a href="/auth/login" class="mobile-auth-link">{{tr.nav.login}}</a>
+        <a href="/auth/register" class="mobile-auth-register">{{tr.nav.register}}</a>
+      {{/if}}
+    </div>
+
+    <div class="mobile-menu-footer">
+      <div class="mobile-menu-socials">
+        <a href="https://www.instagram.com/gertrudefestival/" target="_blank" rel="noopener noreferrer" aria-label="Instagram Gertrude Festival">
+          <svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.6" stroke-linecap="round" stroke-linejoin="round">
+            <rect x="2" y="2" width="20" height="20" rx="5" ry="5"/><circle cx="12" cy="12" r="4.5"/><circle cx="17.5" cy="6.5" r="0.8" fill="currentColor" stroke="none"/>
+          </svg>
+        </a>
+        <a href="https://www.facebook.com/profile.php?id=61574763195554" target="_blank" rel="noopener noreferrer" aria-label="Facebook Gertrude Festival">
+          <svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 24 24" fill="currentColor">
+            <path d="M18 2h-3a5 5 0 0 0-5 5v3H7v4h3v8h4v-8h3l1-4h-4V7a1 1 0 0 1 1-1h3z"/>
+          </svg>
+        </a>
+        <a href="mailto:info@gertrudefestival.be" aria-label="Envoyer un email à Gertrude Festival">
+          <svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.6" stroke-linecap="round" stroke-linejoin="round">
+            <rect x="2" y="4" width="20" height="16" rx="2"/><polyline points="2,4 12,13 22,4"/>
+          </svg>
+        </a>
+        <a href="https://www.linkedin.com/company/gertrude-festival/" target="_blank" rel="noopener noreferrer" aria-label="LinkedIn Gertrude Festival">
+          <svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.6" stroke-linecap="round" stroke-linejoin="round">
+            <path d="M16 8a6 6 0 0 1 6 6v7h-4v-7a2 2 0 0 0-2-2 2 2 0 0 0-2 2v7h-4v-7a6 6 0 0 1 6-6z"/>
+            <rect x="2" y="9" width="4" height="12"/>
+            <circle cx="4" cy="4" r="2"/>
+          </svg>
+        </a>
+      </div>
+      <p class="mobile-menu-copy">© 2026 Gertrude Festival ASBL</p>
+    </div>
+
+  </nav>
+  </header>
+</div>{{/unless}}
+
+  {{{body}}}
+
+  {{#unless hideNav}}<footer>
+    <div class="footerr">
+      <div class="footer-sponsors">
+        <span class="footer-sponsors-label">{{tr.footer.sponsors}}</span>
+        <div class="footer-sponsors-logos">{{#each footerSponsors}}<div class="footer-sponsor-item" data-id="{{this.id}}" role="button" tabindex="0" aria-label="{{this.name}}"><img src="{{this.logo_path}}" alt="{{this.name}}" loading="lazy" decoding="async"></div>{{/each}}</div>
+      </div>
+
+      <p class="footer-q">{{tr.footer.question}} <a href="mailto:info@gertrudefestival.be">{{tr.footer.write_us}}</a></p>
+      <div class="social-links">
+        <a href="https://www.instagram.com/gertrudefestival/" target="_blank" rel="noopener noreferrer" aria-label="Instagram Gertrude Festival">
+          <svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.6" stroke-linecap="round" stroke-linejoin="round">
+            <rect x="2" y="2" width="20" height="20" rx="5" ry="5"/>
+            <circle cx="12" cy="12" r="4.5"/>
+            <circle cx="17.5" cy="6.5" r="0.8" fill="currentColor" stroke="none"/>
+          </svg>
+        </a>
+        <a href="https://www.facebook.com/profile.php?id=61574763195554" target="_blank" rel="noopener noreferrer" aria-label="Facebook Gertrude Festival">
+          <svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 24 24" fill="currentColor">
+            <path d="M18 2h-3a5 5 0 0 0-5 5v3H7v4h3v8h4v-8h3l1-4h-4V7a1 1 0 0 1 1-1h3z"/>
+          </svg>
+        </a>
+        <a href="mailto:info@gertrudefestival.be" aria-label="Envoyer un email à Gertrude Festival">
+          <svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.6" stroke-linecap="round" stroke-linejoin="round">
+            <rect x="2" y="4" width="20" height="16" rx="2"/>
+            <polyline points="2,4 12,13 22,4"/>
+          </svg>
+        </a>
+        <a href="https://www.linkedin.com/company/gertrude-festival/" target="_blank" rel="noopener noreferrer" aria-label="LinkedIn Gertrude Festival">
+          <svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.6" stroke-linecap="round" stroke-linejoin="round">
+            <path d="M16 8a6 6 0 0 1 6 6v7h-4v-7a2 2 0 0 0-2-2 2 2 0 0 0-2 2v7h-4v-7a6 6 0 0 1 6-6z"/>
+            <rect x="2" y="9" width="4" height="12"/>
+            <circle cx="4" cy="4" r="2"/>
+          </svg>
+        </a>
+      </div>
+
+      <img class="footer-logo" src="/images/logoheader3.png" alt="Gertrude Festival">
+
+      <div class="footer-lang">
+        <a href="{{seo.langSwitch.fr}}" hreflang="fr" class="lang-btn{{#if (eq lang 'fr')}} lang-btn--active{{/if}}">FR</a>
+        <span class="lang-sep">|</span>
+        <a href="{{seo.langSwitch.en}}" hreflang="en" class="lang-btn{{#if (eq lang 'en')}} lang-btn--active{{/if}}">EN</a>
+      </div>
+
+      <p class="footer-copy">{{tr.footer.rights_name}} <a href="{{langPrefix}}/association#asbl" title="{{tr.footer.asbl_title}}">ASBL</a>. {{tr.footer.rights}}</p>
+      <p class="footer-copy footer-company">{{tr.footer.company}}</p>
+    </div>
+  </footer>{{/unless}}
+
+  <div id="sponsorModal" class="sponsor-modal" role="dialog" aria-modal="true" aria-hidden="true">
+    <div class="sponsor-modal-backdrop"></div>
+    <div class="sponsor-modal-card">
+      <button class="sponsor-modal-close" aria-label="Fermer">✕</button>
+      <div class="sponsor-modal-logo-wrap">
+        <img id="sponsorModalLogo" src="" alt="">
+      </div>
+      <div class="sponsor-modal-body">
+        <div class="sponsor-modal-since" id="sponsorModalSince"></div>
+        <h2 class="sponsor-modal-name" id="sponsorModalName"></h2>
+        <p class="sponsor-modal-desc" id="sponsorModalDesc"></p>
+        <a id="sponsorModalLink" href="#" target="_blank" rel="noopener noreferrer" class="sponsor-modal-link" style="display:none">Visiter le site →</a>
+      </div>
+    </div>
+  </div>
+
+<script>
+document.addEventListener('DOMContentLoaded', async () => {
+  const modal    = document.getElementById('sponsorModal');
+  const backdrop = modal?.querySelector('.sponsor-modal-backdrop');
+  const closeBtn = modal?.querySelector('.sponsor-modal-close');
+
+  const sponsorsData = {{#if footerSponsors}}{{{safeJson footerSponsors}}}{{else}}[]{{/if}};
+  const grid = document.querySelector('.footer-sponsors-logos');
+
+  function openSponsor(id) {
+    const s = sponsorsData.find(x => x.id === id);
+    if (!s || !modal) return;
+    document.getElementById('sponsorModalLogo').src = s.logo_path;
+    document.getElementById('sponsorModalLogo').alt = s.name;
+    document.getElementById('sponsorModalName').textContent  = s.name;
+    document.getElementById('sponsorModalDesc').textContent  = s.description;
+    document.getElementById('sponsorModalSince').textContent = s.since;
+    const linkEl = document.getElementById('sponsorModalLink');
+    if (s.website_url) {
+      linkEl.href = s.website_url;
+      linkEl.style.display = 'inline-block';
+    } else {
+      linkEl.style.display = 'none';
+    }
+    modal.setAttribute('aria-hidden', 'false');
+    modal.classList.add('sponsor-modal--open');
+    document.body.style.overflow = 'hidden';
+  }
+
+  function closeSponsor() {
+    modal.classList.remove('sponsor-modal--open');
+    modal.setAttribute('aria-hidden', 'true');
+    document.body.style.overflow = '';
+  }
+
+  grid?.addEventListener('click', e => {
+    const item = e.target.closest('.footer-sponsor-item[data-id]');
+    if (item) openSponsor(parseInt(item.dataset.id));
+  });
+  grid?.addEventListener('keydown', e => {
+    const item = e.target.closest('.footer-sponsor-item[data-id]');
+    if (item && (e.key === 'Enter' || e.key === ' ')) openSponsor(parseInt(item.dataset.id));
+  });
+
+  closeBtn?.addEventListener('click', closeSponsor);
+  backdrop?.addEventListener('click', closeSponsor);
+  document.addEventListener('keydown', e => { if (e.key === 'Escape') closeSponsor(); });
+
+    const siteHeader = document.querySelector('.header');
+    if (siteHeader) {
+      const onHeaderScroll = () => siteHeader.classList.toggle('scrolled', window.scrollY > 40);
+      window.addEventListener('scroll', onHeaderScroll, { passive: true });
+      onHeaderScroll();
+    }
+
+    const hamburger = document.querySelector('.hamburger-menu');
+    const menu     = document.getElementById('mobileMenu');
+    const overlay  = document.getElementById('mobileOverlay');
+    if (!hamburger || !menu || !overlay) return;
+
+    function openMenu() {
+      menu.classList.add('active');
+      overlay.classList.add('active');
+      hamburger.classList.add('open');
+      document.body.classList.add('menu-open');
+    }
+
+    function closeMenu() {
+      menu.classList.remove('active');
+      overlay.classList.remove('active');
+      hamburger.classList.remove('open');
+      document.body.classList.remove('menu-open');
+    }
+
+    hamburger.addEventListener('click', () => {
+      menu.classList.contains('active') ? closeMenu() : openMenu();
+    });
+
+    overlay.addEventListener('click', closeMenu);
+
+    menu.querySelectorAll('a').forEach(link => {
+      link.addEventListener('click', closeMenu);
+    });
+  });
+</script>
+
+<script>
+async function logoutAjax() {
+  const btn = document.querySelector('.nav-logout-btn');
+  if (btn) btn.classList.add('nav-logout-btn--leaving');
+
+  try {
+    const res = await fetch('/auth/logout', { method: 'POST', headers: { 'X-Requested-With': 'XMLHttpRequest' } });
+    if (!res.ok) throw new Error();
+  } catch(_) {
+    if (btn) btn.classList.remove('nav-logout-btn--leaving');
+    gfToast('{{tr.auth.err_network}}', 'error', 4000);
+    return;
+  }
+
+  gfToast('{{tr.nav.logged_out}}', 'success', 2800);
+
+  const authTop = document.querySelector('.auth-top');
+  if (authTop) {
+    authTop.innerHTML = `
+      <a class="nav-icon-link" href="/auth/login" title="{{tr.nav.login}}" aria-label="{{tr.nav.login}}" style="opacity:0;transition:opacity .3s">
+        <svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round">
+          <path d="M20 21v-2a4 4 0 0 0-4-4H8a4 4 0 0 0-4 4v2"/>
+          <circle cx="12" cy="7" r="4"/>
+        </svg>
+        <span class="nav-icon-label" aria-hidden="true">{{tr.nav.login}}</span>
+      </a>`;
+    requestAnimationFrame(() => {
+      authTop.querySelector('.nav-icon-link').style.opacity = '1';
+    });
+  }
+
+  const mobileAuth = document.querySelector('.mobile-menu-auth');
+  if (mobileAuth) {
+    mobileAuth.innerHTML = `
+      <a href="/auth/login" class="mobile-auth-link">{{tr.nav.login}}</a>
+      <a href="/auth/register" class="mobile-auth-register">{{tr.nav.register}}</a>`;
+  }
+}
+</script>
+
+</body>
+</html>

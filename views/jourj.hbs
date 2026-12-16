@@ -1,0 +1,263 @@
+{{> admin_theme}}
+<link rel="stylesheet" href="/stylesheets/admin.css?v={{buildId}}">
+
+<div class="admin-layout">
+{{> admin_sidebar active="jourj"}}
+<main class="admin-main admin-main--page" id="adminMain" tabindex="-1">
+<div class="jourj-page">
+
+  <div class="jourj-header">
+    <h1 class="jourj-title">Entrées en direct <span class="online-dot"></span></h1>
+    <span id="jjStream" role="status" hidden>
+      <span class="badge badge-pending" id="jjStreamLabel">Flux interrompu</span>
+      <button type="button" class="btn btn-sm btn-secondary" id="jjStreamReload" hidden>Recharger</button>
+    </span>
+  </div>
+
+  <div class="jj-hero">
+    <div class="jj-hero-main">
+      <span class="jj-hero-num" id="jjScanned">—</span>
+      <span class="jj-hero-label">Entrées validées</span>
+    </div>
+    <div class="jj-hero-gauge">
+      <div class="jj-gauge"><div class="jj-gauge-bar" id="jjGaugeBar" style="width:0%"></div></div>
+      <span class="jj-hero-gauge-label" id="jjGaugeLabel">—</span>
+    </div>
+  </div>
+
+  <div class="admin-stats jj-stats">
+    <div class="stat-card">
+      <div class="stat-info">
+        <span class="stat-number" id="jjRemaining">—</span>
+        <span class="stat-label">Encore attendus</span>
+      </div>
+    </div>
+    <div class="stat-card">
+      <div class="stat-info">
+        <span class="stat-number" id="jjRate">—</span>
+        <span class="stat-label">Dernier quart d'heure</span>
+      </div>
+    </div>
+    <div class="stat-card" id="jjDoubleCard">
+      <div class="stat-info">
+        <span class="stat-number" id="jjDoubles">0</span>
+        <span class="stat-label">Entrées en double</span>
+      </div>
+    </div>
+  </div>
+
+  <div class="admin-charts">
+    <div class="admin-chart-card">
+      <h3>Entrées par quart d'heure (12 dernières heures)</h3>
+      <canvas id="chartScans"></canvas>
+      <p class="text-muted" id="chartScansEmpty" hidden>Aucune entrée.</p>
+    </div>
+    <div class="admin-chart-card">
+      <h3>Derniers scans <span class="online-dot"></span></h3>
+      <div class="jj-feed" id="jjFeed"><p class="text-muted">Aucun scan.</p></div>
+    </div>
+  </div>
+
+  <div class="admin-chart-card jj-types-card">
+    <h3>Par type de billet</h3>
+    <div class="jj-types" id="jjTypes"><p class="text-muted">—</p></div>
+  </div>
+
+  <div class="admin-chart-card jj-report-card">
+    <div class="jj-report-head">
+      <h3>Statistiques détaillées</h3>
+      <div class="jj-report-actions">
+        <a class="btn btn-secondary" href="/admin/export/entrees"><svg class="ic" aria-hidden="true"><use href="#i-download"/></svg> Exporter les entrées</a>
+      </div>
+    </div>
+    <div class="jj-kpis" id="jjKpis"><p class="text-muted">—</p></div>
+  </div>
+
+</div>
+</main>
+</div>
+
+<script src="/vendor/chartjs/chart.umd.js?v={{buildId}}"></script>
+<script>
+  function isDark() { return document.documentElement.getAttribute('data-theme') === 'dark'; }
+  function tickColor() { return isDark() ? 'rgba(255,255,255,0.62)' : '#646a76'; }
+
+  document.addEventListener('gf:theme-change', () => {
+    if (!chartScans) return;
+    chartScans.options.scales.x.ticks.color = tickColor();
+    chartScans.options.scales.y.ticks.color = tickColor();
+    chartScans.update();
+  });
+
+  function esc(s) {
+    return String(s == null ? '' : s).replace(/[&<>"']/g, c => ({ '&':'&amp;', '<':'&lt;', '>':'&gt;', '"':'&quot;', "'":'&#39;' }[c]));
+  }
+
+  gfToast.mascot = null;
+  const toast = (msg, type = 'success', duration = 3500) => gfToast(msg, type, duration);
+
+  let chartScans = null;
+  let _jjTotal = 0;
+
+  function hm(iso) {
+    return iso ? new Date(iso).toLocaleTimeString('fr-BE', { hour: '2-digit', minute: '2-digit' }) : '—';
+  }
+
+  const jjNum = n => Number(n).toLocaleString('fr-BE');
+  function setGauge(scanned, total) {
+    const pct = total > 0 ? Math.round(scanned / total * 100) : 0;
+    document.getElementById('jjGaugeBar').style.width = pct + '%';
+    document.getElementById('jjGaugeLabel').textContent = jjNum(scanned) + ' / ' + jjNum(total) + ' billets · ' + pct + ' %';
+  }
+
+  function jjRenderFeedRow(s) {
+    const t = new Date(s.ts).toLocaleTimeString('fr-BE', { hour: '2-digit', minute: '2-digit', second: '2-digit' });
+    const cls = s.status === 'double' ? ' jj-scan-row--double' : (s.status === 'invalid' ? ' jj-scan-row--invalid' : '');
+    const label = s.status === 'double' ? '<span class="badge badge-danger">Déjà entré</span>'
+      : (s.status === 'invalid' ? '<span class="badge badge-danger">Code inconnu</span>' : '<span class="badge badge-success">Entré</span>');
+    const nom = s.nom ? esc(s.nom) : (s.status === 'invalid' ? '<code>' + esc(s.code || '?') + '</code>' : '—');
+    const meta = [s.billet ? esc(s.billet) : null, s.scannedBy ? 'par ' + esc(s.scannedBy) : null].filter(Boolean).join(' · ');
+    return `<div class="jj-scan-row${cls}">
+      <span class="jj-scan-time">${t}</span>
+      <span>${label}</span>
+      <span class="jj-scan-nom">${nom}</span>
+      <span class="jj-scan-meta">${meta}</span>
+    </div>`;
+  }
+
+  function jjRenderTypes(types) {
+    const box = document.getElementById('jjTypes');
+    if (!types || !types.length) { box.innerHTML = '<p class="text-muted">Aucun billet émis.</p>'; return; }
+    box.innerHTML = types.map(t => {
+      const pct = t.total > 0 ? Math.round(t.scanned / t.total * 100) : 0;
+      return `<div class="jj-type-row">
+        <div class="jj-type-head">
+          <span class="jj-type-name">${esc(t.nom)}</span>
+          <span class="jj-type-count"><strong>${t.scanned}</strong> / ${t.total}</span>
+        </div>
+        <div class="jj-type-bar"><div class="jj-type-bar-fill" style="width:${pct}%"></div></div>
+      </div>`;
+    }).join('');
+  }
+
+  async function loadScanStats() {
+    try {
+      const d = await gfApi('/admin/scan-stats');
+      _jjTotal = d.total;
+
+      document.getElementById('jjScanned').textContent = jjNum(d.scanned);
+      document.getElementById('jjRemaining').textContent = jjNum(d.remaining);
+      document.getElementById('jjDoubles').textContent = d.doubles;
+      document.getElementById('jjDoubleCard').classList.toggle('stat-card--alert', d.doubles > 0);
+      document.getElementById('jjRate').textContent = d.slots.length ? d.slots[d.slots.length - 1].total : 0;
+      setGauge(d.scanned, d.total);
+      jjRenderTypes(d.byType);
+
+      jjToggleEmpty('chartScans', !d.slots.length);
+      const labels = d.slots.length ? d.slots.map(s => s.slot) : ['—'];
+      const data = d.slots.length ? d.slots.map(s => s.total) : [0];
+      if (!chartScans) {
+        chartScans = new Chart(document.getElementById('chartScans'), {
+          type: 'bar',
+          data: { labels, datasets: [{ label: 'Entrées', data, backgroundColor: '#2AC255', borderRadius: 4 }] },
+          options: {
+            responsive: true,
+            plugins: { legend: { display: false } },
+            scales: {
+              x: { ticks: { color: tickColor(), font: { family: 'Roboto Flex' } }, grid: { display: false } },
+              y: { beginAtZero: true, ticks: { precision: 0, color: tickColor(), font: { family: 'Roboto Flex' } } }
+            }
+          }
+        });
+      } else {
+        chartScans.data.labels = labels;
+        chartScans.data.datasets[0].data = data;
+        chartScans.update();
+      }
+
+      const feed = document.getElementById('jjFeed');
+      feed.innerHTML = d.recent.length ? d.recent.map(jjRenderFeedRow).join('') : '<p class="text-muted">Aucun scan.</p>';
+    } catch {}
+  }
+  function jjToggleEmpty(id, empty) {
+    (document.getElementById(id).closest('.jj-chart-box') || document.getElementById(id)).style.display = empty ? 'none' : '';
+    document.getElementById(id + 'Empty').hidden = !empty;
+  }
+  async function loadReport() {
+    try {
+      const d = await gfApi('/admin/scan-stats/report');
+
+      const kpis = [
+        ['Taux de présence', d.tauxPresence + ' %'],
+        ['Absents', jjNum(d.restants)],
+        ['Première arrivée', hm(d.premiereArrivee)],
+        ['Pic d\'affluence', d.pic && d.pic.slot ? d.pic.slot + ' · ' + d.pic.total : '—'],
+        ['Heure médiane', hm(d.medianeArrivee)],
+        ['Dernière arrivée', hm(d.derniereArrivee)],
+        ['Revenu net', d.revenuTotal.toLocaleString('fr-BE', { minimumFractionDigits: 2, maximumFractionDigits: 2 }) + ' €'],
+        ['Sans compte / avec compte', d.guests + ' / ' + d.comptes]
+      ];
+      document.getElementById('jjKpis').innerHTML = kpis.map(([l, v]) =>
+        `<div class="jj-kpi"><span class="jj-kpi-val">${esc(String(v))}</span><span class="jj-kpi-lbl">${esc(l)}</span></div>`
+      ).join('');
+
+    } catch {}
+  }
+
+  loadScanStats();
+  loadReport();
+  setInterval(() => { if (!document.hidden) { loadScanStats(); loadReport(); } }, 30000);
+
+  function handleScanLive(s) {
+    const feed = document.getElementById('jjFeed');
+    const empty = feed.querySelector('p.text-muted');
+    if (empty) empty.remove();
+    feed.insertAdjacentHTML('afterbegin', jjRenderFeedRow(s));
+    while (feed.children.length > 30) feed.lastElementChild.remove();
+
+    if (s.status === 'ok') {
+      const sc = document.getElementById('jjScanned');
+      const rem = document.getElementById('jjRemaining');
+      const scanned = parseInt(sc.textContent.replace(/\D/g, '') || 0, 10) + 1;
+      sc.textContent = jjNum(scanned);
+      if (rem.textContent !== '—') rem.textContent = jjNum(Math.max(0, parseInt(rem.textContent.replace(/\D/g, ''), 10) - 1));
+      const rate = document.getElementById('jjRate');
+      rate.textContent = parseInt(rate.textContent || 0) + 1;
+      if (_jjTotal > 0) setGauge(scanned, _jjTotal);
+    } else if (s.status === 'double') {
+      const dc = document.getElementById('jjDoubles');
+      dc.textContent = parseInt(dc.textContent || 0) + 1;
+      document.getElementById('jjDoubleCard').classList.add('stat-card--alert');
+      toast((s.nom || 'Billet') + ' : déjà entré' +
+        (s.firstScan ? ' à ' + new Date(s.firstScan).toLocaleTimeString('fr-BE', { hour: '2-digit', minute: '2-digit' }) : '') + '.', 'warning', 8000);
+    }
+  }
+
+  const evtSource = new EventSource('/admin/threat-stream');
+  evtSource.onmessage = (e) => {
+    try {
+      const d = JSON.parse(e.data);
+      if (d.type === 'scan_live') handleScanLive(d.entry);
+    } catch {}
+  };
+
+  const jjStream = document.getElementById('jjStream');
+  const jjStreamReload = document.getElementById('jjStreamReload');
+  let jjStreamDown = false;
+  const setLiveDots = on => document.querySelectorAll('.online-dot').forEach(dot => { dot.style.display = on ? '' : 'none'; });
+  jjStreamReload.addEventListener('click', () => location.reload());
+  evtSource.onopen = () => {
+    jjStream.hidden = true;
+    setLiveDots(true);
+    if (jjStreamDown) { loadScanStats(); loadReport(); }
+    jjStreamDown = false;
+  };
+  evtSource.onerror = () => {
+    const closed = evtSource.readyState === EventSource.CLOSED;
+    jjStreamDown = true;
+    document.getElementById('jjStreamLabel').textContent = closed ? 'Flux interrompu' : 'Flux interrompu, reconnexion en cours';
+    jjStreamReload.hidden = !closed;
+    jjStream.hidden = false;
+    setLiveDots(false);
+  };
+</script>

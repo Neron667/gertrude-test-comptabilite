@@ -1,0 +1,70 @@
+// Démarrage de la copie de TEST du site (jamais en production).
+// 1. Crée les toutes premières tables, absentes des migrations du dépôt, sur une base vide.
+// 2. Lance le site normalement (app.js applique ensuite toutes ses migrations).
+// 3. Crée ou met à jour le compte administrateur de test défini dans les variables
+//    DEMO_ADMIN_USER, DEMO_ADMIN_PASSWORD et DEMO_ADMIN_EMAIL.
+require('dotenv').config();
+const fs = require('fs');
+const path = require('path');
+const { Client } = require('pg');
+const bcrypt = require('bcrypt');
+
+const root = path.join(__dirname, '..');
+
+// Le module Stripe refuse de se charger sans clé : une fausse clé suffit, aucun paiement n'est possible.
+if (!process.env.STRIPE_SECRET_KEY) process.env.STRIPE_SECRET_KEY = 'sk_test_demo_sans_paiement';
+const connection = () => (process.env.DB_URL
+  ? { connectionString: process.env.DB_URL, ssl: process.env.DB_SSL === 'false' ? false : { rejectUnauthorized: false } }
+  : { user: process.env.DB_USER, host: process.env.DB_HOST, database: process.env.DB_NAME, password: process.env.DB_PASSWORD, port: process.env.DB_PORT });
+
+async function withClient(task) {
+  const client = new Client(connection());
+  await client.connect();
+  try { return await task(client); } finally { await client.end(); }
+}
+
+async function prepareBase() {
+  await withClient(async client => {
+    await client.query(fs.readFileSync(path.join(__dirname, 'base.sql'), 'utf8'));
+    for (const f of ['004_add_photo_gallery_to_billets.sql', '005_artistes_nom_nullable.sql', '006_users_newsletter.sql', '007_promo_codes.sql', '008_billets_emis_guest.sql']) {
+      await client.query(fs.readFileSync(path.join(root, 'migrations', f), 'utf8'));
+    }
+  });
+  console.log('🧪 Démo : tables de départ prêtes');
+}
+
+// Les migrations du site tournent après le démarrage : on attend la dernière avant de créer le compte.
+async function ensureAdmin() {
+  const username = (process.env.DEMO_ADMIN_USER || '').trim();
+  const password = process.env.DEMO_ADMIN_PASSWORD || '';
+  if (!username || password.length < 8) {
+    console.warn('🧪 Démo : définir DEMO_ADMIN_USER et DEMO_ADMIN_PASSWORD (8 caractères minimum) pour créer le compte de test.');
+    return;
+  }
+  for (let attempt = 0; attempt < 60; attempt++) {
+    const ready = await withClient(c => c.query(
+      `SELECT to_regclass('compta_historique') IS NOT NULL AS compta,
+              EXISTS (SELECT 1 FROM information_schema.columns WHERE table_name = 'users' AND column_name = 'email_verified') AS verified`
+    )).then(r => r.rows[0]).catch(() => ({}));
+    if (ready.compta && ready.verified) break;
+    await new Promise(resolve => setTimeout(resolve, 3000));
+  }
+  const hash = await bcrypt.hash(password, 12);
+  const email = (process.env.DEMO_ADMIN_EMAIL || `${username}@demo.invalid`).trim();
+  await withClient(c => c.query(
+    `INSERT INTO users (username, password, email, full_name, role, email_verified)
+     VALUES ($1, $2, $3, $1, 'admin', true)
+     ON CONFLICT (username) DO UPDATE SET password = EXCLUDED.password, email = EXCLUDED.email, role = 'admin', email_verified = true`,
+    [username, hash, email]
+  ));
+  console.log(`🧪 Démo : compte administrateur « ${username} » prêt. Connexion sur /auth/login puis /admin/comptabilite`);
+}
+
+(async () => {
+  await prepareBase();
+  require(path.join(root, 'app.js'));
+  ensureAdmin().catch(err => console.error('🧪 Démo : création du compte impossible —', err.message));
+})().catch(err => {
+  console.error('🧪 Démo : démarrage impossible —', err);
+  process.exit(1);
+});

@@ -1,0 +1,120 @@
+{{> admin_theme}}
+<link rel="stylesheet" href="/stylesheets/admin.css?v={{buildId}}">
+
+<div class="admin-layout">
+  {{> admin_sidebar active="finances"}}
+  <main class="admin-main" id="adminMain" tabindex="-1">
+    <header class="page-head">
+      <div>
+        <h1 class="admin-section-title">Finances</h1>
+        <p class="page-sub">{{panel.edition.nom}} · Frais Stripe non déduits</p>
+      </div>
+      <div class="page-actions">
+        <a class="btn btn-secondary" href="/admin/depenses">Dépenses</a>
+        <a class="btn btn-secondary" href="/admin/finances/export"><svg class="ic" aria-hidden="true"><use href="#i-download"/></svg> Ventes CSV</a>
+        <a class="btn btn-primary" href="/admin/finances/bilan"><svg class="ic" aria-hidden="true"><use href="#i-download"/></svg> Bilan Excel</a>
+      </div>
+    </header>
+
+    <div class="kpi-grid">
+      <div class="kpi kpi--main">
+        <span class="kpi-label">Solde réalisé</span>
+        <span class="kpi-value">{{bilan.solde.realiseFmt}} €</span>
+        <span class="kpi-note">Argent reçu moins notes de frais remboursées</span>
+      </div>
+      <div class="kpi">
+        <span class="kpi-label">Solde prévisionnel</span>
+        <span class="kpi-value">{{bilan.solde.previsionFmt}} €</span>
+        <span class="kpi-note">Avec les montants à venir</span>
+      </div>
+      <div class="kpi">
+        <span class="kpi-label">Recettes réalisées</span>
+        <span class="kpi-value">{{bilan.recettes.realiseFmt}} €</span>
+      </div>
+      <div class="kpi">
+        <span class="kpi-label">Notes de frais remboursées</span>
+        <span class="kpi-value">{{bilan.depensesRembourseesFmt}} €</span>
+      </div>
+    </div>
+
+    <h2 class="section-subtitle">Compte de résultat</h2>
+    <div class="admin-table-card">
+      <table class="admin-table fin-table fin-bilan">
+        <thead><tr><th scope="col">Poste</th><th scope="col">Réalisé</th><th scope="col">À venir</th><th scope="col">Prévision</th></tr></thead>
+        <tbody>
+          <tr>
+            <td>Billetterie<br><span class="text-muted">Net des remboursements</span></td>
+            <td>{{bilan.billetterie.realiseFmt}} €</td><td class="text-muted">—</td><td>{{bilan.billetterie.previsionFmt}} €</td>
+          </tr>
+          <tr>
+            <td>Sponsors<br><span class="text-muted">{{bilan.compteurs.sponsorsPayes}} payé{{#if (gt bilan.compteurs.sponsorsPayes 1)}}s{{/if}}, {{bilan.compteurs.sponsorsAccord}} accord{{#if (gt bilan.compteurs.sponsorsAccord 1)}}s{{/if}} à encaisser{{#if bilan.compteurs.sponsorsSansMontant}}, {{bilan.compteurs.sponsorsSansMontant}} sans montant{{/if}}</span></td>
+            <td>{{bilan.sponsors.realiseFmt}} €</td><td>{{bilan.sponsors.aVenirFmt}} €</td><td>{{bilan.sponsors.previsionFmt}} €</td>
+          </tr>
+          <tr>
+            <td>Demandes de paiement<br><span class="text-muted">{{bilan.compteurs.paiementsRecus}} reçue{{#if (gt bilan.compteurs.paiementsRecus 1)}}s{{/if}}, {{bilan.compteurs.paiementsAttendus}} à recevoir</span></td>
+            <td>{{bilan.paiements.realiseFmt}} €</td><td>{{bilan.paiements.aVenirFmt}} €</td><td>{{bilan.paiements.previsionFmt}} €</td>
+          </tr>
+          <tr class="fin-total">
+            <td>Total des recettes</td>
+            <td>{{bilan.recettes.realiseFmt}} €</td><td>{{bilan.recettes.aVenirFmt}} €</td><td>{{bilan.recettes.previsionFmt}} €</td>
+          </tr>
+          <tr>
+            <td>Notes de frais<br><span class="text-muted">{{bilan.compteurs.depensesRemboursees}} remboursée{{#if (gt bilan.compteurs.depensesRemboursees 1)}}s{{/if}}, {{bilan.compteurs.depensesARembourser}} à rembourser</span></td>
+            <td>{{bilan.depenses.realiseFmt}} €</td><td>{{bilan.depenses.aVenirFmt}} €</td><td>{{bilan.depenses.previsionFmt}} €</td>
+          </tr>
+          <tr class="fin-total">
+            <td>Solde</td>
+            <td{{#if bilan.solde.negatif}} class="fin-negative"{{/if}}>{{bilan.solde.realiseFmt}} €</td><td>{{bilan.solde.aVenirFmt}} €</td><td{{#if bilan.solde.previsionNegative}} class="fin-negative"{{/if}}>{{bilan.solde.previsionFmt}} €</td>
+          </tr>
+        </tbody>
+      </table>
+    </div>
+    <p class="page-sub fin-note">Seules les notes de frais déclarées sur le site figurent dans les dépenses.</p>
+
+    <h2 class="section-subtitle">Billetterie</h2>
+    <div class="kpi-grid">
+      <div class="kpi kpi--main">
+        <span class="kpi-label">Revenu net</span>
+        <span class="kpi-value">{{netFmt}} €</span>
+        <span class="kpi-note">{{commandesFmt}} commande{{#if (gt commandes 1)}}s{{/if}} · {{billetsFmt}} billet{{#if (gt billets 1)}}s{{/if}} payant{{#if (gt billets 1)}}s{{/if}}</span>
+      </div>
+      <div class="kpi">
+        <span class="kpi-label">Encaissé</span>
+        <span class="kpi-value">{{brutFmt}} €</span>
+      </div>
+      <div class="kpi">
+        <span class="kpi-label">Remboursé</span>
+        <span class="kpi-value">{{rembourseFmt}} €</span>
+        <span class="kpi-note">{{rembourses}} billet{{#if (gt rembourses 1)}}s{{/if}}</span>
+      </div>
+    </div>
+
+    <h2 class="section-subtitle">Par type de billet</h2>
+    <div class="admin-table-card">
+      <table class="admin-table admin-table--cards fin-table">
+        <thead><tr><th scope="col">Type</th><th scope="col">Payants</th><th scope="col">Offerts</th><th scope="col">Encaissé</th><th scope="col">Remboursé</th><th scope="col">Net</th></tr></thead>
+        <tbody>
+          {{#each parType}}
+          <tr><td data-label="Type"><strong>{{this.nom}}</strong></td><td data-label="Payants">{{this.billets}}</td><td data-label="Offerts">{{this.offerts}}</td><td data-label="Encaissé">{{this.brutFmt}} €</td><td data-label="Remboursé">{{this.rembourseFmt}} €</td><td data-label="Net"><strong>{{this.netFmt}} €</strong></td></tr>
+          {{else}}
+          <tr><td colspan="6" class="text-center text-muted">Aucune vente pour cette édition.</td></tr>
+          {{/each}}
+        </tbody>
+      </table>
+    </div>
+
+    <h2 class="section-subtitle">Par code promo</h2>
+    <div class="admin-table-card">
+      <table class="admin-table admin-table--cards fin-table">
+        <thead><tr><th scope="col">Code</th><th scope="col">Billets</th><th scope="col">Encaissé</th><th scope="col">Remise accordée</th></tr></thead>
+        <tbody>
+          {{#each parPromo}}
+          <tr><td data-label="Code"><code class="code-unique">{{this.code}}</code></td><td data-label="Billets">{{this.billets}}</td><td data-label="Encaissé">{{this.encaisseFmt}} €</td><td data-label="Remise accordée">{{this.remiseFmt}} €</td></tr>
+          {{else}}
+          <tr><td colspan="4" class="text-center text-muted">Aucune vente avec code promo.</td></tr>
+          {{/each}}
+        </tbody>
+      </table>
+    </div>
+  </main>
+</div>

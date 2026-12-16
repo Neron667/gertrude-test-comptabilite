@@ -1,0 +1,19 @@
+<div class="admin-field"><label class="admin-label" for="dpObjet">Objet</label><input class="admin-input" id="dpObjet" name="objet" type="text" maxlength="200" value="{{objet}}" required></div>
+<div class="dp-grid">
+  <div class="admin-field"><label class="admin-label" for="dpFournisseur">Fournisseur</label><input class="admin-input" id="dpFournisseur" name="fournisseur" type="text" maxlength="200" value="{{fournisseur}}" required></div>
+  <div class="admin-field">
+    <label class="admin-label" for="dpCategorie">Catégorie</label>
+    <select class="admin-input admin-input--select" id="dpCategorie" name="categorie"></select>
+  </div>
+  <div class="admin-field"><label class="admin-label" for="dpMontant">Montant (€)</label><input class="admin-input" id="dpMontant" name="montant" type="text" inputmode="decimal" maxlength="12" value="{{montant}}" required></div>
+  <div class="admin-field"><label class="admin-label" for="dpDate">Date de la dépense</label><input class="admin-input" id="dpDate" name="date_depense" type="date" max="{{today}}" value="{{date}}" required></div>
+  <div class="admin-field"><label class="admin-label" for="dpTitulaire">Titulaire du compte</label><input class="admin-input" id="dpTitulaire" name="titulaire" type="text" maxlength="200" value="{{titulaire}}" required></div>
+  <div class="admin-field"><label class="admin-label" for="dpIban">IBAN</label><input class="admin-input" id="dpIban" name="iban" type="text" maxlength="50" autocomplete="off" value="{{iban}}" required></div>
+</div>
+<label class="dp-save-iban"><input type="checkbox" name="enregistrer_iban"> Enregistrer cet IBAN sur mon compte</label>
+<div class="admin-field">
+  <span class="admin-label">Justificatif <span class="admin-label-opt">({{#if hasFile}}remplacer{{else}}optionnel{{/if}})</span></span>
+  <input id="dpFichier" name="justificatif" type="file" accept="application/pdf,image/jpeg,image/png,image/webp,.pdf" aria-label="Justificatif" data-filefield="PDF, JPG, PNG ou WebP (10 Mo max.)">
+</div>
+<div class="admin-field"><label class="admin-label" for="dpNote">Note <span class="admin-label-opt">(optionnel)</span></label><textarea class="admin-input" id="dpNote" name="note" rows="2" maxlength="2000">{{note}}</textarea></div>
+<p class="gf-modal-err" id="dpError" role="alert"></p>

@@ -1,0 +1,31 @@
+/* Module d'apparition au scroll — partagé par toutes les pages publiques.
+   Les éléments .reveal / .reveal-left démarrent masqués puis se révèlent
+   quand reveal.js leur ajoute .visible. Le délai d'enchaînement se règle
+   par variable CSS --delay sur l'élément. */
+.reveal {
+  opacity: 0;
+  transform: translateY(28px);
+  transition: opacity 0.6s ease, transform 0.6s ease;
+}
+
+.reveal-left {
+  opacity: 0;
+  transform: translateX(-32px);
+  transition: opacity 0.7s ease, transform 0.7s ease;
+}
+
+.reveal.visible,
+.reveal-left.visible {
+  opacity: 1;
+  transform: none;
+}
+
+/* Mouvement réduit : contenu visible d'emblée, sans transition */
+@media (prefers-reduced-motion: reduce) {
+  .reveal,
+  .reveal-left {
+    opacity: 1;
+    transform: none;
+    transition: none;
+  }
+}

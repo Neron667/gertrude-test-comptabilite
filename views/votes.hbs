@@ -1,0 +1,43 @@
+{{> admin_theme}}
+<link rel="stylesheet" href="/stylesheets/admin.css?v={{buildId}}">
+<link rel="stylesheet" href="/stylesheets/votes-admin.css?v={{buildId}}">
+
+<div class="admin-layout">
+{{> admin_sidebar active="votes"}}
+<main class="admin-main admin-main--page" id="adminMain" tabindex="-1">
+<div class="jourj-page">
+  <div class="jourj-header">
+    <div>
+      <h1 class="jourj-title">Votes</h1>
+      <p class="page-sub">Assemblées générales, procurations et résolutions.</p>
+    </div>
+    <button type="button" class="btn btn-primary" id="vaNew">Nouvelle assemblée</button>
+  </div>
+
+  {{#if assemblees.length}}
+  <div class="admin-table-card">
+    <table class="admin-table admin-table--cards">
+      <thead><tr><th scope="col">Assemblée</th><th scope="col">Date</th><th scope="col">Membres</th><th scope="col">Résolutions</th><th scope="col">Statut</th></tr></thead>
+      <tbody>
+        {{#each assemblees}}
+        <tr>
+          <td data-label="Assemblée"><a class="va-link" href="/admin/votes/{{this.id}}"><strong>{{this.titre}}</strong></a>{{#if this.lieu}}<br><span class="text-muted">{{this.lieu}}</span>{{/if}}</td>
+          <td data-label="Date" class="nowrap">{{this.date}}</td>
+          <td data-label="Membres" class="nowrap">{{this.membres}}</td>
+          <td data-label="Résolutions" class="nowrap">{{this.resolutions}}</td>
+          <td data-label="Statut"><span class="badge {{this.statutBadge}}">{{this.statutLabel}}</span></td>
+        </tr>
+        {{/each}}
+      </tbody>
+    </table>
+  </div>
+  {{else}}
+    <div class="empty-state">Aucune assemblée.</div>
+  {{/if}}
+</div>
+</main>
+</div>
+
+{{> vote_assemblee_modal max=10}}
+
+<script src="/javascripts/votes-admin.js?v={{buildId}}"></script>

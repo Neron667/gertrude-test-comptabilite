@@ -1,0 +1,16 @@
+<link rel="stylesheet" href="/stylesheets/panic.css?v={{buildId}}">
+
+<main class="panic-page">
+  <div class="panic-card">
+    <img src="/images/logoheader3.png" alt="Gertrude Festival" class="panic-logo">
+    <h1 class="panic-title">Panel verrouillé</h1>
+    <p class="panic-desc">Le panel, le scanner, les liens de signature et le flux d'agenda sont suspendus. Le site public et la billetterie restent en ligne.</p>
+
+    <form method="POST" action="/panic/unlock" class="panic-form">
+      <label class="panic-label" for="panicKey">Clé de déverrouillage</label>
+      <input type="password" id="panicKey" name="key" class="panic-input" autocomplete="off" required autofocus>
+      {{#if error}}<p class="panic-error" role="alert">{{error}}</p>{{/if}}
+      <button type="submit" class="panic-btn">Déverrouiller</button>
+    </form>
+  </div>
+</main>

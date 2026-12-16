@@ -1,0 +1,1 @@
+ALTER TABLE email_campagnes ADD COLUMN IF NOT EXISTS contenu JSONB;

@@ -1,0 +1,247 @@
+<link rel="stylesheet" href="/stylesheets/login.css?v={{buildId}}">
+<link rel="stylesheet" href="/stylesheets/register.css?v={{buildId}}">
+<link rel="stylesheet" href="/stylesheets/account.css?v={{buildId}}">
+
+<div class="reg-page">
+  <div class="reg-colorstrip"></div>
+  <div class="reg-layout">
+    {{> auth_brand eyebrow=tr.auth.account_eyebrow}}
+
+    <div class="reg-form-panel">
+      <a href="/" class="reg-mobile-logo-wrap">
+        <img src="/images/logoheader3.png" alt="Gertrude Festival" class="reg-mobile-logo">
+      </a>
+
+      <div class="acc-identity">
+        <span class="acc-avatar" aria-hidden="true">{{#if user.avatar}}<img src="{{user.avatar}}" alt="" referrerpolicy="no-referrer">{{else}}{{user.initiale}}{{/if}}</span>
+        <div class="acc-identity-text">
+          <p class="acc-identity-name">{{user.displayName}}</p>
+          <p class="acc-identity-email">@{{account.username}} · {{account.email}}</p>
+        </div>
+      </div>
+
+      <div class="acc-shortcuts">
+        {{#if teamLink}}<a class="acc-shortcut" href="{{teamLink.href}}">{{teamLink.label}}</a>{{/if}}
+        <form action="/auth/logout" method="POST"><button type="submit" class="acc-shortcut">{{tr.auth.account_logout}}</button></form>
+      </div>
+
+      {{#if success}}<p class="reg-alert reg-alert--success" role="status">{{success}}</p>{{/if}}
+      {{#if error}}<p class="reg-alert login-error" role="alert">{{error}}</p>{{/if}}
+
+      <div class="reg-card">
+        <div class="reg-card-header"><h2 class="reg-card-title">{{tr.auth.account_profile}}</h2></div>
+        <form class="reg-form" action="/auth/account/profile" method="POST" data-check-required>
+          <div class="reg-field">
+            <label for="acc-name">{{tr.auth.account_fullname}}</label>
+            <input type="text" id="acc-name" name="full_name" value="{{account.full_name}}" required maxlength="100" autocomplete="name">
+          </div>
+          <div class="reg-field">
+            <label for="acc-phone">{{tr.auth.account_phone}}</label>
+            <input type="tel" id="acc-phone" name="phone" value="{{account.phone}}" maxlength="30" autocomplete="tel">
+          </div>
+          <button type="submit" class="reg-submit">{{tr.auth.account_save}}</button>
+        </form>
+      </div>
+
+      <div class="reg-card">
+        <div class="reg-card-header"><h2 class="reg-card-title">{{tr.auth.account_email_title}}</h2></div>
+        <p class="reg-card-intro">{{tr.auth.account_email_note}}</p>
+        <form class="reg-form" action="/auth/account/email" method="POST" data-check-required>
+          <div class="reg-field">
+            <label for="acc-email">{{tr.auth.account_email_new}}</label>
+            <input type="email" id="acc-email" name="email" placeholder="{{account.email}}" required maxlength="255" autocomplete="email">
+          </div>
+          {{#if account.has_password}}
+          <div class="reg-field">
+            <label for="acc-email-password">{{tr.auth.account_password_current}}</label>
+            <input type="password" id="acc-email-password" name="password" placeholder="••••••••" required autocomplete="current-password">
+          </div>
+          {{/if}}
+          <button type="submit" class="reg-submit">{{tr.auth.account_email_btn}}</button>
+        </form>
+      </div>
+
+      {{#if googleOnly}}
+      <div class="reg-card">
+        <div class="reg-card-header"><h2 class="reg-card-title">{{tr.auth.account_google_title}}</h2></div>
+        <p class="acc-google-line">{{> google_icon}}<span>{{tr.auth.account_google_only}}</span></p>
+      </div>
+      {{else}}
+      <div class="reg-card">
+        <div class="reg-card-header"><h2 class="reg-card-title">{{tr.auth.account_password_title}}</h2></div>
+        <form class="reg-form" action="/auth/account/password" method="POST" data-check-required>
+          <div class="reg-field">
+            <label for="pw-current">{{tr.auth.account_password_current}}</label>
+            <div class="reg-password-wrap">
+              <input type="password" id="pw-current" name="current" placeholder="••••••••" required autocomplete="current-password">
+              <button type="button" class="reg-eye" data-password-toggle="pw-current" aria-label="{{tr.auth.show_password}}" tabindex="-1"></button>
+            </div>
+          </div>
+          <div class="reg-field">
+            <label for="pw-new">{{tr.auth.reset_new}}</label>
+            <div class="reg-password-wrap">
+              <input type="password" id="pw-new" name="newPassword" placeholder="••••••••" required autocomplete="new-password" minlength="8">
+              <button type="button" class="reg-eye" data-password-toggle="pw-new" aria-label="{{tr.auth.show_password}}" tabindex="-1"></button>
+            </div>
+          </div>
+          <div class="pwd-rules" data-password-rules="pw-new">
+            <span class="pwd-rule" data-rule="len">{{tr.auth.rule_len}}</span>
+            <span class="pwd-rule" data-rule="upper">{{tr.auth.rule_upper}}</span>
+            <span class="pwd-rule" data-rule="digit">{{tr.auth.rule_digit}}</span>
+          </div>
+          <div class="reg-field">
+            <label for="pw-confirm">{{tr.auth.account_password_confirm}}</label>
+            <input type="password" id="pw-confirm" name="confirm" placeholder="••••••••" required autocomplete="new-password" data-password-match="pw-new">
+          </div>
+          <button type="submit" class="reg-submit">{{tr.auth.account_update}}</button>
+        </form>
+        {{#if account.google}}<p class="acc-google-line acc-google-line--below">{{> google_icon}}<span>{{tr.auth.account_google_linked}}</span></p>{{/if}}
+      </div>
+      {{/if}}
+
+      <div class="reg-card" id="twoFactor">
+        <div class="reg-card-header"><h2 class="reg-card-title">{{tr.auth.tfa_card_title}}</h2></div>
+        <p class="acc-tfa-error" id="tfaError" role="alert"></p>
+        {{#if account.totp_enabled}}
+        <p class="reg-card-intro"><span class="acc-badge">{{tr.auth.tfa_on}}</span> {{account.recovery}} {{tr.auth.tfa_recovery_left}}</p>
+        <p class="reg-card-intro">{{tr.auth.tfa_disable_note}}</p>
+        <form class="reg-form" id="tfaDisable">
+          <div class="reg-field">
+            <label for="tfaDisableCode">{{tr.auth.tfa_code}}</label>
+            <input id="tfaDisableCode" type="text" inputmode="numeric" pattern="[0-9 ]*" maxlength="7" autocomplete="one-time-code" required>
+          </div>
+          {{#if account.has_password}}
+          <div class="reg-field">
+            <label for="tfaDisablePassword">{{tr.auth.account_password_current}}</label>
+            <input id="tfaDisablePassword" type="password" placeholder="••••••••" autocomplete="current-password" required>
+          </div>
+          {{/if}}
+          <button type="submit" class="acc-danger-btn">{{tr.auth.tfa_disable}}</button>
+        </form>
+        {{else}}
+        <p class="reg-card-intro">{{tr.auth.tfa_card_intro}}</p>
+        <button type="button" class="reg-submit" id="tfaStart">{{tr.auth.tfa_enable}}</button>
+        <div id="tfaSetup" hidden>
+          <div class="acc-tfa-qr">
+            <img id="tfaQr" alt="QR code" width="180" height="180">
+            <div>
+              <p class="reg-card-intro">{{tr.auth.tfa_scan}}</p>
+              <p class="acc-tfa-secret" id="tfaSecret"></p>
+            </div>
+          </div>
+          <form class="reg-form" id="tfaConfirm">
+            <div class="reg-field">
+              <label for="tfaCode">{{tr.auth.tfa_app_code}}</label>
+              <input id="tfaCode" type="text" inputmode="numeric" pattern="[0-9 ]*" maxlength="7" autocomplete="one-time-code" required>
+            </div>
+            <button type="submit" class="reg-submit">{{tr.auth.tfa_confirm}}</button>
+          </form>
+        </div>
+        {{/if}}
+        <div id="tfaCodes" hidden>
+          <p class="reg-card-intro"><strong>{{tr.auth.tfa_codes_title}}</strong> — {{tr.auth.tfa_codes_note}}</p>
+          <div class="acc-tfa-codes" id="tfaCodesList"></div>
+          <a class="reg-submit acc-tfa-done" href="/auth/account">{{tr.auth.tfa_done}}</a>
+        </div>
+      </div>
+
+      <div class="reg-card">
+        <div class="reg-card-header"><h2 class="reg-card-title">{{tr.auth.newsletter_title}}</h2></div>
+        <form class="reg-form" action="/auth/account/newsletter" method="POST">
+          <label class="reg-cgv reg-cgv--newsletter">
+            <input type="checkbox" name="newsletter"{{#if account.newsletter}} checked{{/if}}>
+            <span>{{tr.auth.newsletter_label}}</span>
+          </label>
+          <button type="submit" class="reg-submit">{{tr.auth.newsletter_save}}</button>
+        </form>
+      </div>
+
+      <div class="reg-card acc-danger-card">
+        <div class="reg-card-header"><h2 class="reg-card-title acc-danger-title">{{tr.auth.account_delete_title}}</h2></div>
+        <p class="acc-danger-notice">{{tr.auth.account_delete_note}}</p>
+        <button type="button" class="acc-danger-btn" id="deleteToggle" aria-expanded="{{#if deleteOpen}}true{{else}}false{{/if}}" aria-controls="deleteSection">{{tr.auth.account_delete_open}}</button>
+        <div id="deleteSection"{{#unless deleteOpen}} class="acc-hidden"{{/unless}}>
+          <form class="reg-form acc-delete-form" action="/auth/account/delete" method="POST" data-check-required>
+            {{#if account.has_password}}
+            <div class="reg-field">
+              <label for="del-password">{{tr.auth.account_delete_password}}</label>
+              <input type="password" id="del-password" name="password" placeholder="••••••••" required autocomplete="current-password">
+            </div>
+            {{/if}}
+            <label class="acc-delete-check" data-shake-target>
+              <input type="checkbox" name="confirm_delete" required>
+              <span>{{tr.auth.account_delete_check}}</span>
+            </label>
+            <button type="submit" class="acc-danger-confirm-btn">{{tr.auth.account_delete_btn}}</button>
+          </form>
+        </div>
+      </div>
+
+    </div>
+  </div>
+</div>
+
+<script src="/javascripts/password-field.js?v={{buildId}}" defer></script>
+<script>
+  (function () {
+    const T = {{{safeJson tr.auth}}};
+    const byId = id => document.getElementById(id);
+    const errorBox = byId('tfaError');
+
+    async function post(url, body) {
+      errorBox.textContent = '';
+      try {
+        const res = await fetch(url, { method: 'POST', headers: { 'Content-Type': 'application/json', Accept: 'application/json' }, body: JSON.stringify(body || {}) });
+        const data = await res.json().catch(() => ({}));
+        if (!res.ok || data.error) throw new Error(data.error || T.err_server);
+        return data;
+      } catch (err) {
+        errorBox.textContent = err.message || T.err_network;
+        return null;
+      }
+    }
+
+    const deleteToggle = byId('deleteToggle');
+    deleteToggle.addEventListener('click', () => {
+      const hidden = byId('deleteSection').classList.toggle('acc-hidden');
+      deleteToggle.setAttribute('aria-expanded', String(!hidden));
+    });
+
+    const start = byId('tfaStart');
+    if (start) {
+      start.addEventListener('click', async () => {
+        const data = await post('/auth/account/2fa/start');
+        if (!data) return;
+        byId('tfaQr').src = data.qr;
+        byId('tfaSecret').textContent = data.secret;
+        byId('tfaSetup').hidden = false;
+        start.hidden = true;
+        byId('tfaCode').focus();
+      });
+      byId('tfaConfirm').addEventListener('submit', async event => {
+        event.preventDefault();
+        const data = await post('/auth/account/2fa/confirm', { code: byId('tfaCode').value });
+        if (!data) return;
+        byId('tfaSetup').hidden = true;
+        const list = byId('tfaCodesList');
+        list.textContent = '';
+        data.codes.forEach(code => {
+          const item = document.createElement('code');
+          item.textContent = code;
+          list.appendChild(item);
+        });
+        byId('tfaCodes').hidden = false;
+      });
+    }
+
+    const disable = byId('tfaDisable');
+    if (disable) {
+      disable.addEventListener('submit', async event => {
+        event.preventDefault();
+        const password = byId('tfaDisablePassword');
+        const data = await post('/auth/account/2fa/disable', { code: byId('tfaDisableCode').value, password: password ? password.value : '' });
+        if (data) location.href = '/auth/account';
+      });
+    }
+  })();
+</script>

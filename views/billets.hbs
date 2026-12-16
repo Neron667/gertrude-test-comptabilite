@@ -1,0 +1,577 @@
+<link rel="stylesheet" href="/stylesheets/billets.css?v={{buildId}}">
+
+<div class="billet-hero">
+  <div class="arches-container" aria-hidden="true">
+    <svg class="hero-arches" viewBox="0 0 1440 560" preserveAspectRatio="xMidYMax slice" xmlns="http://www.w3.org/2000/svg">
+      <ellipse cx="720" cy="700" rx="1060" ry="760" fill="#000026"/>
+      <ellipse cx="720" cy="700" rx="870"  ry="630" fill="#00007C"/>
+      <ellipse cx="720" cy="700" rx="690"  ry="510" fill="#2AC255"/>
+      <ellipse cx="720" cy="700" rx="520"  ry="400" fill="#83F379"/>
+      <ellipse cx="720" cy="700" rx="360"  ry="290" fill="#FFDE00"/>
+      <ellipse cx="720" cy="700" rx="210"  ry="190" fill="#FEC00E"/>
+    </svg>
+  </div>
+
+  <div class="hero-content">
+    <p class="hero-eyebrow">{{tr.tickets.eyebrow}}</p>
+    <h1 class="hero-title">
+      {{tr.tickets.title_1}}<span class="line2">{{tr.tickets.title_2}}</span>
+    </h1>
+    <p class="hero-sub">{{tr.tickets.hero_sub}}</p>
+  </div>
+</div>
+
+<section class="ticket-section">
+
+  {{#if (eq @root.user.role "admin")}}
+  <div style="text-align:center;margin-bottom:2rem;">
+    <a href="/admin#section-billets" class="btn-add" style="display:inline-block;text-decoration:none;">⚙️ Gérer la billetterie</a>
+  </div>
+  {{/if}}
+
+  {{#if message}}
+  <script>
+    gfToast({{{safeJson message}}}, '{{messageClass}}', 0, { hero: true });
+    history.replaceState(null, '', location.pathname);
+  </script>
+  {{/if}}
+
+  {{#if user}}
+  {{#if mesBillets.length}}
+  <div class="mes-billets reveal-left">
+    <h2 class="mes-billets-title">{{tr.tickets.my_tickets}} <span>{{tr.tickets.my_tickets_2}}</span></h2>
+    <div class="mes-billets-list">
+      {{#each mesBillets}}
+      <div class="mon-billet-card {{#if this.utilise}}utilise{{/if}}">
+        <div class="mon-billet-info">
+          <span class="mon-billet-nom">{{this.nom}}</span>
+          <span class="mon-billet-code">{{this.code_unique}}</span>
+        </div>
+        <div class="mon-billet-actions">
+          {{#if this.utilise}}
+          <span class="mon-billet-badge utilise">{{@root.tr.tickets.used}}</span>
+          {{else}}
+          <span class="mon-billet-badge valide">{{@root.tr.tickets.valid}}</span>
+          {{/if}}
+          <a href="/billets/download/{{this.code_unique}}" class="btn-download">
+            {{@root.tr.tickets.download}}
+          </a>
+        </div>
+      </div>
+      {{/each}}
+    </div>
+  </div>
+  {{/if}}
+  {{/if}}
+
+  <div class="promo-strip reveal-left">
+    <span>— {{#if billetsBanner}}{{billetsBanner}}{{else}}{{tr.tickets.promo}}{{/if}} —</span>
+  </div>
+
+  <div class="ticket-list">
+    {{#each billetsTable}}
+    <div class="ticket-card reveal-left">
+
+      <div class="ticket-main">
+        <span class="ticket-event-label">{{@root.tr.tickets.event_label}}</span>
+        <h2 class="ticket-name">{{this.nom}}</h2>
+        <p class="ticket-desc">{{this.description}}</p>
+      </div>
+
+      <div class="ticket-perf" aria-hidden="true"></div>
+
+      <div class="ticket-stub">
+        <span class="ticket-price">{{this.prix}}<sup>€</sup></span>
+
+        {{#if this.epuise}}
+        <span class="ticket-soldout">{{@root.tr.tickets.sold_out}}</span>
+        {{else}}
+        <div class="qty-stepper" id="stepper-{{this.id}}">
+          <button type="button" class="qty-btn" onclick="stepQty('{{this.id}}', -1)">−</button>
+          <span class="qty-val" id="qty-val-{{this.id}}">1</span>
+          <button type="button" class="qty-btn" onclick="stepQty('{{this.id}}', 1)">+</button>
+        </div>
+
+        <button type="button" class="btn-pay" onclick="handleAddToCart('{{this.id}}')">
+          {{@root.tr.tickets.btn_add}}
+        </button>
+        {{/if}}
+
+      </div>
+
+    </div>
+    {{/each}}
+  </div>
+
+  <p class="mustbebold">{{tr.tickets.free_entry}}</p>
+
+  {{#if user}}
+  <button class="cart-fab" id="cartFab" onclick="toggleCart()" aria-label="Panier">
+    <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round">
+      <circle cx="9" cy="21" r="1"/><circle cx="20" cy="21" r="1"/>
+      <path d="M1 1h4l2.68 13.39a2 2 0 0 0 2 1.61h9.72a2 2 0 0 0 2-1.61L23 6H6"/>
+    </svg>
+    <span class="cart-fab-badge" id="cartBadge" style="display:none;">0</span>
+  </button>
+
+  <div class="cart-overlay" id="cartOverlay" onclick="toggleCart()"></div>
+
+  <aside class="cart-drawer" id="cartDrawer">
+    <div class="cart-drawer-header">
+      <div class="cart-drawer-heading">
+        <h2 class="cart-drawer-title">{{tr.cart.title}}</h2>
+        <span class="cart-drawer-count" id="cartHeaderCount" style="display:none;">0</span>
+      </div>
+      <button class="cart-drawer-close" onclick="toggleCart()" aria-label="Fermer">✕</button>
+    </div>
+
+    <div class="cart-drawer-body" id="cartBody">
+      <div class="cart-empty" id="cartEmpty">
+        <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.4" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true">
+          <circle cx="9" cy="21" r="1"/><circle cx="20" cy="21" r="1"/>
+          <path d="M1 1h4l2.68 13.39a2 2 0 0 0 2 1.61h9.72a2 2 0 0 0 2-1.61L23 6H6"/>
+        </svg>
+        <p class="cart-empty-title">{{tr.cart.empty}}</p>
+        <p class="cart-empty-hint">{{tr.cart.empty_hint}}</p>
+      </div>
+      <ul class="cart-list" id="cartList"></ul>
+    </div>
+
+    <div class="cart-drawer-footer" id="cartFooter" style="display:none;">
+      <div class="cart-promo">
+        <div class="cart-promo-row">
+          <input type="text" id="cartPromoInput" class="cart-promo-input" placeholder="{{tr.cart.promo_placeholder}}" autocomplete="off" autocapitalize="characters" maxlength="30" onkeydown="if(event.key==='Enter'){event.preventDefault();applyPromo();}">
+          <button type="button" class="cart-promo-btn" id="cartPromoBtn" onclick="applyPromo()">→</button>
+        </div>
+        <p class="cart-promo-feedback" id="cartPromoFeedback"></p>
+      </div>
+
+      <div class="cart-totals">
+        <div class="cart-total-line">
+          <span class="cart-total-label">{{tr.cart.total}}</span>
+          <span class="cart-total-amount" id="cartTotal">0,00 €</span>
+        </div>
+        <div class="cart-discount-line" id="cartDiscountLine" style="display:none">
+          <span class="cart-discount-label" id="cartDiscountLabel">{{tr.cart.discount}}</span>
+          <span class="cart-discount-amount" id="cartDiscountAmount"></span>
+        </div>
+        <div class="cart-final-line" id="cartFinalLine" style="display:none">
+          <span class="cart-final-label">{{tr.cart.final}}</span>
+          <span class="cart-final-amount" id="cartFinalAmount"></span>
+        </div>
+      </div>
+
+      <div class="cart-cgv" id="cartCgvBar">
+        <label class="cart-cgv-label">
+          <input type="checkbox" id="cart-cgv-check" onchange="onCartCGVChange(this)">
+          <span>{{tr.tickets.cgv_accept}} <button type="button" class="btn-cgv btn-cgv--dark" onclick="showCGV()">{{tr.tickets.cgv_label}}</button></span>
+        </label>
+        <span class="cart-cgv-check" id="cartCgvCheck">
+          <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.5" stroke-linecap="round" stroke-linejoin="round">
+            <circle cx="12" cy="12" r="10"/><polyline points="7 12 10.5 15.5 17 9"/>
+          </svg>
+        </span>
+      </div>
+      <form action="/cart/checkout" method="POST" onsubmit="return checkCGVBeforeCheckout(event)">
+        <input type="hidden" name="promoCode" id="promoCodeHidden" value="">
+        <button type="submit" class="cart-checkout-btn" id="cartCheckoutBtn">
+          <svg class="cart-checkout-lock" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true">
+            <rect x="3" y="11" width="18" height="11" rx="2"/><path d="M7 11V7a5 5 0 0 1 10 0v4"/>
+          </svg>
+          <span>{{tr.cart.checkout}}</span>
+          <span class="cart-checkout-arrow" aria-hidden="true">→</span>
+        </button>
+      </form>
+      <p class="cart-secure">
+        <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true">
+          <rect x="3" y="11" width="18" height="11" rx="2"/><path d="M7 11V7a5 5 0 0 1 10 0v4"/>
+        </svg>
+        {{tr.cart.secure}}
+      </p>
+      <button class="cart-clear-btn" onclick="clearCart()">{{tr.cart.clear}}</button>
+    </div>
+  </aside>
+  {{/if}}
+
+  <div id="auth-modal" class="auth-modal" style="display:none;" onclick="closeAuthModalOutside(event)">
+    <div class="auth-modal-content">
+      <button class="auth-modal-close" onclick="closeAuthModal()" aria-label="Fermer">✕</button>
+      <div class="auth-modal-icon">
+        <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.6" stroke-linecap="round" stroke-linejoin="round">
+          <path d="M20 21v-2a4 4 0 0 0-4-4H8a4 4 0 0 0-4 4v2"/>
+          <circle cx="12" cy="7" r="4"/>
+        </svg>
+      </div>
+      <h2 class="auth-modal-title">{{tr.auth.modal_title}}</h2>
+      <p class="auth-modal-sub">{{tr.auth.modal_sub}}</p>
+      <div class="auth-modal-actions">
+        <a href="/auth/login?redirect=/billets" class="auth-modal-btn auth-modal-btn--primary">{{tr.auth.login_btn}}</a>
+        <a href="/auth/register?redirect=/billets" class="auth-modal-btn auth-modal-btn--secondary">{{tr.auth.create_account}}</a>
+      </div>
+    </div>
+  </div>
+
+  <div id="cgv-modal" class="cgv-modal" style="display: none;" onclick="closeCGVOnOutsideClick(event)">
+    <div class="cgv-content">
+      <span class="close" onclick="closeCGV()">&times;</span>
+      <h2>{{tr.cgv.title}}</h2>
+      <div class="cgv-text">
+        <p><strong>{{tr.cgv.p1_title}}</strong><br>{{tr.cgv.p1}}</p>
+        <p><strong>{{tr.cgv.p2_title}}</strong><br>{{tr.cgv.p2}}</p>
+        <p><strong>{{tr.cgv.p3_title}}</strong><br>{{tr.cgv.p3}}</p>
+        <p><strong>{{tr.cgv.p4_title}}</strong><br>{{tr.cgv.p4}}</p>
+        <p><strong>{{tr.cgv.p5_title}}</strong><br>{{tr.cgv.p5}}</p>
+        <ul class="cgv-list">
+          {{#each tr.cgv.p5_list}}<li>• {{this}}</li>{{/each}}
+        </ul>
+        <p>{{tr.cgv.p5_end}}</p>
+        <p><strong>{{tr.cgv.p6_title}}</strong><br>{{tr.cgv.p6}}</p>
+        <p><strong>{{tr.cgv.p7_title}}</strong><br>{{tr.cgv.p7}}</p>
+        <p><strong>{{tr.cgv.p8_title}}</strong><br>{{tr.cgv.p8}}</p>
+        <p><strong>{{tr.cgv.p9_title}}</strong><br>{{tr.cgv.p9}}</p>
+      </div>
+    </div>
+  </div>
+
+</section>
+
+<script>
+  function showCGV()  { document.getElementById('cgv-modal').style.display = 'flex'; }
+  function closeCGV() { document.getElementById('cgv-modal').style.display = 'none'; }
+  function closeCGVOnOutsideClick(e) {
+    if (!document.querySelector('.cgv-content').contains(e.target)) closeCGV();
+  }
+
+  function showAuthModal()  { document.getElementById('auth-modal').style.display = 'flex'; }
+  function closeAuthModal() { document.getElementById('auth-modal').style.display = 'none'; }
+  function closeAuthModalOutside(e) {
+    if (!document.querySelector('.auth-modal-content').contains(e.target)) closeAuthModal();
+  }
+
+  function esc(s) {
+    return String(s ?? '').replace(/[&<>"']/g, c => ({ '&':'&amp;', '<':'&lt;', '>':'&gt;', '"':'&quot;', "'":'&#39;' }[c]));
+  }
+
+  function refusToast(data) {
+    if (data.error === 'quantite_max') return gfToast('{{tr.tickets.max_qty}}', 'warning', 6000);
+    stockToast(data.restant || 0);
+  }
+
+  function stockToast(restant) {
+    const msg = restant > 0
+      ? '{{tr.tickets.stock_left}}'.replace('{n}', restant)
+      : '{{tr.tickets.sold_out_msg}}';
+    gfToast(msg, 'warning', 6000);
+  }
+
+  let cartState    = { cart: [], count: 0, total: '0.00' };
+  let cgvAccepted  = false;
+  let appliedPromo = null;
+  const isLoggedIn = {{#if user}}true{{else}}false{{/if}};
+  const quantities = {};
+
+  function stepQty(billetId, delta) {
+    if (!quantities[billetId]) quantities[billetId] = 1;
+    quantities[billetId] = Math.max(1, quantities[billetId] + delta);
+    document.getElementById('qty-val-' + billetId).textContent = quantities[billetId];
+  }
+
+  function onCartCGVChange(checkbox) {
+    cgvAccepted = checkbox.checked;
+    const btn   = document.getElementById('cartCheckoutBtn');
+    const bar   = document.getElementById('cartCgvBar');
+    const check = document.getElementById('cartCgvCheck');
+    btn.classList.toggle('cart-checkout-btn--locked', !cgvAccepted);
+    bar.classList.toggle('cgv-accepted', cgvAccepted);
+    check.classList.toggle('visible', cgvAccepted);
+  }
+
+  function shakeCartCGV() {
+    const bar = document.getElementById('cartCgvBar');
+    bar.classList.remove('cgv-shake');
+    void bar.offsetWidth;
+    bar.classList.add('cgv-shake');
+    setTimeout(() => bar.classList.remove('cgv-shake'), 600);
+  }
+
+  function checkCGVBeforeCheckout(e) {
+    if (!cgvAccepted) {
+      e.preventDefault();
+      shakeCartCGV();
+      return false;
+    }
+    const btn = document.getElementById('cartCheckoutBtn');
+    setTimeout(() => { btn.disabled = true; btn.style.opacity = '0.6'; }, 0);
+    return true;
+  }
+
+  async function handleAddToCart(billetId) {
+    if (!isLoggedIn) {
+      sessionStorage.setItem('pendingCart', JSON.stringify({
+        billetId,
+        quantity: quantities[billetId] || 1
+      }));
+      showAuthModal();
+      return;
+    }
+
+    const quantity = quantities[billetId] || 1;
+    const btn = document.querySelector(`button.btn-pay[onclick="handleAddToCart('${billetId}')"]`);
+    const addedLabel = '{{tr.tickets.btn_added}}';
+    const addLabel   = '{{tr.tickets.btn_add}}';
+
+    if (btn) { btn.disabled = true; btn.textContent = '…'; }
+
+    try {
+      const res = await fetch('/cart/add', {
+        method: 'POST',
+        headers: { 'Content-Type': 'application/json' },
+        body: JSON.stringify({ billetId, quantity })
+      });
+
+      if (res.status === 401) { window.location.href = '/auth/login'; return; }
+      if (res.status === 409) {
+        const data = await res.json();
+        refusToast(data);
+        if (btn) { btn.textContent = addLabel; btn.disabled = false; }
+        return;
+      }
+      if (!res.ok) throw new Error('Erreur serveur');
+
+      const data = await res.json();
+      updateCartState(data);
+      openCart();
+
+      if (btn) {
+        btn.textContent = addedLabel;
+        setTimeout(() => { btn.textContent = addLabel; btn.disabled = false; }, 1800);
+      }
+    } catch (err) {
+      console.error(err);
+      if (btn) { btn.textContent = addLabel; btn.disabled = false; }
+    }
+  }
+
+  async function removeFromCart(billetId) {
+    const res = await fetch('/cart/remove', {
+      method: 'POST',
+      headers: { 'Content-Type': 'application/json' },
+      body: JSON.stringify({ billetId })
+    });
+    updateCartState(await res.json());
+  }
+
+  async function updateQty(billetId, qty) {
+    if (qty < 1) { removeFromCart(billetId); return; }
+    const res = await fetch('/cart/update', {
+      method: 'POST',
+      headers: { 'Content-Type': 'application/json' },
+      body: JSON.stringify({ billetId, quantity: qty })
+    });
+    if (res.status === 409) {
+      const data = await res.json();
+      refusToast(data);
+      return;
+    }
+    updateCartState(await res.json());
+  }
+
+  async function clearCart() {
+    const res = await fetch('/cart/clear', { method: 'POST' });
+    removePromo();
+    updateCartState(await res.json());
+  }
+
+  async function applyPromo() {
+    const input    = document.getElementById('cartPromoInput');
+    const btn      = document.getElementById('cartPromoBtn');
+    const feedback = document.getElementById('cartPromoFeedback');
+    const code     = input.value.trim().toUpperCase();
+    if (!code) return;
+
+    btn.disabled    = true;
+    btn.textContent = '…';
+
+    try {
+      const res  = await fetch('/promo/validate', {
+        method: 'POST',
+        headers: { 'Content-Type': 'application/json' },
+        body: JSON.stringify({ code })
+      });
+      const data = await res.json();
+
+      if (data.valid) {
+        appliedPromo = data;
+        document.getElementById('promoCodeHidden').value = data.code;
+        input.disabled      = true;
+        btn.textContent     = '✕';
+        btn.onclick         = removePromo;
+        feedback.className  = 'cart-promo-feedback cart-promo-feedback--ok';
+        feedback.textContent = data.message;
+      } else {
+        appliedPromo = null;
+        document.getElementById('promoCodeHidden').value = '';
+        btn.textContent     = '→';
+        btn.onclick         = applyPromo;
+        feedback.className  = 'cart-promo-feedback cart-promo-feedback--err';
+        feedback.textContent = data.message;
+      }
+      refreshPromoDisplay();
+    } catch (e) {
+      feedback.className   = 'cart-promo-feedback cart-promo-feedback--err';
+      feedback.textContent = 'Erreur réseau';
+    }
+
+    btn.disabled = false;
+  }
+
+  function removePromo() {
+    appliedPromo = null;
+    const input = document.getElementById('cartPromoInput');
+    input.value    = '';
+    input.disabled = false;
+    document.getElementById('promoCodeHidden').value = '';
+    const btn = document.getElementById('cartPromoBtn');
+    btn.textContent = '→';
+    btn.onclick     = applyPromo;
+    const feedback  = document.getElementById('cartPromoFeedback');
+    feedback.textContent = '';
+    feedback.className   = 'cart-promo-feedback';
+    refreshPromoDisplay();
+  }
+
+  function refreshPromoDisplay() {
+    const total       = parseFloat(cartState.total);
+    const discLine    = document.getElementById('cartDiscountLine');
+    const finalLine   = document.getElementById('cartFinalLine');
+    if (!discLine) return;
+
+    if (appliedPromo && total > 0) {
+      const disc = appliedPromo.discount_type === 'percent'
+        ? total * appliedPromo.discount_value / 100
+        : Math.min(appliedPromo.discount_value, total);
+      const finalTotal = Math.max(0, total - disc);
+
+      document.getElementById('cartDiscountLabel').textContent  = `${appliedPromo.code} (${appliedPromo.label})`;
+      document.getElementById('cartDiscountAmount').textContent = `-${disc.toLocaleString('fr-BE', { style: 'currency', currency: 'EUR' })}`;
+      document.getElementById('cartFinalAmount').textContent    = finalTotal.toLocaleString('fr-BE', { style: 'currency', currency: 'EUR' });
+      discLine.style.display  = 'flex';
+      finalLine.style.display = 'flex';
+    } else {
+      discLine.style.display  = 'none';
+      finalLine.style.display = 'none';
+    }
+  }
+
+  function updateCartState(data) {
+    cartState = data;
+    const { cart, count, total } = data;
+
+    const badge = document.getElementById('cartBadge');
+    const fab   = document.getElementById('cartFab');
+    if (badge && fab) {
+      if (count > 0) {
+        badge.textContent = count;
+        badge.style.display = 'flex';
+        fab.classList.add('has-items');
+      } else {
+        badge.style.display = 'none';
+        fab.classList.remove('has-items');
+      }
+    }
+
+    const headerCount = document.getElementById('cartHeaderCount');
+    if (headerCount) {
+      headerCount.textContent = count;
+      headerCount.style.display = count > 0 ? 'inline-flex' : 'none';
+    }
+
+    const list  = document.getElementById('cartList');
+    const empty = document.getElementById('cartEmpty');
+    const footer = document.getElementById('cartFooter');
+    const totalEl = document.getElementById('cartTotal');
+
+    if (!list) return;
+
+    if (cart.length === 0) {
+      list.innerHTML = '';
+      empty.style.display = 'flex';
+      footer.style.display = 'none';
+    } else {
+      empty.style.display = 'none';
+      footer.style.display = 'flex';
+      totalEl.textContent = parseFloat(total).toLocaleString('fr-BE', { style: 'currency', currency: 'EUR' });
+      refreshPromoDisplay();
+
+      const unitLabel = '{{tr.cart.unit}}';
+      list.innerHTML = cart.map(item => `
+        <li class="cart-item" data-id="${item.billetId}">
+          <div class="cart-item-info">
+            <span class="cart-item-name">${esc(item.nom)}</span>
+            <span class="cart-item-unit">${item.prix.toLocaleString('fr-BE', { style: 'currency', currency: 'EUR' })} ${unitLabel}</span>
+          </div>
+          <div class="cart-item-controls">
+            <button class="cart-qty-btn" onclick="updateQty(${item.billetId}, ${item.qty - 1})">−</button>
+            <span class="cart-qty-val">${item.qty}</span>
+            <button class="cart-qty-btn" onclick="updateQty(${item.billetId}, ${item.qty + 1})">+</button>
+          </div>
+          <span class="cart-item-subtotal">${(item.prix * item.qty).toLocaleString('fr-BE', { style: 'currency', currency: 'EUR' })}</span>
+          <button class="cart-item-remove" onclick="removeFromCart(${item.billetId})" aria-label="Supprimer">✕</button>
+        </li>
+      `).join('');
+    }
+  }
+
+  function toggleCart() {
+    const drawer  = document.getElementById('cartDrawer');
+    const overlay = document.getElementById('cartOverlay');
+    const isOpen  = drawer.classList.contains('open');
+    drawer.classList.toggle('open', !isOpen);
+    overlay.classList.toggle('active', !isOpen);
+    document.body.classList.toggle('cart-open', !isOpen);
+  }
+
+  function openCart() {
+    const drawer  = document.getElementById('cartDrawer');
+    const overlay = document.getElementById('cartOverlay');
+    drawer.classList.add('open');
+    overlay.classList.add('active');
+    document.body.classList.add('cart-open');
+  }
+
+  document.addEventListener('DOMContentLoaded', () => {
+    const fab     = document.getElementById('cartFab');
+    const overlay = document.getElementById('cartOverlay');
+    const drawer  = document.getElementById('cartDrawer');
+    if (fab)     document.body.appendChild(fab);
+    if (overlay) document.body.appendChild(overlay);
+    if (drawer)  document.body.appendChild(drawer);
+  });
+
+  document.addEventListener('DOMContentLoaded', async () => {
+    const btn = document.getElementById('cartCheckoutBtn');
+    if (btn) btn.classList.add('cart-checkout-btn--locked');
+
+    try {
+      const res = await fetch('/cart/data');
+      if (res.ok) updateCartState(await res.json());
+    } catch (e) {}
+
+    const pending = sessionStorage.getItem('pendingCart');
+    if (pending && isLoggedIn) {
+      sessionStorage.removeItem('pendingCart');
+      try {
+        const { billetId, quantity } = JSON.parse(pending);
+        const res = await fetch('/cart/add', {
+          method: 'POST',
+          headers: { 'Content-Type': 'application/json' },
+          body: JSON.stringify({ billetId, quantity })
+        });
+        if (res.ok) {
+          updateCartState(await res.json());
+          openCart();
+        }
+      } catch (e) {}
+    }
+  });
+</script>

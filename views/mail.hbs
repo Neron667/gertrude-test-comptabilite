@@ -1,0 +1,501 @@
+{{> admin_theme}}
+<script>window.gfThemeLock = {{{safeJson themeLock}}}; if (window.gfThemeLock) document.documentElement.setAttribute('data-theme', window.gfThemeLock);</script>
+<link rel="stylesheet" href="/stylesheets/admin.css?v={{buildId}}">
+<link rel="stylesheet" href="/stylesheets/mail.css?v={{buildId}}">
+
+<div class="admin-layout" data-nav-key="mail">
+<script>try { if (localStorage.getItem('admin-nav-hidden:mail') === '1') document.currentScript.parentElement.classList.add('is-nav-hidden'); } catch (e) {}</script>
+{{> admin_sidebar active="mail"}}
+<main class="admin-main admin-main--page" id="adminMain" tabindex="-1">
+{{#if configured}}
+<div class="mail{{#if (eq prefs.lecture 'pleine')}} is-single{{/if}}" id="mailApp">
+  <h1 class="visually-hidden">Messagerie</h1>
+  <script>try { if ((JSON.parse(localStorage.getItem('gf-mail-layout')) || {}).foldersHidden) document.currentScript.parentElement.classList.add('is-folders-hidden'); } catch (e) {}</script>
+  <aside class="mail-folders" id="mailFoldersPane" aria-label="Dossiers">
+    <button type="button" class="btn btn-primary mail-compose-btn" id="mailCompose">Nouveau message</button>
+    <button type="button" class="btn btn-secondary mail-compose-btn" id="mailBulkCompose"><svg class="ic" aria-hidden="true"><use href="#i-users"/></svg> Envoi groupé</button>
+    <div class="mail-account-row">
+      <select class="mail-account-select" id="mailAccount" aria-label="Boîte mail"></select>
+      <button type="button" class="admin-icon-btn" id="mailAccountsManage" aria-label="Gérer les boîtes mail" title="Gérer les boîtes mail"><svg class="ic" aria-hidden="true"><use href="#i-settings"/></svg></button>
+    </div>
+    <div class="mail-tree" id="mailTree">
+      <nav id="mailFolders" aria-label="Dossiers de la boîte"></nav>
+      <nav id="mailBulk" aria-label="Envois groupés"><ul><li><div class="mail-folder" id="mailBulkRow"><span class="mail-folder-spacer"></span><button type="button" class="mail-folder-open" id="mailBulkView"><svg class="ic" aria-hidden="true"><use href="#i-users"/></svg><span class="mail-folder-name">Envois groupés</span><span class="mail-folder-count" id="mailBulkRunning"></span></button></div></li></ul></nav>
+      <nav id="mailLater" aria-label="Envois en attente"><ul><li><div class="mail-folder" id="mailLaterRow"><span class="mail-folder-spacer"></span><button type="button" class="mail-folder-open" id="mailLaterView"><svg class="ic" aria-hidden="true"><use href="#i-clock"/></svg><span class="mail-folder-name">En attente</span><span class="mail-folder-count" id="mailLaterCount"></span></button></div></li></ul></nav>
+      <nav id="mailQueues" aria-label="Suivi"></nav>
+      <nav id="mailOwnFolders" aria-label="Dossiers personnels"></nav>
+    </div>
+    <button type="button" class="mail-settings-btn" id="mailSettings"><svg class="ic" aria-hidden="true"><use href="#i-settings"/></svg>Réglages</button>
+  </aside>
+
+  <section class="mail-list" aria-label="Messages">
+    <form class="mail-search" id="mailSearch" role="search">
+      <input class="admin-input" id="mailQuery" type="search" placeholder="Rechercher dans ce dossier" aria-label="Rechercher dans ce dossier">
+    </form>
+    <div class="mail-list-head">
+      <span class="mail-view-tools">
+        <button type="button" class="admin-icon-btn" data-sidebar-toggle aria-pressed="false" aria-label="Masquer le menu du panel" title="Masquer le menu du panel"><svg class="ic" aria-hidden="true"><use href="#i-panel-left-close"/></svg></button>
+        <button type="button" class="admin-icon-btn" id="mailFoldersToggle" aria-pressed="false" aria-controls="mailFoldersPane" aria-label="Masquer les dossiers" title="Masquer les dossiers"><svg class="ic" aria-hidden="true"><use href="#i-folder"/></svg></button>
+        <button type="button" class="admin-icon-btn mail-compose-quick" id="mailComposeQuick" aria-label="Nouveau message" title="Nouveau message"><svg class="ic" aria-hidden="true"><use href="#i-pencil"/></svg></button>
+      </span>
+      <strong id="mailFolderName"></strong>
+      <button type="button" class="btn btn-secondary btn-sm" id="mailEmptyFolder" hidden>Vider</button>
+      <a class="btn btn-secondary btn-sm" id="mailExportSubs" href="/admin/export-comptes?newsletter=1" hidden><svg class="ic" aria-hidden="true"><use href="#i-download"/></svg> Abonnés</a>
+      <span class="mail-pager">
+        <span class="text-muted" id="mailRange"></span>
+        <button type="button" class="admin-icon-btn" id="mailPrev" aria-label="Page précédente"><svg class="ic" aria-hidden="true"><use href="#i-arrow-left"/></svg></button>
+        <button type="button" class="admin-icon-btn" id="mailNext" aria-label="Page suivante"><svg class="ic" aria-hidden="true"><use href="#i-arrow-right"/></svg></button>
+      </span>
+    </div>
+    <ul class="mail-items" id="mailItems"></ul>
+    <p class="visually-hidden" id="mailListStatus" role="status" aria-live="polite" aria-atomic="true"></p>
+  </section>
+
+  <section class="mail-reader" id="mailReader" aria-label="Message">
+    <div class="mail-empty" id="mailEmpty">Aucun message sélectionné.</div>
+    <article class="mail-message" id="mailMessage" hidden>
+      <div class="mail-toolbar">
+        <button type="button" class="admin-icon-btn mail-back" id="mailBack" aria-label="Retour à la liste"><svg class="ic" aria-hidden="true"><use href="#i-arrow-left"/></svg></button>
+        <button type="button" class="btn btn-secondary btn-sm" data-mail-reply="repondre">Répondre</button>
+        <button type="button" class="btn btn-secondary btn-sm" data-mail-reply="tous">Répondre à tous</button>
+        <button type="button" class="btn btn-secondary btn-sm" data-mail-reply="transferer">Transférer</button>
+        <span class="mail-toolbar-gap"></span>
+        <button type="button" class="btn btn-secondary btn-sm" id="mailPin" aria-pressed="false"><svg class="ic" aria-hidden="true"><use href="#i-pin"/></svg> <span id="mailPinLabel">Épingler</span></button>
+        <button type="button" class="btn btn-secondary btn-sm" id="mailFlag">Suivre</button>
+        <span class="mail-nav">
+          <button type="button" class="admin-icon-btn" id="mailPrevMsg" aria-label="Conversation précédente" title="Conversation précédente"><svg class="ic" aria-hidden="true"><use href="#i-chevron-up"/></svg></button>
+          <button type="button" class="admin-icon-btn" id="mailNextMsg" aria-label="Conversation suivante" title="Conversation suivante"><svg class="ic" aria-hidden="true"><use href="#i-chevron-down"/></svg></button>
+        </span>
+        <button type="button" class="admin-icon-btn" id="mailDark" aria-pressed="false" aria-label="Afficher le message en sombre" title="Afficher le message en sombre"><svg class="ic" aria-hidden="true"><use href="#i-moon"/></svg></button>
+        <button type="button" class="admin-icon-btn" data-mail-fullscreen aria-pressed="false" aria-label="Lire en plein écran" title="Lire en plein écran"><svg class="ic" aria-hidden="true"><use href="#i-maximize-2"/></svg></button>
+        <div class="row-menu">
+          <button type="button" class="admin-icon-btn" data-row-menu aria-haspopup="true" aria-expanded="false" aria-label="Plus d'actions" title="Plus d'actions"><svg class="ic" aria-hidden="true"><use href="#i-ellipsis"/></svg></button>
+          <div class="row-menu-list" hidden>
+            <button type="button" id="mailUnread">Marquer comme non lu</button>
+            <button type="button" id="mailMove">Déplacer</button>
+            <button type="button" class="row-menu-danger" id="mailDelete">Supprimer</button>
+          </div>
+        </div>
+      </div>
+      <h2 class="mail-subject"><span id="mailSubject"></span> <span class="mail-thread-count" id="mailThreadCount"></span></h2>
+      <div class="mail-triage" id="mailTriage">
+        <div class="admin-field"><label class="admin-label" for="mtStatut">Statut</label><select class="admin-input admin-input--select" id="mtStatut"></select></div>
+        <div class="admin-field"><label class="admin-label" for="mtAssigne">Attribué à</label><select class="admin-input admin-input--select" id="mtAssigne"></select></div>
+        <div class="admin-field mail-triage-tags">
+          <label class="admin-label" for="mtTagAdd">Étiquettes</label>
+          <div class="mail-chips" id="mtTags"></div>
+          <select class="admin-input admin-input--select" id="mtTagAdd"></select>
+        </div>
+        <p class="mail-triage-by" id="mtBy" hidden></p>
+      </div>
+      <div class="mt-list" id="mailThread"></div>
+      <div class="mt-actions">
+        <button type="button" class="btn btn-secondary btn-sm" data-mail-reply="repondre">Répondre</button>
+        <button type="button" class="btn btn-secondary btn-sm" data-mail-reply="tous">Répondre à tous</button>
+        <button type="button" class="btn btn-secondary btn-sm" data-mail-reply="transferer">Transférer</button>
+      </div>
+    </article>
+    <article class="mail-message" id="mailDiffere" hidden>
+      <div class="mail-toolbar">
+        <button type="button" class="admin-icon-btn mail-back" id="mdBack" aria-label="Retour à la liste"><svg class="ic" aria-hidden="true"><use href="#i-arrow-left"/></svg></button>
+        <button type="button" class="btn btn-primary btn-sm" id="mdApprove" hidden>Approuver</button>
+        <button type="button" class="btn btn-secondary btn-sm" id="mdChanges" hidden>Demander des modifications</button>
+        <button type="button" class="btn btn-secondary btn-sm" id="mdEdit" hidden>Modifier</button>
+        <button type="button" class="btn btn-secondary btn-sm" id="mdSendNow" hidden>Envoyer maintenant</button>
+        <button type="button" class="btn btn-secondary btn-sm" id="mdDate" hidden>Changer la date</button>
+        <span class="mail-toolbar-gap"></span>
+        <button type="button" class="admin-icon-btn" data-mail-fullscreen aria-pressed="false" aria-label="Lire en plein écran" title="Lire en plein écran"><svg class="ic" aria-hidden="true"><use href="#i-maximize-2"/></svg></button>
+        <div class="row-menu" id="mdMenu" hidden>
+          <button type="button" class="admin-icon-btn" data-row-menu aria-haspopup="true" aria-expanded="false" aria-label="Plus d'actions" title="Plus d'actions"><svg class="ic" aria-hidden="true"><use href="#i-ellipsis"/></svg></button>
+          <div class="row-menu-list" hidden>
+            <button type="button" class="row-menu-danger" id="mdCancel">Annuler l'envoi</button>
+          </div>
+        </div>
+      </div>
+      <h2 class="mail-subject" id="mdSubject"></h2>
+      <dl class="mail-meta" id="mdMeta"></dl>
+      <p class="mail-notice" id="mdNotice" hidden></p>
+      <ul class="mail-attachments" id="mdPieces" hidden></ul>
+      <iframe class="mail-frame mail-campaign-frame" id="mdFrame" title="Contenu du message" sandbox="allow-popups"></iframe>
+    </article>
+    <article class="mail-message" id="mailCampaign" hidden>
+      <div class="mail-toolbar">
+        <button type="button" class="admin-icon-btn mail-back" id="mcpBack" aria-label="Retour à la liste"><svg class="ic" aria-hidden="true"><use href="#i-arrow-left"/></svg></button>
+        <button type="button" class="btn btn-primary btn-sm" id="mcpApprove" hidden>Approuver et envoyer</button>
+        <button type="button" class="btn btn-secondary btn-sm" id="mcpRefuse" hidden>Refuser</button>
+        <button type="button" class="btn btn-secondary btn-sm" id="mcpWithdraw" hidden>Retirer la demande</button>
+        <button type="button" class="btn btn-secondary btn-sm" id="mcpReuse">Réutiliser</button>
+        <span class="mail-toolbar-gap"></span>
+        <button type="button" class="admin-icon-btn" data-mail-fullscreen aria-pressed="false" aria-label="Lire en plein écran" title="Lire en plein écran"><svg class="ic" aria-hidden="true"><use href="#i-maximize-2"/></svg></button>
+      </div>
+      <h2 class="mail-subject" id="mcpSubject"></h2>
+      <dl class="mail-meta" id="mcpMeta"></dl>
+      <p class="mail-notice" id="mcpNotice" hidden></p>
+      <div class="mail-campaign-progress" id="mcpProgressRow"><progress id="mcpProgress" max="1" value="0"></progress><span id="mcpProgressText"></span></div>
+      <p class="mail-notice" id="mcpEmpty" hidden>Contenu non conservé pour cet envoi.</p>
+      <iframe class="mail-frame mail-campaign-frame" id="mcpFrame" title="Contenu de l'envoi" sandbox="allow-popups"></iframe>
+    </article>
+  </section>
+  <div class="mail-splitter" data-split="folders" role="separator" aria-orientation="vertical" aria-controls="mailFoldersPane" aria-label="Largeur des dossiers" title="Glisser pour redimensionner, double-clic pour rétablir" tabindex="0"></div>
+  <div class="mail-splitter" data-split="list" role="separator" aria-orientation="vertical" aria-label="Largeur de la liste" title="Glisser pour redimensionner, double-clic pour rétablir" tabindex="0"></div>
+</div>
+{{else}}
+<div class="jourj-page">
+  <h1 class="jourj-title">Messagerie</h1>
+  <div class="empty-state">Messagerie non configurée : identifiants de la boîte absents.</div>
+</div>
+{{/if}}
+</main>
+</div>
+
+{{#if configured}}
+<div id="mcModal" class="gf-modal-backdrop mc-backdrop">
+  <div class="mc" role="dialog" aria-modal="true" aria-labelledby="mcTitle">
+    <header class="mc-head">
+      <h3 id="mcTitle">Nouveau message</h3>
+      <div class="segmented mc-tabs" role="tablist" aria-label="Affichage">
+        <button type="button" role="tab" class="segmented-btn is-on" data-mc-tab="ecrire" aria-selected="true" aria-controls="mcWriter">Écrire</button>
+        <button type="button" role="tab" class="segmented-btn" data-mc-tab="design" aria-selected="false" aria-controls="mcDesignPane">Mise en page</button>
+      </div>
+      <div class="mc-window">
+        <button type="button" class="admin-icon-btn" id="mcMin" aria-label="Réduire" title="Réduire"><svg class="ic" aria-hidden="true"><use href="#i-minus"/></svg></button>
+        <button type="button" class="admin-icon-btn" id="mcFull" aria-pressed="false" aria-label="Plein écran" title="Plein écran"><svg class="ic" aria-hidden="true"><use href="#i-maximize-2"/></svg></button>
+        <button type="button" class="admin-icon-btn" id="mcClose" aria-label="Fermer" title="Fermer"><svg class="ic" aria-hidden="true"><use href="#i-x"/></svg></button>
+      </div>
+    </header>
+
+    <div class="mc-main">
+      <section class="mc-writer" id="mcWriter" aria-label="Rédaction">
+        <div class="mc-row" id="mcFromRow" hidden>
+          <span class="mc-label">De</span>
+          <span class="mc-from" id="mcFrom"></span>
+        </div>
+        <div class="mc-row" id="mcGroupRow" hidden>
+          <label class="mc-label" for="mcGroup">À</label>
+          <select class="mc-input mc-group-select" id="mcGroup"></select>
+          <span class="mc-copy-links"><button type="button" id="mcGroupLeave">Message individuel</button></span>
+        </div>
+        <p class="mc-group-hint" id="mcGroupHint" hidden>Chaque personne reçoit son propre email, avec un lien de désabonnement.</p>
+        <div class="mc-row" id="mcToRow">
+          <label class="mc-label" for="mcTo">À</label>
+          <div class="mc-recipients" id="mcToBox"><input id="mcTo" type="text" autocomplete="off" data-placeholder="Nom, adresse ou groupe" placeholder="Nom, adresse ou groupe"></div>
+          <span class="mc-copy-links">
+            <button type="button" id="mcShowCc">Cc</button>
+            <button type="button" id="mcShowBcc">Cci</button>
+          </span>
+        </div>
+        <div class="mc-row" id="mcCcRow" hidden>
+          <label class="mc-label" for="mcCc">Cc</label>
+          <div class="mc-recipients" id="mcCcBox"><input id="mcCc" type="text" autocomplete="off"></div>
+        </div>
+        <div class="mc-row" id="mcBccRow" hidden>
+          <label class="mc-label" for="mcBcc">Cci</label>
+          <div class="mc-recipients" id="mcBccBox"><input id="mcBcc" type="text" autocomplete="off"></div>
+        </div>
+        <div class="mc-row">
+          <label class="mc-label" for="mcSubject">Objet</label>
+          <input class="mc-input mc-subject" id="mcSubject" type="text" maxlength="200">
+        </div>
+        <div class="mc-row" id="mcTitleRow" hidden>
+          <label class="mc-label" for="mcTitre">Titre</label>
+          <input class="mc-input" id="mcTitre" type="text" maxlength="150" placeholder="Reprend l'objet si vide">
+        </div>
+
+        <div class="mc-toolbar" role="toolbar" aria-label="Mise en forme">
+          <button type="button" data-mc-cmd="gras" aria-label="Gras" title="Gras (Ctrl+B)"><b>G</b></button>
+          <button type="button" data-mc-cmd="italique" aria-label="Italique" title="Italique (Ctrl+I)"><i>I</i></button>
+          <button type="button" data-mc-cmd="souligne" aria-label="Souligné" title="Souligné (Ctrl+U)"><u>S</u></button>
+          <span class="row-menu mc-size">
+            <button type="button" id="mcSizeBtn" data-row-menu aria-haspopup="true" aria-expanded="false" aria-label="Taille du texte" title="Taille du texte"><svg class="ic" aria-hidden="true"><use href="#i-text-size"/></svg></button>
+            <span class="row-menu-list" hidden>
+              <button type="button" data-mc-size="0.85em"><small>Petit</small></button>
+              <button type="button" data-mc-size="">Normal</button>
+              <button type="button" data-mc-size="1.25em"><span style="font-size:1.15em">Grand</span></button>
+              <button type="button" data-mc-size="1.6em"><span style="font-size:1.35em">Très grand</span></button>
+            </span>
+          </span>
+          <span class="mc-sep"></span>
+          <button type="button" data-mc-cmd="puces" aria-label="Liste à puces" title="Liste à puces"><svg class="ic" aria-hidden="true"><use href="#i-list"/></svg></button>
+          <button type="button" data-mc-cmd="numeros" aria-label="Liste numérotée" title="Liste numérotée"><svg class="ic" aria-hidden="true"><use href="#i-list-ordered"/></svg></button>
+          <button type="button" data-mc-cmd="citation" aria-label="Citation" title="Citation"><svg class="ic" aria-hidden="true"><use href="#i-quote"/></svg></button>
+          <button type="button" id="mcLink" aria-label="Lien" title="Lien (Ctrl+K)"><svg class="ic" aria-hidden="true"><use href="#i-link"/></svg></button>
+          <span class="mc-sep"></span>
+          <button type="button" data-mc-cmd="effacer" aria-label="Retirer la mise en forme" title="Retirer la mise en forme"><svg class="ic" aria-hidden="true"><use href="#i-remove-formatting"/></svg></button>
+        </div>
+        <div class="mc-linkbar" id="mcLinkBar" hidden>
+          <input class="mc-input" id="mcLinkUrl" type="text" placeholder="Adresse du lien" aria-label="Adresse du lien">
+          <button type="button" class="btn btn-secondary btn-sm" id="mcLinkApply">Appliquer</button>
+        </div>
+
+        <div class="mc-scroll">
+          <div class="mc-editor" id="mcBody" contenteditable="true" lang="fr" role="textbox" aria-multiline="true" aria-label="Message" aria-describedby="mcNoteHint" data-placeholder="Écrire le message"></div>
+          <div class="mc-quote" id="mcQuote" hidden>
+            <div class="mc-quote-actions">
+              <button type="button" id="mcQuoteToggle">Afficher le message d'origine</button>
+              <button type="button" id="mcQuoteRemove">Retirer</button>
+            </div>
+            <pre id="mcQuoteBody" hidden></pre>
+          </div>
+          <button type="button" class="mc-addbutton" id="mcButtonAdd" hidden>Ajouter un bouton</button>
+          <div class="mc-buttonrow" id="mcButtonRow" hidden>
+            <input class="mc-input" id="mcBoutonInput" type="text" maxlength="60" placeholder="Texte du bouton" aria-label="Texte du bouton">
+            <input class="mc-input" id="mcLienInput" type="url" maxlength="500" placeholder="https://" aria-label="Lien du bouton">
+            <button type="button" class="admin-icon-btn" id="mcButtonRemove" aria-label="Retirer le bouton" title="Retirer le bouton"><svg class="ic" aria-hidden="true"><use href="#i-x"/></svg></button>
+          </div>
+          <div class="mc-attachments" id="mcAttachments" hidden></div>
+          <p class="mc-note-hint" id="mcNoteHint">Une ligne qui commence par ## est une note pour l'équipe : elle n'est pas envoyée.</p>
+        </div>
+
+        <p class="mc-error" id="mcError" role="alert" hidden></p>
+        <div class="mc-foot">
+          <span class="mc-send-group">
+            <button type="button" class="btn btn-primary" id="mcSend" title="Envoyer (Ctrl+Entrée)"><svg class="ic" aria-hidden="true"><use href="#i-send"/></svg> <span id="mcSendLabel">Envoyer</span></button>
+            <span class="row-menu" id="mcSendMore">
+              <button type="button" class="btn btn-primary mc-send-caret" data-row-menu aria-haspopup="true" aria-expanded="false" aria-label="Autres options d'envoi" title="Autres options d'envoi"><svg class="ic" aria-hidden="true"><use href="#i-chevron-down"/></svg></button>
+              <span class="row-menu-list mc-send-menu" hidden>
+                <button type="button" id="mcSchedule">Programmer l'envoi</button>
+                <button type="button" id="mcReview">Demander une relecture</button>
+              </span>
+            </span>
+          </span>
+          <button type="button" class="btn btn-secondary" id="mcTest" hidden>Envoyer un test</button>
+          <button type="button" class="btn btn-secondary" id="mcAttach"><svg class="ic" aria-hidden="true"><use href="#i-paperclip"/></svg> Joindre</button>
+          <input id="mcFiles" type="file" multiple hidden>
+          <label class="mc-signature"><input type="checkbox" id="mcSignature"> Signature</label>
+          <span class="mc-status" id="mcStatus" role="status"></span>
+          <button type="button" class="admin-icon-btn mc-discard" id="mcDiscard" aria-label="Supprimer le brouillon" title="Supprimer le brouillon"><svg class="ic" aria-hidden="true"><use href="#i-trash-2"/></svg></button>
+        </div>
+        <div class="mc-dropzone" aria-hidden="true">Déposer les fichiers ici</div>
+      </section>
+
+      <section class="mc-design" id="mcDesignPane" aria-label="Design et aperçu">
+        <div data-mail-design data-default="classique" id="mcDesign"></div>
+        <div class="mc-preview-head">
+          <span class="text-muted" id="mcDesignHint"></span>
+          <div class="segmented" role="group" aria-label="Taille de l'aperçu">
+            <button type="button" class="segmented-btn is-on" data-mc-device="desktop">Ordinateur</button>
+            <button type="button" class="segmented-btn" data-mc-device="mobile">Téléphone</button>
+          </div>
+        </div>
+        <div class="mc-preview-wrap" id="mcPreviewWrap">
+          <iframe id="mcPreview" title="Aperçu de l'email" sandbox="allow-popups"></iframe>
+        </div>
+      </section>
+    </div>
+  </div>
+</div>
+
+<div id="msModal" class="gf-modal-backdrop">
+  <div class="gf-modal ms-modal">
+    <button type="button" class="gf-modal-close" data-ms-close aria-label="Fermer"><svg class="ic" aria-hidden="true"><use href="#i-x"/></svg></button>
+    <h3>Réglages de la messagerie</h3>
+    <form id="msForm" class="ms-grid" novalidate>
+      <div class="ms-fields">
+        <section class="ms-section" aria-labelledby="msSigTitle">
+          <h4 id="msSigTitle">Signature</h4>
+          <label class="ms-check"><input type="checkbox" id="msSigActive"> Ajouter une signature aux messages</label>
+          <div class="ms-sig-fields" id="msSigFields">
+            <div class="admin-field"><label class="admin-label" for="msSigNom">Nom</label><input class="admin-input" id="msSigNom" type="text" maxlength="100" placeholder="{{nomParDefaut}}"></div>
+            <div class="ms-pair">
+              <div class="admin-field"><label class="admin-label" for="msSigFonction">Fonction <span class="admin-label-opt">(optionnel)</span></label><input class="admin-input" id="msSigFonction" type="text" maxlength="100"></div>
+              <div class="admin-field"><label class="admin-label" for="msSigTel">Téléphone <span class="admin-label-opt">(optionnel)</span></label><input class="admin-input" id="msSigTel" type="tel" maxlength="40"></div>
+            </div>
+            <div class="admin-field"><label class="admin-label" for="msSigMention">Mention <span class="admin-label-opt">(optionnel)</span></label><textarea class="admin-input" id="msSigMention" rows="2" maxlength="400"></textarea></div>
+          </div>
+        </section>
+        <section class="ms-section" aria-labelledby="msWriteTitle">
+          <h4 id="msWriteTitle">Rédaction</h4>
+          <div class="admin-field">
+            <label class="admin-label" for="msDesign">Mise en page des nouveaux messages</label>
+            <select class="admin-input admin-input--select" id="msDesign">{{#each gabarits}}<option value="{{this.id}}">{{this.nom}}</option>{{/each}}</select>
+          </div>
+          <label class="ms-check"><input type="checkbox" id="msCiter"> Reprendre le message d'origine dans les réponses</label>
+        </section>
+        <section class="ms-section" aria-labelledby="msReadTitle">
+          <h4 id="msReadTitle">Lecture</h4>
+          <label class="ms-check"><input type="checkbox" id="msMarquerLu"> Marquer comme lu à l'ouverture</label>
+          <label class="ms-check"><input type="checkbox" id="msImages"> Toujours afficher les images distantes</label>
+          <p class="gf-modal-hint">Une image distante indique à l'expéditeur que le message a été ouvert.</p>
+          <div class="admin-field">
+            <label class="admin-label" for="msLecture">Ouverture d'un message</label>
+            <select class="admin-input admin-input--select" id="msLecture"><option value="volet">À côté de la liste</option><option value="pleine">À la place de la liste</option></select>
+          </div>
+          <div class="admin-field">
+            <label class="admin-label" for="msSombre">Thème de la messagerie</label>
+            <select class="admin-input admin-input--select" id="msSombre"><option value="theme">Comme le panel</option><option value="toujours">Sombre</option><option value="jamais">Clair</option></select>
+          </div>
+          <div class="admin-field ms-short">
+            <label class="admin-label" for="msParPage">Messages par page</label>
+            <select class="admin-input admin-input--select" id="msParPage"><option value="25">25</option><option value="50">50</option><option value="100">100</option></select>
+          </div>
+        </section>
+      </div>
+      <div class="ms-preview">
+        <span class="admin-label">Aperçu de la signature</span>
+        <iframe id="msPreview" title="Aperçu de la signature" sandbox="allow-popups"></iframe>
+      </div>
+      <p class="gf-modal-err ms-error" id="msError" role="alert"></p>
+      <div class="gf-modal-actions ms-actions">
+        <button type="button" class="btn btn-secondary" data-ms-close>Annuler</button>
+        <button type="submit" class="btn btn-primary" id="msSave">Enregistrer</button>
+      </div>
+    </form>
+  </div>
+</div>
+
+<div id="mailMoveModal" class="gf-modal-backdrop">
+  <div class="gf-modal">
+    <button type="button" class="gf-modal-close" data-mail-close aria-label="Fermer"><svg class="ic" aria-hidden="true"><use href="#i-x"/></svg></button>
+    <h3>Déplacer le message</h3>
+    <form id="mailMoveForm" class="gf-modal-fields">
+      <div class="admin-field"><label class="admin-label" for="mailMoveTarget">Dossier</label><select class="admin-input admin-input--select" id="mailMoveTarget"></select></div>
+      <div class="admin-field" id="mailMoveNewField" hidden><label class="admin-label" for="mailMoveNew">Nom du nouveau dossier</label><input class="admin-input" id="mailMoveNew" type="text" maxlength="80"></div>
+      <p class="gf-modal-err" id="mailMoveError" role="alert"></p>
+      <div class="gf-modal-actions">
+        <button type="button" class="btn btn-secondary" data-mail-close>Annuler</button>
+        <button type="submit" class="btn btn-primary" id="mailMoveSave">Déplacer</button>
+      </div>
+    </form>
+  </div>
+</div>
+
+<div id="mailFolderModal" class="gf-modal-backdrop">
+  <div class="gf-modal">
+    <button type="button" class="gf-modal-close" data-mail-close aria-label="Fermer"><svg class="ic" aria-hidden="true"><use href="#i-x"/></svg></button>
+    <h3 id="mailFolderTitle">Nouveau dossier</h3>
+    <form id="mailFolderForm" class="gf-modal-fields" novalidate>
+      <div class="admin-field" id="mailFolderNameField"><label class="admin-label" for="mailFolderInput">Nom</label><input class="admin-input" id="mailFolderInput" type="text" maxlength="80" autocomplete="off"></div>
+      <div class="admin-field" id="mailFolderParentField"><label class="admin-label" for="mailFolderParent">Emplacement</label><select class="admin-input admin-input--select" id="mailFolderParent"></select></div>
+      <p class="gf-modal-err" id="mailFolderError" role="alert"></p>
+      <div class="gf-modal-actions">
+        <button type="button" class="btn btn-secondary" data-mail-close>Annuler</button>
+        <button type="submit" class="btn btn-primary" id="mailFolderSave">Enregistrer</button>
+      </div>
+    </form>
+  </div>
+</div>
+
+<div id="mcpRefuseModal" class="gf-modal-backdrop">
+  <div class="gf-modal">
+    <button type="button" class="gf-modal-close" data-mail-close aria-label="Fermer"><svg class="ic" aria-hidden="true"><use href="#i-x"/></svg></button>
+    <h3>Refuser l'envoi</h3>
+    <form id="mcpRefuseForm" class="gf-modal-fields" novalidate>
+      <div class="admin-field"><label class="admin-label" for="mcpMotif">Motif</label><textarea class="admin-input" id="mcpMotif" rows="3" maxlength="500"></textarea></div>
+      <p class="gf-modal-err" id="mcpRefuseError" role="alert"></p>
+      <div class="gf-modal-actions">
+        <button type="button" class="btn btn-secondary" data-mail-close>Annuler</button>
+        <button type="submit" class="btn btn-danger" id="mcpRefuseSave">Refuser</button>
+      </div>
+    </form>
+  </div>
+</div>
+
+<div id="mdWhenModal" class="gf-modal-backdrop gf-modal-backdrop--top">
+  <div class="gf-modal">
+    <button type="button" class="gf-modal-close" data-mail-close aria-label="Fermer"><svg class="ic" aria-hidden="true"><use href="#i-x"/></svg></button>
+    <h3 id="mdWhenTitle">Programmer l'envoi</h3>
+    <form id="mdWhenForm" class="gf-modal-fields" novalidate>
+      <div class="admin-field" id="mdReviewerField"><label class="admin-label" for="mdReviewer">Relecteur</label><select class="admin-input admin-input--select" id="mdReviewer"></select></div>
+      <div class="admin-field" id="mdNoteField"><label class="admin-label" for="mdNote">Note pour le relecteur <span class="admin-label-opt">(optionnel)</span></label><textarea class="admin-input" id="mdNote" rows="2" maxlength="1000"></textarea></div>
+      <label class="ms-check" id="mdLaterRow"><input type="checkbox" id="mdLater"> Programmer l'envoi après l'approbation</label>
+      <div class="admin-field" id="mdWhenField">
+        <label class="admin-label" for="mdWhen">Date et heure d'envoi</label>
+        <input class="admin-input" id="mdWhen" type="datetime-local">
+        <div class="md-quick" id="mdQuick"></div>
+      </div>
+      <p class="gf-modal-hint" id="mdWhenHint"></p>
+      <p class="gf-modal-err" id="mdWhenError" role="alert"></p>
+      <div class="gf-modal-actions">
+        <button type="button" class="btn btn-secondary" data-mail-close>Annuler</button>
+        <button type="submit" class="btn btn-primary" id="mdWhenSave">Programmer</button>
+      </div>
+    </form>
+  </div>
+</div>
+
+<div id="mdChangesModal" class="gf-modal-backdrop">
+  <div class="gf-modal">
+    <button type="button" class="gf-modal-close" data-mail-close aria-label="Fermer"><svg class="ic" aria-hidden="true"><use href="#i-x"/></svg></button>
+    <h3>Demander des modifications</h3>
+    <form id="mdChangesForm" class="gf-modal-fields" novalidate>
+      <div class="admin-field"><label class="admin-label" for="mdComment">Modifications à apporter</label><textarea class="admin-input" id="mdComment" rows="4" maxlength="1000"></textarea></div>
+      <p class="gf-modal-err" id="mdChangesError" role="alert"></p>
+      <div class="gf-modal-actions">
+        <button type="button" class="btn btn-secondary" data-mail-close>Annuler</button>
+        <button type="submit" class="btn btn-primary" id="mdChangesSave">Renvoyer à l'auteur</button>
+      </div>
+    </form>
+  </div>
+</div>
+
+<div class="mc-undo" id="mcUndo" role="status" hidden>
+  <span id="mcUndoText"></span>
+  <button type="button" id="mcUndoCancel">Annuler</button>
+  <button type="button" id="mcUndoNow">Envoyer maintenant</button>
+</div>
+
+<div id="mailAccountsModal" class="gf-modal-backdrop">
+  <div class="gf-modal">
+    <button type="button" class="gf-modal-close" data-mail-close aria-label="Fermer"><svg class="ic" aria-hidden="true"><use href="#i-x"/></svg></button>
+    <h3>Boîtes mail</h3>
+    <ul class="mail-tag-list" id="maList"></ul>
+    <form id="maForm" class="gf-modal-fields" novalidate autocomplete="off">
+      <h4 class="ma-form-title" id="maFormTitle">Ajouter une boîte</h4>
+      <div class="admin-field" id="maAdresseField"><label class="admin-label" for="maAdresse">Adresse</label><input class="admin-input" id="maAdresse" type="email" maxlength="200" placeholder="partnerships@gertrudefestival.be" autocomplete="off"></div>
+      <div class="admin-field"><label class="admin-label" for="maNom">Nom d'expéditeur</label><input class="admin-input" id="maNom" type="text" maxlength="80" placeholder="Gertrude Festival" autocomplete="off"></div>
+      <div class="admin-field"><label class="admin-label" for="maPass" id="maPassLabel">Mot de passe de la boîte</label><input class="admin-input" id="maPass" type="password" maxlength="200" autocomplete="new-password"></div>
+      <p class="gf-modal-hint">La connexion est testée avant l'enregistrement. Le mot de passe est conservé chiffré.</p>
+      <p class="gf-modal-err" id="maError" role="alert"></p>
+      <div class="gf-modal-actions">
+        <button type="button" class="btn btn-secondary" id="maCancel" hidden>Annuler</button>
+        <button type="submit" class="btn btn-primary" id="maSave">Ajouter</button>
+      </div>
+    </form>
+  </div>
+</div>
+
+<div id="mailColorModal" class="gf-modal-backdrop">
+  <div class="gf-modal">
+    <button type="button" class="gf-modal-close" data-mail-close aria-label="Fermer"><svg class="ic" aria-hidden="true"><use href="#i-x"/></svg></button>
+    <h3 id="mailColorTitle">Couleur du dossier</h3>
+    <div class="mail-swatches" id="mailColorSwatches"></div>
+    <p class="gf-modal-hint">Les sous-dossiers sans couleur reprennent celle de leur parent.</p>
+    <p class="gf-modal-err" id="mailColorError" role="alert"></p>
+    <div class="gf-modal-actions">
+      <button type="button" class="btn btn-secondary" id="mailColorNone">Sans couleur</button>
+      <button type="button" class="btn btn-secondary" data-mail-close>Annuler</button>
+    </div>
+  </div>
+</div>
+
+<div id="mailTagsModal" class="gf-modal-backdrop">
+  <div class="gf-modal">
+    <button type="button" class="gf-modal-close" data-mail-close aria-label="Fermer"><svg class="ic" aria-hidden="true"><use href="#i-x"/></svg></button>
+    <h3>Étiquettes</h3>
+    <form id="mtTagForm" class="gf-modal-fields" novalidate>
+      <div class="admin-field"><label class="admin-label" for="mtTagName" id="mtTagNameLabel">Nouvelle étiquette</label><input class="admin-input" id="mtTagName" type="text" maxlength="40" autocomplete="off"></div>
+      <div class="mail-swatches" id="mtTagSwatches"></div>
+      <p class="gf-modal-err" id="mtTagError" role="alert"></p>
+      <div class="gf-modal-actions">
+        <button type="button" class="btn btn-secondary" id="mtTagCancel" hidden>Annuler</button>
+        <button type="submit" class="btn btn-primary" id="mtTagSave">Ajouter</button>
+      </div>
+    </form>
+    <ul class="mail-tag-list" id="mtTagList"></ul>
+  </div>
+</div>
+
+<script>window.gfMailComptes = {{{safeJson comptes}}};</script>
+<script src="/javascripts/mail-accounts.js?v={{buildId}}"></script>
+<script>window.gfMailPrefs = {{{safeJson prefs}}};</script>
+<script src="/javascripts/mail-design.js?v={{buildId}}"></script>
+<script src="/javascripts/mail-settings.js?v={{buildId}}"></script>
+<script src="/javascripts/mail-compose.js?v={{buildId}}"></script>
+<script src="/javascripts/mail-layout.js?v={{buildId}}"></script>
+<script src="/javascripts/mail-folders.js?v={{buildId}}"></script>
+<script src="/javascripts/mail-thread.js?v={{buildId}}"></script>
+<script src="/javascripts/mail-triage.js?v={{buildId}}"></script>
+<script src="/javascripts/mail-campaigns.js?v={{buildId}}"></script>
+<script src="/javascripts/mail-differes.js?v={{buildId}}"></script>
+<script src="/javascripts/mail.js?v={{buildId}}"></script>
+{{/if}}

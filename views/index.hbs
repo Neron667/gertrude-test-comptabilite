@@ -1,0 +1,117 @@
+<link rel="stylesheet" href="/stylesheets/index.css?v={{buildId}}">
+
+<div class="page-index">
+
+  <div class="thx-arches" aria-hidden="true">
+    <div class="thx-arch thx-arch--yellow"><img src="/images/E_2026_THX/E2026_2.webp" alt="" width="880" height="1100" fetchpriority="high" decoding="async" style="object-position: 38% center"></div>
+    <div class="thx-arch thx-arch--pink"><img src="/images/E_2026_THX/E2026_4.webp" alt="" width="1375" height="1100" fetchpriority="high" decoding="async" style="object-position: 40% center"></div>
+    <div class="thx-arch thx-arch--green"><img src="/images/E_2026_THX/E2026_3.webp" alt="" width="1651" height="1100" fetchpriority="high" decoding="async" style="object-position: 42% center"></div>
+    <div class="thx-arch thx-arch--amber"><img src="/images/E_2026_THX/E2026_1.webp" alt="" width="880" height="1100" fetchpriority="high" decoding="async" style="object-position: 53% center"></div>
+  </div>
+
+  <div class="hero-content">
+    <h1 class="sr-only">{{tr.seo.home_h1}}</h1>
+    <p class="thx-title" lang="en">Thank you</p>
+    <p class="thx-text">{{tr.home.thanks_text}}</p>
+    <div class="hero-cta-wrap">
+      <a href="/galerie" class="hero-cta-btn">{{tr.home.thanks_cta}}<em class="btn-arrow">→</em></a>
+    </div>
+  </div>
+
+  <button class="scroll-hint" id="scrollHint" aria-label="{{tr.home.scroll_hint}}">
+    <span class="scroll-hint-line"></span>
+  </button>
+
+</div>
+
+{{#if lineUpTable.length}}
+<section class="index-lineup-section">
+
+  <div class="index-lineup-header">
+    <div class="index-lineup-header-text">
+      <p class="index-lineup-eyebrow">Gertrude Festival · 2026</p>
+      <h2 class="index-lineup-title">
+        LINE<span class="index-lineup-line2">UP</span>
+      </h2>
+    </div>
+    <a href="/lineUp" class="index-lineup-more">{{tr.home.see_lineup}}</a>
+  </div>
+
+  <div class="index-lineup-grid">
+    {{#each lineUpTable}}
+    <div class="index-flip-card reveal" role="button" tabindex="0" aria-label="{{this.nom}}">
+      <div class="index-flip-inner">
+        <div class="index-flip-front">
+          <img src="{{this.photo}}" alt="{{this.nom}}" loading="lazy" decoding="async">
+          <div class="index-flip-overlay">
+            <span class="index-flip-time">{{this.heure_passage}}</span>
+          </div>
+        </div>
+        <div class="index-flip-back">
+          <img src="{{this.photo_back}}" alt="" loading="lazy" decoding="async">
+        </div>
+      </div>
+    </div>
+    {{/each}}
+  </div>
+
+  <a href="/billets" class="index-cta-btn">{{tr.home.book_cta}}</a>
+
+</section>
+{{/if}}
+
+<section class="index-pratique-section">
+
+  <div class="pratique-item reveal-left">
+    <span class="pratique-label">{{tr.home.label_date}}</span>
+    <p class="pratique-value">27 <span>{{tr.home.month_june}}</span> 2026</p>
+  </div>
+
+  <div class="pratique-divider"></div>
+
+  <div class="pratique-item reveal-left" style="--delay: 0.15s">
+    <span class="pratique-label">{{tr.home.label_venue}}</span>
+    <p class="pratique-value">{{tr.home.venue_name}}</p>
+    <p class="pratique-sub">{{tr.home.venue_sub}}</p>
+  </div>
+
+  <div class="pratique-divider"></div>
+
+  <div class="pratique-item reveal-left" style="--delay: 0.3s">
+    <span class="pratique-label">{{tr.home.label_schedule}}</span>
+    <p class="pratique-value">{{tr.home.schedule_times}}</p>
+    <p class="pratique-sub">{{tr.home.schedule_sub}}</p>
+  </div>
+
+  <div class="pratique-divider"></div>
+
+  <div class="pratique-item reveal-left" style="--delay: 0.45s">
+    <span class="pratique-label">{{tr.home.label_access}}</span>
+    <p class="pratique-value">{{tr.home.access_main}}</p>
+    <p class="pratique-sub">{{tr.home.access_sub}}</p>
+  </div>
+
+  <div class="pratique-cta reveal-left" style="--delay: 0.6s">
+    <a href="/info" class="pratique-link">{{tr.home.all_info}}</a>
+  </div>
+
+</section>
+
+<script src="/javascripts/flip-card.js?v={{buildId}}"></script>
+<script>
+  document.addEventListener('DOMContentLoaded', function () {
+    gfFlipCard({
+      cardSelector:  '.index-flip-card',
+      innerSelector: '.index-flip-inner',
+      backdropClass: 'index-flip-backdrop',
+      cloneClass:    'index-flip-clone',
+      ratio: 5 / 4
+    });
+
+    document.getElementById('scrollHint')?.addEventListener('click', () => {
+      const next = document.querySelector('.index-lineup-section, .index-pratique-section');
+      const reduce = window.matchMedia('(prefers-reduced-motion: reduce)').matches;
+      next?.scrollIntoView({ behavior: reduce ? 'auto' : 'smooth' });
+    });
+  });
+</script>

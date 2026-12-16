@@ -1,0 +1,143 @@
+<style>
+  .cgv-page {
+    background: #000026;
+    min-height: 100vh;
+    padding: 80px 6vw 100px;
+    color: rgba(255,255,255,0.88);
+    font-family: 'Classica', sans-serif;
+  }
+  .cgv-inner {
+    max-width: 760px;
+    margin: 0 auto;
+  }
+  .cgv-eyebrow {
+    font-size: 0.72rem;
+    font-weight: 600;
+    letter-spacing: 2.5px;
+    text-transform: uppercase;
+    color: #FFDE00;
+    margin-bottom: 12px;
+  }
+  .cgv-title {
+    font-family: 'Classica Bold', 'Classica', sans-serif;
+    font-size: clamp(2rem, 5vw, 3.2rem);
+    font-weight: 700;
+    color: #fff;
+    margin: 0 0 10px;
+    line-height: 1.1;
+  }
+  .cgv-subtitle {
+    font-size: 0.92rem;
+    color: rgba(255,255,255,0.45);
+    margin-bottom: 56px;
+    letter-spacing: 0.5px;
+  }
+  .cgv-article {
+    margin-bottom: 40px;
+  }
+  .cgv-article h2 {
+    font-family: 'Classica Bold', 'Classica', sans-serif;
+    font-size: 1rem;
+    font-weight: 700;
+    letter-spacing: 1.5px;
+    text-transform: uppercase;
+    color: #FFDE00;
+    margin: 0 0 12px;
+  }
+  .cgv-article p, .cgv-article ul {
+    font-size: 0.93rem;
+    line-height: 1.75;
+    color: rgba(255,255,255,0.75);
+    margin: 0 0 10px;
+  }
+  .cgv-article ul {
+    padding-left: 20px;
+  }
+  .cgv-article ul li {
+    margin-bottom: 4px;
+  }
+  .cgv-article a {
+    color: #FFDE00;
+    text-decoration: none;
+  }
+  .cgv-article a:hover {
+    text-decoration: underline;
+  }
+  .cgv-divider {
+    border: none;
+    border-top: 1px solid rgba(255,255,255,0.08);
+    margin: 0 0 40px;
+  }
+</style>
+
+<div class="cgv-page">
+  <div class="cgv-inner">
+
+    <a href="{{seo.home}}" style="display:inline-flex;align-items:center;gap:6px;font-size:0.8rem;color:rgba(255,255,255,0.4);text-decoration:none;letter-spacing:1px;margin-bottom:32px;transition:color .2s;" onmouseover="this.style.color='#FFDE00'" onmouseout="this.style.color='rgba(255,255,255,0.4)'">
+      {{tr.cgv.back}}
+    </a>
+
+    <p class="cgv-eyebrow">Gertrude Festival</p>
+    <h1 class="cgv-title">{{tr.cgv.title}}</h1>
+    <p class="cgv-subtitle">{{tr.cgv.subtitle}}</p>
+
+    <div class="cgv-article">
+      <h2>{{tr.cgv.p1_title}}</h2>
+      <p>{{tr.cgv.p1}}</p>
+      <p>{{linkEmails tr.cgv.p1_org}}</p>
+    </div>
+    <hr class="cgv-divider">
+
+    <div class="cgv-article">
+      <h2>{{tr.cgv.p2_title}}</h2>
+      <p>{{tr.cgv.p2}}</p>
+    </div>
+    <hr class="cgv-divider">
+
+    <div class="cgv-article">
+      <h2>{{tr.cgv.p3_title}}</h2>
+      <p>{{tr.cgv.p3}}</p>
+    </div>
+    <hr class="cgv-divider">
+
+    <div class="cgv-article">
+      <h2>{{tr.cgv.p4_title}}</h2>
+      <p>{{tr.cgv.p4}}</p>
+    </div>
+    <hr class="cgv-divider">
+
+    <div class="cgv-article">
+      <h2>{{tr.cgv.p5_title}}</h2>
+      <p>{{tr.cgv.p5}}</p>
+      <ul>
+        {{#each tr.cgv.p5_list}}<li>{{this}}</li>{{/each}}
+      </ul>
+      <p>{{linkEmails tr.cgv.p5_end}}</p>
+    </div>
+    <hr class="cgv-divider">
+
+    <div class="cgv-article">
+      <h2>{{tr.cgv.p6_title}}</h2>
+      <p>{{tr.cgv.p6}}</p>
+    </div>
+    <hr class="cgv-divider">
+
+    <div class="cgv-article">
+      <h2>{{tr.cgv.p7_title}}</h2>
+      <p>{{tr.cgv.p7}}</p>
+    </div>
+    <hr class="cgv-divider">
+
+    <div class="cgv-article">
+      <h2>{{tr.cgv.p8_title}}</h2>
+      <p>{{linkEmails tr.cgv.p8}}</p>
+    </div>
+    <hr class="cgv-divider">
+
+    <div class="cgv-article">
+      <h2>{{tr.cgv.p9_title}}</h2>
+      <p>{{tr.cgv.p9}}</p>
+    </div>
+
+  </div>
+</div>

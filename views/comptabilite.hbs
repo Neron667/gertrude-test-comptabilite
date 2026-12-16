@@ -1,0 +1,159 @@
+{{> admin_theme}}
+<link rel="stylesheet" href="/stylesheets/admin.css?v={{buildId}}">
+<link rel="stylesheet" href="/stylesheets/depenses.css?v={{buildId}}">
+<link rel="stylesheet" href="/stylesheets/compta.css?v={{buildId}}">
+
+<div class="admin-layout">
+{{> admin_sidebar active="comptabilite"}}
+<main class="admin-main admin-main--page" id="adminMain" tabindex="-1">
+<div class="jourj-page">
+  {{> compta_tabs}}
+
+  {{#if vide}}
+    <div class="empty-state"><p>Aucun exercice comptable. Créer le premier dans les paramètres.</p><a class="btn btn-primary" href="/admin/comptabilite/parametres">Paramètres</a></div>
+  {{else}}
+
+  <div class="page-actions cp-actions">
+    <a class="btn btn-secondary" href="/admin/comptabilite/export"><svg class="ic" aria-hidden="true"><use href="#i-download"/></svg> Comptes Excel</a>
+    {{#unless exercice.cloture}}<a class="btn btn-primary" href="/admin/comptabilite/journal?nouvelle=1"><svg class="ic" aria-hidden="true"><use href="#i-plus"/></svg> Nouvelle écriture</a>{{/unless}}
+  </div>
+
+  <div class="kpi-grid">
+    <div class="kpi kpi--main">
+      <span class="kpi-label">Résultat{{#if enCours}} à ce jour{{/if}}</span>
+      <span class="kpi-value{{#if resultat.negatif}} cp-neg{{/if}}">{{resultat.realiseFmt}}</span>
+      <span class="kpi-note">Budget : {{resultat.budgetFmt}}</span>
+    </div>
+    <div class="kpi">
+      <span class="kpi-label">Trésorerie au {{arretFmt}}</span>
+      <span class="kpi-value">{{tresorerieFmt}}</span>
+      <span class="kpi-note">Comptes et caisses</span>
+    </div>
+    <div class="kpi">
+      <span class="kpi-label">À encaisser</span>
+      <span class="kpi-value">{{patrimoine.creancesFmt}}</span>
+      <span class="kpi-note">{{patrimoine.creances.length}} pièce{{#if (gt patrimoine.creances.length 1)}}s{{/if}}</span>
+    </div>
+    <div class="kpi">
+      <span class="kpi-label">À payer</span>
+      <span class="kpi-value">{{patrimoine.dettesFmt}}</span>
+      <span class="kpi-note">{{patrimoine.dettes.length}} pièce{{#if (gt patrimoine.dettes.length 1)}}s{{/if}}</span>
+    </div>
+  </div>
+
+  {{#if controles.sans_justificatif}}<p class="dp-notice cp-alert"><a href="/admin/comptabilite/journal?filtre=sans_justificatif">{{controles.sans_justificatif}} dépense{{#if (gt controles.sans_justificatif 1)}}s{{/if}} payée{{#if (gt controles.sans_justificatif 1)}}s{{/if}} sans justificatif.</a></p>{{/if}}
+  {{#if controles.echues}}<p class="dp-notice cp-alert cp-alert--danger"><a href="/admin/comptabilite/journal?filtre=a_regler">{{controles.echues}} pièce{{#if (gt controles.echues 1)}}s{{/if}} non réglée{{#if (gt controles.echues 1)}}s{{/if}} après l'échéance.</a></p>{{/if}}
+  {{#if ecartTresorerie}}<p class="dp-notice cp-alert">La trésorerie d'ouverture plus le résultat diffère de {{ecartTresorerie}} de la trésorerie actuelle. Vérifier les soldes d'ouverture dans les paramètres.</p>{{/if}}
+
+  <h2 class="section-subtitle">Compte de résultat</h2>
+  <div class="admin-table-card">
+    <table class="admin-table fin-table fin-bilan cp-resultat">
+      <thead><tr><th scope="col">Poste</th><th scope="col">Budget</th><th scope="col">Réalisé</th><th scope="col">Écart</th><th scope="col">Non réglé</th></tr></thead>
+      <tbody>
+        <tr class="cp-group"><td colspan="5">Recettes</td></tr>
+        {{#each recettesPostes}}
+        <tr>
+          <td>{{this.libelle}}{{#if this.taux}}<span class="cp-bar" aria-hidden="true"><span style="width: {{this.taux}}%"></span></span>{{/if}}</td>
+          <td>{{this.budgetFmt}}</td><td>{{this.realiseFmt}}</td><td{{#if this.ecartMauvais}} class="fin-negative"{{/if}}>{{this.ecartFmt}}</td><td class="text-muted">{{this.nonRegleFmt}}</td>
+        </tr>
+        {{/each}}
+        <tr class="fin-total"><td>Total des recettes</td><td>{{recettes.budgetFmt}}</td><td>{{recettes.realiseFmt}}</td><td></td><td></td></tr>
+        <tr class="cp-group"><td colspan="5">Dépenses</td></tr>
+        {{#each depensesPostes}}
+        <tr>
+          <td>{{this.libelle}}{{#if this.taux}}<span class="cp-bar{{#if this.ecartMauvais}} cp-bar--over{{/if}}" aria-hidden="true"><span style="width: {{this.taux}}%"></span></span>{{/if}}</td>
+          <td>{{this.budgetFmt}}</td><td>{{this.realiseFmt}}</td><td{{#if this.ecartMauvais}} class="fin-negative"{{/if}}>{{this.ecartFmt}}</td><td class="text-muted">{{this.nonRegleFmt}}</td>
+        </tr>
+        {{/each}}
+        <tr class="fin-total"><td>Total des dépenses</td><td>{{depenses.budgetFmt}}</td><td>{{depenses.realiseFmt}}</td><td></td><td></td></tr>
+        <tr class="fin-total"><td>Résultat</td><td{{#if resultat.budgetNegatif}} class="fin-negative"{{/if}}>{{resultat.budgetFmt}}</td><td{{#if resultat.negatif}} class="fin-negative"{{/if}}>{{resultat.realiseFmt}}</td><td></td><td></td></tr>
+      </tbody>
+    </table>
+  </div>
+  <p class="page-sub fin-note">Comptabilité de caisse : une recette ou une dépense compte à sa date de règlement. « Non réglé » : pièces de l'exercice encore à payer ou à encaisser.</p>
+
+  <div class="cp-columns">
+    <section>
+      <h2 class="section-subtitle">État des recettes et dépenses</h2>
+      <div class="admin-table-card">
+        <table class="admin-table fin-table fin-bilan">
+          <thead><tr><th scope="col">Rubrique</th><th scope="col">Montant</th></tr></thead>
+          <tbody>
+            {{#each rubriquesRecettes}}<tr><td>{{this.label}}</td><td>{{this.montantFmt}}</td></tr>{{/each}}
+            <tr class="fin-total"><td>Recettes</td><td>{{recettes.realiseFmt}}</td></tr>
+            {{#each rubriquesDepenses}}<tr><td>{{this.label}}</td><td>{{this.montantFmt}}</td></tr>{{/each}}
+            <tr class="fin-total"><td>Dépenses</td><td>{{depenses.realiseFmt}}</td></tr>
+          </tbody>
+        </table>
+      </div>
+      <p class="page-sub fin-note">Format de la comptabilité simplifiée des petites ASBL. Rattachement des postes à valider avec un comptable.</p>
+    </section>
+
+    <section>
+      <h2 class="section-subtitle">État du patrimoine au {{arretFmt}}</h2>
+      <div class="admin-table-card">
+        <table class="admin-table fin-table fin-bilan">
+          <thead><tr><th scope="col">Élément</th><th scope="col">Montant</th></tr></thead>
+          <tbody>
+            <tr><td>Trésorerie</td><td>{{patrimoine.tresorerieFmt}}</td></tr>
+            <tr><td>Créances (à encaisser)</td><td>{{patrimoine.creancesFmt}}</td></tr>
+            <tr class="fin-total"><td>Avoirs</td><td>{{patrimoine.avoirsFmt}}</td></tr>
+            <tr><td>Dettes (à payer)</td><td>{{patrimoine.dettesFmt}}</td></tr>
+            <tr class="fin-total"><td>Patrimoine net</td><td{{#if patrimoine.netNegatif}} class="fin-negative"{{/if}}>{{patrimoine.netFmt}}</td></tr>
+          </tbody>
+        </table>
+      </div>
+      <p class="page-sub fin-note">Matériel, stocks, droits et engagements : à compléter à la clôture.</p>
+    </section>
+  </div>
+
+  <h2 class="section-subtitle">Trésorerie</h2>
+  <div class="admin-table-card">
+    <table class="admin-table admin-table--cards fin-table">
+      <thead><tr><th scope="col">Compte</th><th scope="col">Ouverture</th><th scope="col">Entrées</th><th scope="col">Sorties</th><th scope="col">Solde</th></tr></thead>
+      <tbody>
+        {{#each comptes}}
+        <tr>
+          <td data-label="Compte"><strong>{{this.nom}}</strong><br><span class="text-muted">{{this.typeLabel}}{{#unless this.actif}} · désactivé{{/unless}}</span></td>
+          <td data-label="Ouverture">{{this.ouvertureFmt}}</td><td data-label="Entrées">{{this.entreesFmt}}</td><td data-label="Sorties">{{this.sortiesFmt}}</td>
+          <td data-label="Solde"><strong{{#if this.negatif}} class="cp-neg"{{/if}}>{{this.soldeFmt}}</strong></td>
+        </tr>
+        {{/each}}
+      </tbody>
+    </table>
+  </div>
+
+  {{#if patrimoine.creances.length}}
+  <h2 class="section-subtitle">À encaisser</h2>
+  <div class="admin-table-card">
+    <table class="admin-table admin-table--cards fin-table">
+      <thead><tr><th scope="col">Pièce</th><th scope="col">Échéance</th><th scope="col">Montant</th></tr></thead>
+      <tbody>
+        {{#each patrimoine.creances}}
+        <tr><td data-label="Pièce"><a class="dp-link" href="/admin/comptabilite/ecritures/{{this.id}}">{{this.piece}}</a> · {{this.libelle}}{{#if this.tiers}}<br><span class="text-muted">{{this.tiers}}</span>{{/if}}</td>
+          <td data-label="Échéance"{{#if this.echue}} class="fin-negative"{{/if}}>{{this.echeanceFmt}}</td><td data-label="Montant">{{this.montantFmt}}</td></tr>
+        {{/each}}
+      </tbody>
+    </table>
+  </div>
+  {{/if}}
+
+  {{#if patrimoine.dettes.length}}
+  <h2 class="section-subtitle">À payer</h2>
+  <div class="admin-table-card">
+    <table class="admin-table admin-table--cards fin-table">
+      <thead><tr><th scope="col">Pièce</th><th scope="col">Échéance</th><th scope="col">Montant</th></tr></thead>
+      <tbody>
+        {{#each patrimoine.dettes}}
+        <tr><td data-label="Pièce"><a class="dp-link" href="/admin/comptabilite/ecritures/{{this.id}}">{{this.piece}}</a> · {{this.libelle}}{{#if this.tiers}}<br><span class="text-muted">{{this.tiers}}</span>{{/if}}</td>
+          <td data-label="Échéance"{{#if this.echue}} class="fin-negative"{{/if}}>{{this.echeanceFmt}}</td><td data-label="Montant">{{this.montantFmt}}</td></tr>
+        {{/each}}
+      </tbody>
+    </table>
+  </div>
+  {{/if}}
+  {{/if}}
+</div>
+</main>
+</div>
+<script src="/javascripts/compta.js?v={{buildId}}"></script>

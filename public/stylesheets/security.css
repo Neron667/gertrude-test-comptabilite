@@ -1,0 +1,121 @@
+/* Security Center : composants du panel (cartes, tableaux, badges, boutons) et quelques mises en page propres.
+   La couleur ne vient que des badges d'état ; la monospace reste réservée aux IP et aux chemins. */
+
+.sec-main section[data-sec-tab] { display: none; margin-bottom: 28px; }
+.sec-main section[data-sec-tab].is-shown { display: block; }
+.sec-main .section-subtitle { margin: 0 0 12px; }
+
+.sec-tabs { margin: 18px 0 22px; flex-wrap: wrap; }
+
+.sec-section-head { display: flex; align-items: center; justify-content: space-between; gap: 12px; flex-wrap: wrap; margin-bottom: 12px; }
+.sec-section-head .section-subtitle { margin: 0; }
+.sec-section-actions { display: flex; align-items: center; gap: 12px; flex-wrap: wrap; font-size: 12.5px; }
+
+.sec-empty { margin: 0; padding: 12px 0; font-size: 13px; color: var(--text-muted); }
+.sec-card-title { margin: 14px 0 8px; font-size: 13px; font-weight: 600; color: var(--text-heading); }
+.sec-card-title:first-child { margin-top: 0; }
+
+/* ── Compteurs ── */
+.sec-stats { display: flex; gap: 12px; flex-wrap: wrap; }
+.sec-stat {
+  flex: 1 1 140px;
+  padding: 14px 18px;
+  background: var(--card-bg);
+  border: 1px solid var(--card-border);
+  border-top: 2px solid var(--card-border);
+  border-radius: var(--radius);
+  box-shadow: var(--shadow-sm);
+}
+.sec-stat--warn   { border-top-color: var(--warn-tx); }
+.sec-stat--danger { border-top-color: var(--danger); }
+.sec-stat-num   { display: block; font-size: 28px; font-weight: 700; color: var(--text-strong); font-variant-numeric: tabular-nums; }
+.sec-stat-label { display: block; margin-top: 2px; font-size: 12.5px; color: var(--text-muted); }
+.sec-stats--mini { margin-bottom: 12px; }
+.sec-stats--mini .sec-stat { padding: 10px 14px; }
+.sec-stats--mini .sec-stat-num { font-size: 20px; }
+
+/* ── Formulaires en ligne ── */
+.sec-form { display: flex; gap: 8px; flex-wrap: wrap; align-items: center; margin-bottom: 12px; }
+.sec-form .admin-input { flex: 1 1 160px; width: auto; }
+.sec-form .admin-input--select { flex: 0 1 200px; }
+.sec-inline { display: inline-flex; gap: 6px; flex-wrap: wrap; align-items: center; }
+.sec-select-sm { width: auto; min-height: 30px; padding-top: 0; padding-bottom: 0; font-size: 12.5px; }
+
+.sec-input--shake { animation: secShake .4s ease; border-color: var(--danger) !important; }
+@keyframes secShake {
+  0%, 100% { transform: translateX(0); }
+  25%      { transform: translateX(-5px); }
+  75%      { transform: translateX(5px); }
+}
+
+/* ── IP, chemins, signaux ── */
+.sec-ip { font-family: var(--font-mono); font-size: 13px; font-weight: 600; color: var(--text-strong); }
+.sec-ip--link { padding: 0; border: none; background: none; cursor: pointer; text-decoration: underline dotted; text-underline-offset: 3px; }
+.sec-ip--link:hover { color: var(--text-accent); }
+.sec-page { padding: 1px 6px; border-radius: 4px; background: var(--code-bg); font-family: var(--font-mono); font-size: 11.5px; }
+.sec-badges { display: flex; gap: 4px; flex-wrap: wrap; margin-top: 6px; }
+
+.sec-signals { list-style: none; margin: 10px 0 0; padding: 10px 0 0; border-top: 1px solid var(--row-border); }
+.sec-signals li { display: flex; gap: 10px; flex-wrap: wrap; align-items: baseline; padding: 3px 0; font-size: 12.5px; }
+.sec-signal-type { flex-shrink: 0; font-weight: 600; color: var(--text-strong); }
+.sec-signal-detail { flex: 1; min-width: 0; color: var(--text-body); font-family: var(--font-mono); font-size: 12px; word-break: break-all; }
+
+/* ── Menaces et analyse ── */
+.sec-threat, .sec-intel { margin-bottom: 10px; }
+.sec-threat-head { display: flex; justify-content: space-between; align-items: flex-start; gap: 12px; flex-wrap: wrap; }
+.sec-threat-actions { display: flex; flex-direction: column; align-items: flex-end; gap: 8px; font-size: 12.5px; }
+.sec-suspect { display: flex; align-items: center; gap: 12px; flex-wrap: wrap; margin-bottom: 10px; border-left: 3px solid var(--danger); }
+.sec-suspect .sec-inline { margin-left: auto; }
+
+/* ── Flux en direct ── */
+.sec-feed { max-height: 340px; overflow-y: auto; font-size: 12.5px; }
+.sec-feed-entry { display: flex; gap: 8px; flex-wrap: wrap; align-items: baseline; padding: 5px 0; border-bottom: 1px solid var(--row-border); }
+.sec-feed-entry:last-child { border-bottom: none; }
+
+/* ── Trafic ── */
+.sec-traffic-grid { display: grid; grid-template-columns: 1fr 1fr; gap: 12px; }
+@media (max-width: 900px) { .sec-traffic-grid { grid-template-columns: 1fr; } }
+.sec-traffic-grid p { margin: 0 0 6px; font-size: 12.5px; }
+.sec-chart-grid { stroke: var(--chart-grid); stroke-width: 1; }
+.sec-chart-tick { fill: var(--chart-tick); font-size: 9px; }
+.sec-chart-bar  { fill: var(--text-accent); opacity: .85; }
+
+/* ── Carte du site ── */
+.sec-sitemap-grid { display: grid; grid-template-columns: repeat(auto-fill, minmax(160px, 1fr)); gap: 10px; }
+.sec-node { display: flex; flex-direction: column; gap: 6px; padding: 14px; }
+.sec-node--active { border-color: var(--success-tx); }
+.sec-node-head { display: flex; justify-content: space-between; align-items: center; gap: 8px; font-size: 13px; }
+.sec-node-path { font-family: var(--font-mono); font-size: 11px; color: var(--text-muted); word-break: break-all; }
+.sec-node .badge { align-self: flex-start; }
+.sec-node-head .badge { align-self: auto; }
+.sec-visitors { display: flex; flex-wrap: wrap; gap: 4px; min-height: 22px; }
+.sec-visitor {
+  width: 22px; height: 22px; border-radius: 50%;
+  display: inline-flex; align-items: center; justify-content: center;
+  background: var(--neutral-bg); color: var(--neutral-tx); font-size: 10px; font-weight: 700;
+}
+.sec-visitor--account { background: var(--success-bg); color: var(--success-tx); }
+
+/* ── Erreurs ── */
+.sec-row-resolved td { opacity: .55; }
+
+/* ── Santé des systèmes ── */
+.sec-sys-summary { display: flex; align-items: center; gap: 8px; margin: 0 0 10px; font-size: 13px; color: var(--text-body); }
+.sec-sys-history { display: flex; align-items: center; gap: 3px; flex-wrap: wrap; margin-bottom: 12px; font-size: 12px; }
+.sec-sys-history .text-muted { margin-left: 8px; }
+.sec-sys-tick { display: inline-block; width: 7px; height: 22px; border-radius: 2px; background: var(--success-tx); opacity: .7; }
+.sec-sys-tick--fail { background: var(--danger); opacity: 1; }
+.sec-sys-grid { display: grid; grid-template-columns: repeat(auto-fill, minmax(300px, 1fr)); gap: 10px; }
+.sec-sys-card { display: flex; align-items: center; gap: 12px; padding: 12px 14px; font-size: 12.5px; }
+.sec-sys-card--fail { border-left: 3px solid var(--danger); }
+.sec-sys-body { display: flex; flex-direction: column; gap: 2px; flex: 1; min-width: 0; }
+.sec-sys-body .text-muted { overflow: hidden; text-overflow: ellipsis; }
+
+/* ── Urgence ── */
+#sec-panic .sec-form { margin: 14px 0 0; }
+#sec-panic .sec-form .admin-input { flex: 0 1 260px; }
+
+@media (max-width: 768px) {
+  .sec-threat-actions { align-items: flex-start; }
+  .sec-suspect .sec-inline { margin-left: 0; }
+}

@@ -1,0 +1,1 @@
+ALTER TABLE sponsors ADD COLUMN IF NOT EXISTS website_url VARCHAR(500);

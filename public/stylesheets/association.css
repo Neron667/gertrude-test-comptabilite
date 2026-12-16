@@ -1,0 +1,92 @@
+/* Page « L'association » : présentation de l'ASBL et informations légales */
+
+.asso-page {
+  background: #000026;
+  min-height: 100vh;
+  padding: 140px 6vw 100px;
+  color: rgba(255, 255, 255, 0.88);
+}
+
+.asso-inner {
+  max-width: 760px;
+  margin: 0 auto;
+}
+
+.asso-eyebrow {
+  font-size: 0.78rem;
+  font-weight: 600;
+  color: #FFDE00;
+  margin: 0 0 12px;
+}
+
+.asso-title {
+  font-family: 'Classica Bold', 'Classica', sans-serif;
+  font-size: clamp(2.2rem, 6vw, 3.6rem);
+  line-height: 1.05;
+  color: #fff;
+  margin: 0 0 20px;
+}
+
+.asso-lead {
+  font-size: 1.1rem;
+  line-height: 1.7;
+  color: rgba(255, 255, 255, 0.8);
+  margin: 0 0 56px;
+}
+
+.asso-section {
+  padding: 32px 0;
+  border-top: 1px solid rgba(255, 255, 255, 0.1);
+}
+
+.asso-section h2 {
+  font-family: 'Classica Bold', 'Classica', sans-serif;
+  font-size: 1.25rem;
+  color: #FFDE00;
+  margin: 0 0 14px;
+}
+
+.asso-section p,
+.asso-section li {
+  font-size: 0.98rem;
+  line-height: 1.75;
+  color: rgba(255, 255, 255, 0.78);
+}
+
+.asso-section p { margin: 0 0 12px; }
+.asso-section ul { margin: 0; padding-left: 20px; }
+.asso-section li { margin-bottom: 6px; }
+
+.asso-section a {
+  color: #FFDE00;
+  text-underline-offset: 3px;
+}
+
+/* Ancre visée par le lien « ASBL » du pied de page : sous l'en-tête fixe */
+#asbl { scroll-margin-top: 100px; }
+
+.asso-legal { margin: 0; }
+
+.asso-legal > div {
+  display: grid;
+  grid-template-columns: minmax(150px, 34%) 1fr;
+  gap: 16px;
+  padding: 10px 0;
+  border-bottom: 1px solid rgba(255, 255, 255, 0.06);
+}
+
+.asso-legal dt {
+  font-size: 0.9rem;
+  color: rgba(255, 255, 255, 0.5);
+}
+
+.asso-legal dd {
+  margin: 0;
+  font-size: 0.95rem;
+  color: #fff;
+}
+
+@media (max-width: 560px) {
+  .asso-page { padding-top: 110px; }
+  .asso-legal > div { grid-template-columns: 1fr; gap: 2px; }
+}

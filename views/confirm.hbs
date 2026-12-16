@@ -1,0 +1,71 @@
+<link rel="stylesheet" href="/stylesheets/login.css?v={{buildId}}">
+
+<div class="auth">
+  <div class="auth-colorstrip" aria-hidden="true"></div>
+
+  <aside class="auth-brand">
+    <a href="/" class="auth-brand-logo-link">
+      <img src="/images/logoheader3.png" alt="Gertrude Festival" class="auth-brand-logo">
+    </a>
+    <div class="auth-brand-content">
+      <p class="auth-brand-eyebrow">{{tr.auth.confirm_eyebrow}}</p>
+      <p class="auth-brand-date">27 JUIN 2026 · RHODE-SAINT-GENÈSE</p>
+    </div>
+  </aside>
+
+  <main class="auth-panel">
+    <a href="/" class="auth-logo-link"><img src="/images/logoheader3.png" alt="Gertrude Festival" class="auth-logo"></a>
+
+    {{#if error}}<p class="auth-alert auth-alert--error" role="alert">{{error}}</p>{{/if}}
+
+    <div class="auth-box">
+      <h1 class="auth-title">{{tr.auth.confirm_title}}</h1>
+      {{#if googleOnly}}
+      <p class="auth-note">{{tr.auth.confirm_google}}</p>
+      <a class="auth-google" href="/auth/confirm/google?redirect={{redirectParam}}">
+        {{> google_icon}}
+        <span>{{tr.auth.confirm_google_btn}}</span>
+      </a>
+      {{else if noMethod}}
+      <p class="auth-note">{{tr.auth.err_confirm_no_method}}</p>
+      <a class="auth-back-link" href="/auth/account">{{tr.auth.account_eyebrow}}</a>
+      {{else}}
+      <p class="auth-note">{{#if recovery}}{{tr.auth.tfa_recovery_note}}{{else}}{{note}}{{/if}}</p>
+      <form method="POST" action="/auth/confirm" class="auth-form" data-check-required>
+        <input type="hidden" name="redirect" value="{{redirect}}">
+        {{#if needPassword}}
+        <div class="auth-field">
+          <input type="password" id="confirm-password" name="password" placeholder=" " required autocomplete="current-password" autofocus>
+          <label for="confirm-password">{{tr.auth.password}}</label>
+          <button type="button" class="auth-eye" data-password-toggle="confirm-password" aria-label="{{tr.auth.show_password}}" tabindex="-1"></button>
+        </div>
+        {{/if}}
+        {{#if needCode}}
+        {{#if recovery}}
+        <input type="hidden" name="mode" value="recovery">
+        <div class="auth-field">
+          <input id="confirm-code" name="code" type="text" placeholder=" " autocomplete="off" autocapitalize="none" spellcheck="false" maxlength="20" required{{#unless needPassword}} autofocus{{/unless}}>
+          <label for="confirm-code">{{tr.auth.tfa_recovery_code}}</label>
+        </div>
+        {{else}}
+        <div class="auth-field">
+          <input id="confirm-code" name="code" type="text" class="auth-code" placeholder=" " inputmode="numeric" pattern="[0-9 ]*" maxlength="7" autocomplete="one-time-code" required{{#unless needPassword}} autofocus{{/unless}}>
+          <label for="confirm-code">{{tr.auth.tfa_code}}</label>
+        </div>
+        {{/if}}
+        {{/if}}
+        <button type="submit" class="auth-submit">{{tr.auth.confirm_btn}}</button>
+      </form>
+      {{#if needCode}}
+      {{#if recovery}}
+      <a class="auth-back-link" href="/auth/confirm?redirect={{redirectParam}}">{{tr.auth.tfa_use_app}}</a>
+      {{else}}
+      <a class="auth-back-link" href="/auth/confirm?mode=recovery&redirect={{redirectParam}}">{{tr.auth.tfa_use_recovery}}</a>
+      {{/if}}
+      {{/if}}
+      {{/if}}
+      <a class="auth-back-link auth-back-link--muted" href="{{redirect}}">{{tr.auth.confirm_back}}</a>
+    </div>
+  </main>
+</div>
+<script src="/javascripts/password-field.js?v={{buildId}}" defer></script>

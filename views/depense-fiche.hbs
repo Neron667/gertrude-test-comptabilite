@@ -1,0 +1,142 @@
+{{> admin_theme}}
+<link rel="stylesheet" href="/stylesheets/admin.css?v={{buildId}}">
+<link rel="stylesheet" href="/stylesheets/filefield.css?v={{buildId}}">
+<link rel="stylesheet" href="/stylesheets/depenses.css?v={{buildId}}">
+
+<div class="admin-layout">
+{{> admin_sidebar active="depenses"}}
+<main class="admin-main admin-main--page" id="adminMain" tabindex="-1">
+<div class="jourj-page" id="dpPage" data-id="{{depense.id}}" data-objet="{{depense.objet}}">
+  <a class="page-back" href="/admin/depenses"><svg class="ic" aria-hidden="true"><use href="#i-arrow-left"/></svg>Dépenses</a>
+  <div class="jourj-header">
+    <h1 class="jourj-title">{{depense.numero}} · {{depense.objet}}</h1>
+    <span class="badge {{depense.statutBadge}}">{{depense.statutLabel}}</span>
+    {{#if isMine}}{{#if depense.enAttente}}
+    <div class="page-actions dp-head-actions">
+      <button type="button" class="btn btn-secondary" id="dpEdit">Modifier</button>
+      <div class="row-menu">
+        <button type="button" class="admin-icon-btn" data-row-menu aria-haspopup="true" aria-expanded="false" aria-label="Plus d'actions" title="Plus d'actions"><svg class="ic" aria-hidden="true"><use href="#i-ellipsis"/></svg></button>
+        <div class="row-menu-list" hidden><button type="button" class="row-menu-danger" id="dpCancelRequest">Retirer la demande</button></div>
+      </div>
+    </div>
+    {{/if}}{{/if}}
+  </div>
+
+  <div class="dp-layout">
+    <section class="dp-card" aria-labelledby="dpInfoTitle">
+      <h2 class="section-subtitle" id="dpInfoTitle">Dépense</h2>
+      <dl class="page-info">
+        <dt>Montant</dt><dd><strong>{{depense.montantFmt}}</strong></dd>
+        <dt>Fournisseur</dt><dd>{{depense.fournisseur}}</dd>
+        <dt>Catégorie</dt><dd>{{depense.categorie}}</dd>
+        <dt>Date</dt><dd>{{depense.dateFmt}}</dd>
+        <dt>Édition</dt><dd>{{depense.edition_nom}}</dd>
+        <dt>Demandeur</dt><dd>{{depense.demandeur_nom}}{{#if depense.demandeur_email}}<br><a href="mailto:{{depense.demandeur_email}}">{{depense.demandeur_email}}</a>{{/if}}</dd>
+        <dt>Demandé le</dt><dd>{{depense.cree_fmt}}</dd>
+        <dt>Justificatif</dt><dd>{{#if depense.justificatif_fichier}}<a href="/admin/depenses/{{depense.id}}/justificatif" target="_blank" rel="noopener">{{depense.justificatif_nom}}</a>{{else}}Aucun{{/if}}</dd>
+        {{#if depense.note}}<dt>Note</dt><dd class="dp-pre">{{depense.note}}</dd>{{/if}}
+      </dl>
+    </section>
+
+    <div class="dp-side">
+      {{#if depense.enAttente}}
+      <section class="dp-card" aria-labelledby="dpPayTitle">
+        <h2 class="section-subtitle" id="dpPayTitle">Virement à effectuer</h2>
+        <dl class="page-info dp-copy-list">
+          <dt>Bénéficiaire</dt><dd><span>{{depense.titulaire}}</span><button type="button" class="dp-copy" data-copy="{{depense.titulaire}}" aria-label="Copier le bénéficiaire">Copier</button></dd>
+          <dt>IBAN</dt><dd><span>{{depense.ibanFmt}}</span><button type="button" class="dp-copy" data-copy="{{depense.iban}}" aria-label="Copier l'IBAN">Copier</button></dd>
+          <dt>Montant</dt><dd><span>{{depense.montantFmt}}</span><button type="button" class="dp-copy" data-copy="{{montantBrut}}" aria-label="Copier le montant">Copier</button></dd>
+          <dt>Communication</dt><dd><span>{{communication}}</span><button type="button" class="dp-copy" data-copy="{{communication}}" aria-label="Copier la communication">Copier</button></dd>
+        </dl>
+      </section>
+      {{#if canProcess}}
+      <section class="dp-card" aria-labelledby="dpDoneTitle">
+        <h2 class="section-subtitle" id="dpDoneTitle">Enregistrer le remboursement</h2>
+        <form id="dpPayForm" class="gf-modal-fields" novalidate>
+          <div class="dp-grid">
+            <div class="admin-field"><label class="admin-label" for="dpPayDate">Date</label><input class="admin-input" id="dpPayDate" name="date" type="date" max="{{today}}" value="{{today}}" required></div>
+            <div class="admin-field"><label class="admin-label" for="dpPayAmount">Montant (€)</label><input class="admin-input" id="dpPayAmount" name="montant" type="text" inputmode="decimal" value="{{montantBrut}}" required></div>
+            <div class="admin-field">
+              <label class="admin-label" for="dpPayMoyen">Moyen</label>
+              <select class="admin-input admin-input--select" id="dpPayMoyen" name="moyen"><option value="virement">Virement</option><option value="especes">Espèces</option><option value="autre">Autre</option></select>
+            </div>
+            <div class="admin-field"><label class="admin-label" for="dpPayRef">Référence <span class="admin-label-opt">(optionnel)</span></label><input class="admin-input" id="dpPayRef" name="reference" type="text" maxlength="200" value="{{communication}}"></div>
+          </div>
+          <div class="dp-actions">
+            <button type="button" class="btn btn-secondary" id="dpRefuse">Refuser</button>
+            <button type="submit" class="btn btn-primary" id="dpPaySave">Marquer comme remboursé</button>
+          </div>
+        </form>
+      </section>
+      {{else}}
+      <p class="dp-notice">Traitement réservé à une autre personne.</p>
+      {{/if}}
+      {{/if}}
+
+      {{#if depense.estRembourse}}
+      <section class="dp-card" aria-labelledby="dpRefundTitle">
+        <h2 class="section-subtitle" id="dpRefundTitle">Remboursement</h2>
+        <dl class="page-info">
+          <dt>Montant</dt><dd><strong>{{depense.montantRembourseFmt}}</strong>{{#if depense.partiel}} <span class="badge badge-pending">Partiel</span>{{/if}}</dd>
+          <dt>Date</dt><dd>{{depense.rembourseFmt}}</dd>
+          <dt>Moyen</dt><dd>{{depense.moyenLabel}}</dd>
+          <dt>Référence</dt><dd>{{#if depense.reference}}{{depense.reference}}{{else}}Aucune{{/if}}</dd>
+          <dt>Bénéficiaire</dt><dd>{{depense.titulaire}}</dd>
+          <dt>IBAN</dt><dd>{{depense.ibanFmt}}</dd>
+          <dt>Traité par</dt><dd>{{depense.traite_par_nom}}, le {{depense.traite_fmt}}</dd>
+        </dl>
+      </section>
+      {{/if}}
+
+      {{#if depense.estRefuse}}
+      <section class="dp-card" aria-labelledby="dpRefusedTitle">
+        <h2 class="section-subtitle" id="dpRefusedTitle">Refus</h2>
+        <dl class="page-info">
+          <dt>Motif</dt><dd class="dp-pre">{{depense.motif_refus}}</dd>
+          <dt>Traité par</dt><dd>{{depense.traite_par_nom}}, le {{depense.traite_fmt}}</dd>
+        </dl>
+      </section>
+      {{/if}}
+
+      {{#unless depense.enAttente}}{{#if canProcess}}
+      <button type="button" class="btn btn-secondary btn-sm dp-reopen" id="dpReopen">Rouvrir la dépense</button>
+      {{/if}}{{/unless}}
+    </div>
+  </div>
+</div>
+</main>
+</div>
+
+{{#if isMine}}{{#if depense.enAttente}}
+<div id="dpModal" class="gf-modal-backdrop">
+  <div class="gf-modal">
+    <button type="button" class="gf-modal-close" data-dp-close aria-label="Fermer"><svg class="ic" aria-hidden="true"><use href="#i-x"/></svg></button>
+    <h3>Modifier la dépense</h3>
+    <form id="dpForm" class="gf-modal-fields" novalidate data-action="/admin/depenses/{{depense.id}}" data-selected="{{depense.categorie}}" data-categories="{{#each categories}}{{this.value}}|{{/each}}">
+      {{> depense_fields hasFile=depense.justificatif_fichier today=today objet=depense.objet fournisseur=depense.fournisseur montant=montantBrut date=depense.date_iso titulaire=depense.titulaire iban=depense.ibanFmt note=depense.note}}
+      <div class="gf-modal-actions">
+        <button type="button" class="btn btn-secondary" data-dp-close>Annuler</button>
+        <button type="submit" class="btn btn-primary" id="dpSave">Enregistrer</button>
+      </div>
+    </form>
+  </div>
+</div>
+{{/if}}{{/if}}
+
+<div id="dpRefuseModal" class="gf-modal-backdrop">
+  <div class="gf-modal">
+    <button type="button" class="gf-modal-close" data-dp-close aria-label="Fermer"><svg class="ic" aria-hidden="true"><use href="#i-x"/></svg></button>
+    <h3>Refuser la dépense</h3>
+    <form id="dpRefuseForm" class="gf-modal-fields" novalidate>
+      <div class="admin-field"><label class="admin-label" for="dpMotif">Motif</label><textarea class="admin-input" id="dpMotif" rows="3" maxlength="1000" required></textarea></div>
+      <p class="gf-modal-err" id="dpRefuseError" role="alert"></p>
+      <div class="gf-modal-actions">
+        <button type="button" class="btn btn-secondary" data-dp-close>Annuler</button>
+        <button type="submit" class="btn btn-danger" id="dpRefuseSave">Refuser</button>
+      </div>
+    </form>
+  </div>
+</div>
+
+<script src="/javascripts/filefield.js?v={{buildId}}"></script>
+<script src="/javascripts/depenses.js?v={{buildId}}"></script>

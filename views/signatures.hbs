@@ -1,0 +1,126 @@
+{{> admin_theme}}
+<link rel="stylesheet" href="/stylesheets/admin.css?v={{buildId}}">
+<link rel="stylesheet" href="/stylesheets/filefield.css?v={{buildId}}">
+<link rel="stylesheet" href="/stylesheets/pdf-pages.css?v={{buildId}}">
+<link rel="stylesheet" href="/stylesheets/signature-admin.css?v={{buildId}}">
+
+<div class="admin-layout">
+{{> admin_sidebar active="documents"}}
+<main class="admin-main admin-main--page" id="adminMain" tabindex="-1">
+<div class="jourj-page">
+  <div class="jourj-header">
+    <h1 class="jourj-title">Documents</h1>
+    <div class="segmented" role="navigation" aria-label="Outils de documents">
+      <a class="segmented-btn is-on" href="/admin/signatures" aria-current="page">Signatures</a>
+      <a class="segmented-btn" href="/admin/courrier">Papier à en-tête</a>
+    </div>
+    <button type="button" class="btn btn-primary" id="sigToggle">Nouveau document</button>
+  </div>
+
+  <section class="sig-editor" id="sigEditor" hidden>
+    <form id="sigForm">
+      <div class="sig-editor-grid">
+        <div class="sig-editor-side">
+          <div class="admin-field">
+            <label class="admin-label" for="sigTitre">Titre</label>
+            <input class="admin-input" id="sigTitre" name="titre" type="text" maxlength="200" required >
+          </div>
+          <div class="admin-field">
+            <span class="admin-label">Fichier PDF</span>
+            <input id="sigPdf" name="pdf" type="file" accept="application/pdf,.pdf" data-filefield="Déposer le PDF (20 Mo max.)">
+          </div>
+          <div class="admin-field">
+            <label class="admin-label" for="sigMessage">Message <span class="admin-label-opt">(optionnel)</span></label>
+            <textarea class="admin-input" id="sigMessage" name="message" rows="3" maxlength="2000"></textarea>
+          </div>
+          <div class="admin-field">
+            <label class="admin-label" for="sigDays">Validité des liens</label>
+            <select class="admin-input admin-input--select" id="sigDays" name="expires_days">
+              <option value="7">7 jours</option>
+              <option value="14">14 jours</option>
+              <option value="30" selected>30 jours</option>
+              <option value="90">90 jours</option>
+            </select>
+          </div>
+          <div class="admin-field">
+            <span class="admin-label">Encart à placer</span>
+            <div class="sig-tools" id="sigTools">
+              <button type="button" class="sig-tool" data-type="signature" aria-pressed="true">Signature</button>
+              <button type="button" class="sig-tool" data-type="date" aria-pressed="false">Date</button>
+            </div>
+          </div>
+          <div class="admin-field">
+            <span class="admin-label">Signataires</span>
+            <div class="sig-signers" id="sigSigners"></div>
+            <button type="button" class="btn btn-secondary btn-sm" id="sigAddSigner">Ajouter un signataire</button>
+          </div>
+          <button type="submit" class="admin-form-btn admin-form-btn--blue" id="sigSubmit">Envoyer pour signature</button>
+        </div>
+        <div class="sig-editor-view">
+          <p class="sig-hint" id="sigHint">Ajouter un PDF pour placer les encarts.</p>
+          <div class="sig-pages" id="sigPages"></div>
+        </div>
+      </div>
+    </form>
+  </section>
+
+  {{#unless documents.length}}
+    <div class="sig-empty">Aucun document.</div>
+  {{/unless}}
+  {{#each documents}}
+    <article class="sig-doc">
+      <div class="sig-doc-head">
+        <h3 class="sig-doc-title">{{titre}}</h3>
+        <span class="badge {{#if isDone}}badge-success{{else}}badge-pending{{/if}}">{{statusLabel}}</span>
+      </div>
+      <p class="sig-doc-meta">
+        Signatures : {{signedCount}}/{{totalSigners}} · {{pageCount}} page{{#if (gt pageCount 1)}}s{{/if}} · Envoyé le {{createdAt}}{{#if createdBy}} par {{createdBy}}{{/if}}
+        {{#if completedAt}} · Terminé le {{completedAt}}{{else}}{{#if isOpen}} · Expire le {{expiresAt}}{{/if}}{{/if}}
+      </p>
+      {{#if publicSha256}}
+      <details class="sig-doc-hashes">
+        <summary>Empreintes SHA-256</summary>
+        <p class="sig-doc-hash">PDF signé : {{publicSha256}}</p>
+        {{#if archiveSha256}}<p class="sig-doc-hash">Archive : {{archiveSha256}}</p>{{/if}}
+      </details>
+      {{/if}}
+      <table class="sig-rows">
+        <tbody>
+          {{#each signers}}
+            <tr>
+              <td>{{name}}<span class="sig-rows-email">{{email}}</span></td>
+              <td>
+                {{#if signedAt}}<span class="sig-state-signed">Signé le {{signedAt}}</span>
+                {{else}}{{#if viewedAt}}Ouvert le {{viewedAt}}{{else}}Non ouvert{{/if}}{{/if}}
+                {{#if emailFailed}}{{#unless signedAt}}<br><span class="sig-state-failed">Email non envoyé</span>{{/unless}}{{/if}}
+              </td>
+              <td class="sig-rows-actions">
+                {{#if canRemind}}
+                  <button type="button" class="btn {{#if emailFailed}}btn-primary{{else}}btn-secondary{{/if}} btn-sm" data-action="copy" data-doc="{{../id}}" data-signer="{{id}}">Copier le lien</button>
+                  <button type="button" class="btn btn-secondary btn-sm" data-action="remind" data-doc="{{../id}}" data-signer="{{id}}" data-email="{{email}}">Relancer</button>
+                {{/if}}
+              </td>
+            </tr>
+          {{/each}}
+        </tbody>
+      </table>
+      <div class="sig-doc-actions">
+        <a class="btn btn-secondary btn-sm" href="/admin/signatures/{{id}}/original.pdf">PDF d'origine</a>
+        {{#if isDone}}
+          <a class="btn btn-primary btn-sm" href="/admin/signatures/{{id}}/signed.pdf">PDF signé</a>
+          <a class="btn btn-secondary btn-sm" href="/admin/signatures/{{id}}/archive.pdf" title="Avec certificat. À ne pas publier.">Archive</a>
+          <a class="btn btn-secondary btn-sm" href="/verifier" target="_blank" rel="noopener">Vérifier un PDF</a>
+        {{/if}}
+        {{#if needsFinalize}}<button type="button" class="btn btn-primary btn-sm" data-action="finalize" data-doc="{{id}}">Générer le PDF final</button>{{/if}}
+        {{#if isOpen}}<button type="button" class="btn btn-secondary btn-sm" data-action="cancel" data-doc="{{id}}">Annuler l'envoi</button>{{/if}}
+        <button type="button" class="btn btn-danger-outline btn-sm" data-action="delete" data-doc="{{id}}">Supprimer</button>
+      </div>
+    </article>
+  {{/each}}
+</div>
+</main>
+</div>
+
+<script src="/javascripts/filefield.js?v={{buildId}}"></script>
+<script src="/javascripts/pdf-pages.js?v={{buildId}}"></script>
+<script src="/javascripts/signature-editor.js?v={{buildId}}"></script>

@@ -1,0 +1,34 @@
+<div id="vaModal" class="gf-modal-backdrop">
+  <div class="gf-modal">
+    <button type="button" class="gf-modal-close" data-va-close aria-label="Fermer"><svg class="ic" aria-hidden="true"><use href="#i-x"/></svg></button>
+    <h3 id="vaModalTitle">Nouvelle assemblée</h3>
+    <form id="vaForm" class="gf-modal-fields" novalidate>
+      <div class="admin-field">
+        <label class="admin-label" for="vaTitre">Titre</label>
+        <input class="admin-input" id="vaTitre" name="titre" type="text" maxlength="200" required>
+      </div>
+      <div class="admin-field">
+        <label class="admin-label" for="vaDate">Date et heure <span class="admin-label-opt">(optionnel)</span></label>
+        <input class="admin-input" id="vaDate" name="date" type="datetime-local">
+      </div>
+      <div class="admin-field">
+        <label class="admin-label" for="vaLieu">Lieu <span class="admin-label-opt">(optionnel)</span></label>
+        <input class="admin-input" id="vaLieu" name="lieu" type="text" maxlength="300">
+      </div>
+      <div class="admin-field">
+        <label class="admin-label" for="vaMax">Procurations par membre</label>
+        <input class="admin-input" id="vaMax" name="max_procurations" type="number" min="0" max="{{max}}" step="1" value="1" required aria-describedby="vaMaxHint">
+        <p class="page-sub" id="vaMaxHint">0 pour ne pas autoriser de procuration.</p>
+      </div>
+      <div class="admin-field">
+        <label class="admin-label" for="vaMessage">Message aux membres <span class="admin-label-opt">(optionnel)</span></label>
+        <textarea class="admin-input" id="vaMessage" name="message" rows="3" maxlength="4000"></textarea>
+      </div>
+      <p class="gf-modal-err" id="vaError" role="alert"></p>
+      <div class="gf-modal-actions">
+        <button type="button" class="btn btn-secondary" data-va-close>Annuler</button>
+        <button type="submit" class="btn btn-primary" id="vaSave">Enregistrer</button>
+      </div>
+    </form>
+  </div>
+</div>

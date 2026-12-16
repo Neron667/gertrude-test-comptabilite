@@ -1,0 +1,975 @@
+{{> admin_theme}}
+<link rel="stylesheet" href="/stylesheets/admin.css?v={{buildId}}">
+<link rel="stylesheet" href="/stylesheets/security.css?v={{buildId}}">
+
+<div class="admin-layout">
+  {{> admin_sidebar active="security"}}
+
+  <main class="admin-main sec-main" id="adminMain" tabindex="-1">
+
+    <header class="page-head">
+      <div>
+        <h1 class="admin-section-title">Sécurité</h1>
+      </div>
+      <span class="badge badge-neutral" id="secStatus">Chargement…</span>
+    </header>
+
+    <div class="sec-stats">
+      <div class="sec-stat" id="statThreats">
+        <span class="sec-stat-num" id="numThreats">—</span>
+        <span class="sec-stat-label">Menaces actives</span>
+      </div>
+      <div class="sec-stat">
+        <span class="sec-stat-num" id="numBans">—</span>
+        <span class="sec-stat-label">IP bannies</span>
+      </div>
+      <div class="sec-stat">
+        <span class="sec-stat-num" id="numOnline">—</span>
+        <span class="sec-stat-label">Visiteurs en ligne</span>
+      </div>
+      <div class="sec-stat">
+        <span class="sec-stat-num" id="numSignals">—</span>
+        <span class="sec-stat-label">Signaux (30 min)</span>
+      </div>
+      <div class="sec-stat" id="statErrors">
+        <span class="sec-stat-num" id="numErrors">—</span>
+        <span class="sec-stat-label">Erreurs (24 h)</span>
+      </div>
+    </div>
+
+    <div class="segmented sec-tabs" role="tablist" aria-label="Sections de la sécurité">
+      <button type="button" role="tab" class="segmented-btn is-on" data-tab="apercu" aria-controls="sec-systems sec-live" aria-selected="true">En direct</button>
+      <button type="button" role="tab" class="segmented-btn" data-tab="menaces" aria-controls="sec-threats sec-intel sec-bans sec-whitelist" aria-selected="false">Menaces et IP</button>
+      <button type="button" role="tab" class="segmented-btn" data-tab="activite" aria-controls="sec-traffic sec-sitemap sec-visitors sec-auth" aria-selected="false">Activité</button>
+      <button type="button" role="tab" class="segmented-btn" data-tab="journaux" aria-controls="sec-errors sec-audit" aria-selected="false">Journaux</button>
+      <button type="button" role="tab" class="segmented-btn" data-tab="urgence" aria-controls="sec-panic" aria-selected="false">Urgence</button>
+    </div>
+
+    <section id="sec-systems" data-sec-tab="apercu">
+      <div class="sec-section-head">
+        <h2 class="section-subtitle">Systèmes</h2>
+        <div class="sec-section-actions">
+          <span id="sysLastCheck" class="text-muted"></span>
+          <button type="button" class="btn btn-sm btn-secondary" id="sysRunBtn">Vérifier</button>
+        </div>
+      </div>
+      <p class="sec-sys-summary" id="sysSummary">Chargement…</p>
+      <div class="sec-sys-history" id="sysHistory"></div>
+      <div class="sec-sys-grid" id="sysGrid"></div>
+    </section>
+
+    <section id="sec-live" data-sec-tab="apercu">
+      <div class="sec-section-head">
+        <h2 class="section-subtitle">Flux en direct</h2>
+        <span id="streamState" role="status" hidden>
+          <span class="badge badge-pending" id="streamStateLabel">Flux interrompu</span>
+          <button type="button" class="btn btn-sm btn-secondary" id="streamReload" hidden>Recharger</button>
+        </span>
+      </div>
+      <div class="admin-card sec-feed" id="secFeed">
+        <p class="sec-empty">Aucun événement.</p>
+      </div>
+    </section>
+
+    <section id="sec-threats" data-sec-tab="menaces">
+      <h2 class="section-subtitle">Menaces actives</h2>
+      <div id="threatList"><p class="sec-empty">Chargement…</p></div>
+    </section>
+
+    <section id="sec-intel" data-sec-tab="menaces">
+      <h2 class="section-subtitle">Analyse d'une IP</h2>
+      <form class="admin-card sec-form" id="intelForm">
+        <input type="text" id="intelIpInput" placeholder="Adresse IP" class="admin-input" aria-label="Adresse IP à analyser">
+        <button type="submit" class="btn btn-sm btn-secondary">Analyser</button>
+      </form>
+      <div id="intelResult"><p class="sec-empty">Bannissement, menaces, présence et connexions de cette IP.</p></div>
+    </section>
+
+    <section id="sec-bans" data-sec-tab="menaces">
+      <div class="sec-section-head">
+        <h2 class="section-subtitle">IP bannies</h2>
+        <a class="btn btn-sm btn-secondary" href="/admin/export/bans"><svg class="ic" aria-hidden="true"><use href="#i-download"/></svg> Exporter</a>
+      </div>
+      <form class="admin-card sec-form" id="banForm">
+        <input type="text" id="banIpInput" placeholder="Adresse IP" class="admin-input" aria-label="Adresse IP à bannir">
+        <select id="banDurSelect" class="admin-input admin-input--select" aria-label="Durée">
+          <option value="15m">15 min</option>
+          <option value="1h" selected>1 h</option>
+          <option value="6h">6 h</option>
+          <option value="24h">24 h</option>
+          <option value="perm">Sans limite</option>
+        </select>
+        <input type="text" id="banReasonInput" placeholder="Motif" class="admin-input" aria-label="Motif">
+        <button type="submit" class="btn btn-sm btn-danger">Bannir</button>
+      </form>
+      <div id="banList"><p class="sec-empty">Chargement…</p></div>
+    </section>
+
+    <section id="sec-whitelist" data-sec-tab="menaces">
+      <h2 class="section-subtitle">IP de confiance</h2>
+      <form class="admin-card sec-form" id="whitelistForm">
+        <input type="text" id="wlIpInput" placeholder="Adresse IP" class="admin-input" aria-label="Adresse IP de confiance">
+        <button type="submit" class="btn btn-sm btn-secondary">Ajouter</button>
+      </form>
+      <div id="whitelistDiv"><p class="sec-empty">Chargement…</p></div>
+    </section>
+
+    <section id="sec-traffic" data-sec-tab="activite">
+      <h2 class="section-subtitle">Trafic</h2>
+      <div class="sec-traffic-grid">
+        <div class="admin-card">
+          <h3 class="sec-card-title">Visites uniques (24 h)</h3>
+          <div id="chart24h"></div>
+        </div>
+        <div class="admin-card">
+          <h3 class="sec-card-title">Visites uniques (7 jours)</h3>
+          <div id="chart7d"></div>
+        </div>
+      </div>
+    </section>
+
+    <section id="sec-sitemap" data-sec-tab="activite">
+      <h2 class="section-subtitle">Carte du site</h2>
+      <div class="sec-sitemap-grid" id="sitemapGrid"></div>
+    </section>
+
+    <section id="sec-visitors" data-sec-tab="activite">
+      <h2 class="section-subtitle">Visiteurs en ligne</h2>
+      <div id="visitorList"><p class="sec-empty">Chargement…</p></div>
+    </section>
+
+    <section id="sec-auth" data-sec-tab="activite">
+      <div class="sec-section-head">
+        <h2 class="section-subtitle">Authentification</h2>
+        <a class="btn btn-sm btn-secondary" href="/admin/export/auth"><svg class="ic" aria-hidden="true"><use href="#i-download"/></svg> Exporter</a>
+      </div>
+      <div class="sec-stats sec-stats--mini">
+        <div class="sec-stat">
+          <span class="sec-stat-num" id="authOk">—</span>
+          <span class="sec-stat-label">Connexions (24 h)</span>
+        </div>
+        <div class="sec-stat" id="statAuthFail">
+          <span class="sec-stat-num" id="authFail">—</span>
+          <span class="sec-stat-label">Échecs (24 h)</span>
+        </div>
+        <div class="sec-stat">
+          <span class="sec-stat-num" id="authLock">—</span>
+          <span class="sec-stat-label">Verrouillages (24 h)</span>
+        </div>
+        <div class="sec-stat">
+          <span class="sec-stat-num" id="authReg">—</span>
+          <span class="sec-stat-label">Inscriptions (24 h)</span>
+        </div>
+        <div class="sec-stat">
+          <span class="sec-stat-num" id="authReset">—</span>
+          <span class="sec-stat-label">Réinitialisations (24 h)</span>
+        </div>
+      </div>
+      <div id="authSuspects"></div>
+      <div class="admin-card sec-form">
+        <input type="search" id="authSearch" placeholder="Filtrer" class="admin-input" aria-label="Filtrer les événements">
+        <select id="authEvent" class="admin-input admin-input--select" aria-label="Type d'événement">
+          <option value="">Tous les événements</option>
+          <option value="login_ok">Connexion réussie</option>
+          <option value="login_fail">Échec de connexion</option>
+          <option value="login_lock">Compte verrouillé</option>
+          <option value="reauth_ok">Identité confirmée</option>
+          <option value="register">Inscription</option>
+          <option value="reset_request">Demande de réinitialisation</option>
+          <option value="reset_done">Mot de passe réinitialisé</option>
+        </select>
+      </div>
+      <div id="authList"><p class="sec-empty">Chargement…</p></div>
+    </section>
+
+    <section id="sec-errors" data-sec-tab="journaux">
+      <div class="sec-section-head">
+        <h2 class="section-subtitle">Erreurs (24 h)</h2>
+        <a class="btn btn-sm btn-secondary" href="/admin/export/errors"><svg class="ic" aria-hidden="true"><use href="#i-download"/></svg> Exporter</a>
+      </div>
+      <div id="errorList"><p class="sec-empty">Chargement…</p></div>
+    </section>
+
+    <section id="sec-audit" data-sec-tab="journaux">
+      <div class="sec-section-head">
+        <h2 class="section-subtitle">Journal d'audit</h2>
+        <a class="btn btn-sm btn-secondary" href="/admin/export/audit"><svg class="ic" aria-hidden="true"><use href="#i-download"/></svg> Exporter</a>
+      </div>
+      <div class="admin-card sec-form">
+        <input type="search" id="auditSearch" placeholder="Filtrer" class="admin-input" aria-label="Filtrer le journal">
+        <select id="auditAction" class="admin-input admin-input--select" aria-label="Action">
+          <option value="">Toutes les actions</option>
+        </select>
+      </div>
+      <div id="auditList"><p class="sec-empty">Chargement…</p></div>
+    </section>
+
+    <section id="sec-panic" data-sec-tab="urgence">
+      <h2 class="section-subtitle">Verrouillage d'urgence</h2>
+      <div class="settings-card settings-card--danger">
+        <div class="settings-card-head">
+          <div>
+            <h3>Verrouiller le panel</h3>
+            <p class="text-muted">Coupe le panel, le scanner, les liens de signature et l'agenda. Le site public reste en ligne. Déverrouillage sur /panic avec la clé.</p>
+          </div>
+        </div>
+        <form class="sec-form" id="panicForm">
+          <label class="visually-hidden" for="panicConfirm">Saisir VERROUILLER pour confirmer</label>
+          <input type="text" id="panicConfirm" class="admin-input" placeholder="Saisir VERROUILLER" autocomplete="off">
+          <button type="submit" class="btn btn-sm btn-danger" id="panicBtn">Verrouiller</button>
+        </form>
+      </div>
+    </section>
+
+  </main>
+</div>
+
+<script>
+  gfToast.mascot = null;
+  const toastError = err => gfToast(err.message, 'error', 6000);
+
+  function esc(s) {
+    return String(s ?? '').replace(/[&<>"']/g, c => ({ '&':'&amp;', '<':'&lt;', '>':'&gt;', '"':'&quot;', "'":'&#39;' }[c]));
+  }
+  function sanitizeIp(ip) {
+    return String(ip ?? '').replace(/^::ffff:/, '').replace(/[^a-fA-F0-9.:]/g, '');
+  }
+  const plural = (n, word, words) => `${n} ${n > 1 ? (words || word + 's') : word}`;
+  const ago = seconds => (seconds < 60 ? `${seconds} s` : `${Math.round(seconds / 60)} min`);
+  const stamp = ts => {
+    const d = new Date(ts);
+    return `${d.toLocaleDateString('fr-BE', { day: '2-digit', month: '2-digit' })} ${d.toLocaleTimeString('fr-BE')}`;
+  };
+  const badge = (tone, label) => `<span class="badge badge-${tone}">${esc(label)}</span>`;
+
+  const THREATS = {
+    ddos:      { label: 'Surcharge', tone: 'danger' },
+    scan:      { label: 'Recherche de failles', tone: 'danger' },
+    injection: { label: 'Tentative d\'injection', tone: 'danger' },
+    flood404:  { label: 'Rafale de pages introuvables', tone: 'pending' },
+    '404':     { label: 'Page introuvable', tone: 'neutral' }
+  };
+  const threat = type => THREATS[type] || { label: type, tone: 'neutral' };
+
+  const AUDIT_LABELS = {
+    user_role_change: ['Changement de rôle', 'neutral'],
+    user_invite: ['Invitation', 'neutral'],
+    user_delete: ['Suppression de compte', 'pending'],
+    billets_emis: ['Émission de billets', 'success'],
+    ticket_refund: ['Remboursement', 'pending'],
+    ticket_resend: ['Renvoi de billet', 'neutral'],
+    ticket_edit: ['Modification de billet', 'neutral'],
+    ticket_delete: ['Suppression de billet', 'pending'],
+    type_order: ['Ordre des types de billets', 'neutral'],
+    template_add: ['Création de modèle de billet', 'neutral'],
+    template_edit: ['Modification de modèle de billet', 'neutral'],
+    template_delete: ['Suppression de modèle de billet', 'pending'],
+    error_resolve: ['Erreur marquée résolue', 'neutral'],
+    scan_undo: ['Annulation d\'entrée', 'neutral'],
+    type_add: ['Création de type', 'success'],
+    type_edit: ['Modification de type', 'neutral'],
+    type_toggle: ['Activation de type', 'neutral'],
+    type_delete: ['Suppression de type', 'pending'],
+    promo_add: ['Création de code promo', 'success'],
+    promo_edit: ['Modification de code promo', 'neutral'],
+    promo_toggle: ['Activation de code promo', 'neutral'],
+    promo_delete: ['Suppression de code promo', 'pending'],
+    artiste_add: ['Ajout d\'artiste', 'success'],
+    artiste_edit: ['Modification d\'artiste', 'neutral'],
+    artiste_publie: ['Publication d\'artiste', 'neutral'],
+    artiste_delete: ['Suppression d\'artiste', 'pending'],
+    galerie_add: ['Ajout de photos', 'success'],
+    galerie_delete: ['Suppression de photo', 'pending'],
+    email_campagne: ['Envoi groupé', 'neutral'],
+    edition_next: ['Nouvelle édition', 'success'],
+    edition_edit: ['Modification d\'édition', 'neutral'],
+    edition_courante: ['Changement d\'édition courante', 'pending'],
+    edition_export: ['Export d\'édition', 'neutral'],
+    site_state: ['État du site', 'pending'],
+    settings_banner: ['Bandeau de la billetterie', 'neutral'],
+    ip_ban: ['Bannissement', 'danger'],
+    ip_unban: ['Levée de bannissement', 'neutral'],
+    whitelist_add: ['Ajout d\'IP de confiance', 'neutral'],
+    whitelist_remove: ['Retrait d\'IP de confiance', 'neutral'],
+    '2fa_on': ['Double authentification activée', 'success'],
+    '2fa_off': ['Double authentification désactivée', 'pending'],
+    signature_create: ['Envoi de document', 'success'],
+    signature_signed: ['Signature', 'success'],
+    signature_remind: ['Relance de signature', 'neutral'],
+    signature_link_copy: ['Copie de lien de signature', 'neutral'],
+    signature_cancel: ['Annulation d\'envoi de document', 'pending'],
+    signature_finalize: ['Génération du PDF final', 'neutral'],
+    signature_archive_download: ['Téléchargement d\'archive', 'neutral'],
+    signature_delete: ['Suppression de document', 'pending'],
+    sponsor_email: ['Email à un sponsor', 'neutral'],
+    '2fa_reset': ['Double authentification retirée', 'pending'],
+    agenda_create: ['Création de réunion', 'success'],
+    agenda_update: ['Modification de réunion', 'neutral'],
+    agenda_delete: ['Suppression de réunion', 'pending'],
+    agenda_link_rotate: ['Remplacement du lien d\'agenda', 'pending'],
+    depense_create: ['Déclaration de dépense', 'success'],
+    depense_update: ['Modification de dépense', 'neutral'],
+    depense_delete: ['Suppression de dépense', 'pending'],
+    depense_rembourse: ['Remboursement de dépense', 'success'],
+    depense_refus: ['Refus de dépense', 'pending'],
+    depense_reouverture: ['Réouverture de dépense', 'pending'],
+    iban_update: ['Enregistrement d\'IBAN', 'neutral'],
+    iban_delete: ['Retrait d\'IBAN', 'neutral'],
+    asbl_iban: ['IBAN de l\'ASBL', 'pending'],
+    paiement_demande: ['Demande de paiement', 'success'],
+    paiement_relance: ['Relance de paiement', 'neutral'],
+    paiement_declare: ['Paiement déclaré', 'neutral'],
+    paiement_recu: ['Paiement reçu', 'success'],
+    paiement_annule: ['Retrait de demande de paiement', 'pending'],
+    paiement_reouverture: ['Réouverture de demande de paiement', 'pending'],
+    email_campagne_soumise: ['Envoi groupé soumis', 'neutral'],
+    email_campagne_approuvee: ['Envoi groupé approuvé', 'success'],
+    email_campagne_refusee: ['Envoi groupé refusé', 'pending'],
+    email_campagne_retiree: ['Envoi groupé retiré', 'neutral'],
+    mail_send: ['Envoi de message', 'neutral'],
+    mail_send_fail: ['Échec d\'envoi de message', 'danger'],
+    mail_move: ['Déplacement de message', 'neutral'],
+    mail_trash: ['Message mis à la corbeille', 'neutral'],
+    mail_delete: ['Suppression définitive de message', 'pending'],
+    mail_gestion: ['Suivi de message', 'neutral'],
+    mail_prefs: ['Réglages de la messagerie', 'neutral'],
+    mail_folder_create: ['Création de dossier', 'neutral'],
+    mail_folder_rename: ['Renommage de dossier', 'neutral'],
+    mail_folder_move: ['Déplacement de dossier', 'neutral'],
+    mail_folder_empty: ['Dossier vidé', 'pending'],
+    mail_folder_delete: ['Suppression de dossier', 'pending'],
+    mail_tag_create: ['Création d\'étiquette', 'neutral'],
+    mail_tag_update: ['Modification d\'étiquette', 'neutral'],
+    mail_tag_delete: ['Suppression d\'étiquette', 'neutral'],
+    mail_compte_ajout: ['Ajout de boîte mail', 'success'],
+    mail_compte_modif: ['Modification de boîte mail', 'neutral'],
+    mail_compte_retrait: ['Retrait de boîte mail', 'pending'],
+    sponsor_fiche_create: ['Création de fiche sponsor', 'success'],
+    sponsor_fiche_update: ['Modification de fiche sponsor', 'neutral'],
+    sponsor_fiche_delete: ['Suppression de fiche sponsor', 'pending'],
+    sponsor_site: ['Affichage d\'un sponsor sur le site', 'neutral'],
+    sponsor_order: ['Ordre des sponsors', 'neutral'],
+    panic_activate: ['Verrouillage d\'urgence', 'danger'],
+    export: ['Export CSV', 'neutral'],
+    WIPE: ['Effacement des données', 'danger']
+  };
+  const auditMeta = action => AUDIT_LABELS[action] || [action, 'neutral'];
+
+  const AUTH_LABELS = {
+    login_ok:      ['Connexion', 'success'],
+    login_fail:    ['Échec de connexion', 'pending'],
+    login_lock:    ['Verrouillage', 'danger'],
+    reauth_ok:     ['Identité confirmée', 'neutral'],
+    register:      ['Inscription', 'neutral'],
+    reset_request: ['Réinitialisation demandée', 'neutral'],
+    reset_done:    ['Mot de passe réinitialisé', 'neutral']
+  };
+  const authMeta = event => AUTH_LABELS[event] || [event, 'neutral'];
+
+  const ERR_TYPE_LABELS = { email: 'Email', db: 'Base de données', auth: 'Authentification', webhook: 'Paiement', internal: 'Interne' };
+
+  (function () {
+    const select = document.getElementById('auditAction');
+    Object.entries(AUDIT_LABELS).sort((x, y) => x[1][0].localeCompare(y[1][0], 'fr')).forEach(([value, [label]]) => {
+      select.add(new Option(label, value));
+    });
+  })();
+
+  let _auditEntries = [];
+  let _authEntries = [];
+  let _authStats = null;
+  let _cachedErrors = [];
+  let _visitors = [];
+
+  function setStatCard(id, level) {
+    document.getElementById(id).className = 'sec-stat' + (level ? ' sec-stat--' + level : '');
+  }
+
+  const ipCell = ip => `<button type="button" class="sec-ip sec-ip--link" data-act="investigate" data-ip="${sanitizeIp(ip)}">${sanitizeIp(ip)}</button>`;
+  const actionButton = (act, ip, label, tone, extra) =>
+    `<button type="button" class="btn btn-sm btn-${tone}" data-act="${act}" data-ip="${sanitizeIp(ip)}"${extra || ''}>${esc(label)}</button>`;
+
+  let lastLoad = 0;
+  async function loadAll() {
+    lastLoad = Date.now();
+    let threats, bans, wl, errs, vstats, authData;
+    try {
+      [threats, bans, wl, errs, vstats, _auditEntries, authData] = await Promise.all(
+        ['threats', 'bans', 'whitelist', 'errors?hours=24', 'visit-stats', 'audit-log', 'auth-log'].map(path => gfApi('/admin/' + path))
+      );
+    } catch {
+      const status = document.getElementById('secStatus');
+      status.className = 'badge badge-pending';
+      status.textContent = 'Données non à jour';
+      return;
+    }
+    _authEntries = authData.entries;
+    _authStats = authData.stats;
+    _cachedErrors = errs;
+
+    document.getElementById('numThreats').textContent = threats.length;
+    document.getElementById('numBans').textContent = bans.length;
+    document.getElementById('numSignals').textContent = threats.reduce((a, t) => a + t.signals.length, 0);
+    renderErrorCount();
+
+    const status = document.getElementById('secStatus');
+    if (!threats.length) {
+      status.className = 'badge badge-success';
+      status.textContent = 'Aucune menace';
+      setStatCard('statThreats', '');
+    } else if (threats.some(t => t.types.includes('ddos'))) {
+      status.className = 'badge badge-danger';
+      status.textContent = 'Surcharge en cours';
+      setStatCard('statThreats', 'danger');
+    } else {
+      status.className = 'badge badge-pending';
+      status.textContent = plural(threats.length, 'menace active', 'menaces actives');
+      setStatCard('statThreats', 'warn');
+    }
+
+    renderCharts(vstats);
+    renderThreats(threats, bans);
+    renderBans(bans);
+    renderWhitelist(wl);
+    renderErrors();
+    renderPresence();
+    renderAudit();
+    renderAuthStats();
+    renderAuthLog();
+  }
+
+  function renderErrorCount() {
+    const count = _cachedErrors.filter(e => e.ts > Date.now() - 86400000 && !e.resolved).length;
+    document.getElementById('numErrors').textContent = count;
+    setStatCard('statErrors', count ? 'warn' : '');
+  }
+
+  function renderThreats(threats, bans) {
+    const listEl = document.getElementById('threatList');
+    const chosen = new Map([...listEl.querySelectorAll('select')].map(sel => [sel.dataset.ip, sel.value]));
+    const bannedIps = new Set(bans.map(b => b.ip));
+    if (!threats.length) {
+      listEl.innerHTML = '<p class="sec-empty">Aucune menace détectée.</p>';
+      return;
+    }
+    listEl.innerHTML = threats.map(t => {
+      const ip = sanitizeIp(t.ip);
+      const badges = t.types.filter(x => x !== '404').map(x => badge(threat(x).tone, threat(x).label)).join(' ');
+      const signals = t.signals.map(s =>
+        `<li><span class="sec-signal-type">${esc(threat(s.type).label)}</span><span class="sec-signal-detail">${esc(s.detail)}</span><span class="text-muted">il y a ${ago(s.ago)}</span></li>`
+      ).join('');
+      const control = bannedIps.has(t.ip)
+        ? actionButton('unban', ip, 'Lever le bannissement', 'secondary')
+        : `<select class="admin-input admin-input--select sec-select-sm" data-ip="${ip}" aria-label="Durée du bannissement">
+             <option value="15m">15 min</option><option value="1h" selected>1 h</option>
+             <option value="6h">6 h</option><option value="24h">24 h</option><option value="perm">Sans limite</option>
+           </select>${actionButton('ban-threat', ip, 'Bannir', 'danger', ` data-reason="${esc(t.types.map(x => threat(x).label).join(', '))}"`)}`;
+      return `<div class="admin-card sec-threat">
+        <div class="sec-threat-head">
+          <div>
+            ${ipCell(ip)} ${bannedIps.has(t.ip) ? badge('neutral', 'Bannie') : ''}
+            <div class="sec-badges">${badges}</div>
+          </div>
+          <div class="sec-threat-actions">
+            <span class="text-muted">Depuis ${t.firstSeen} min</span>
+            <div class="sec-inline">${control}</div>
+          </div>
+        </div>
+        <ul class="sec-signals">${signals}</ul>
+      </div>`;
+    }).join('');
+    listEl.querySelectorAll('select').forEach(sel => { if (chosen.has(sel.dataset.ip)) sel.value = chosen.get(sel.dataset.ip); });
+  }
+
+  function renderBans(bans) {
+    const el = document.getElementById('banList');
+    if (!bans.length) { el.innerHTML = '<p class="sec-empty">Aucune IP bannie.</p>'; return; }
+    el.innerHTML = `<div class="admin-table-card"><table class="admin-table admin-table--cards">
+      <thead><tr><th scope="col">IP</th><th scope="col">Motif</th><th scope="col">Temps restant</th><th scope="col"><span class="visually-hidden">Actions</span></th></tr></thead>
+      <tbody>${bans.map(b => `<tr>
+        <td data-label="IP">${ipCell(b.ip)}</td>
+        <td data-label="Motif">${esc(b.reason)}</td>
+        <td data-label="Temps restant">${b.remainingMin !== null ? b.remainingMin + ' min' : 'Sans limite'}</td>
+        <td class="admin-row-actions">${actionButton('unban', b.ip, 'Lever le bannissement', 'secondary')}</td>
+      </tr>`).join('')}</tbody>
+    </table></div>`;
+  }
+
+  function renderWhitelist(wl) {
+    const el = document.getElementById('whitelistDiv');
+    if (!wl.length) { el.innerHTML = '<p class="sec-empty">Aucune IP de confiance.</p>'; return; }
+    el.innerHTML = `<div class="admin-table-card"><table class="admin-table admin-table--cards">
+      <thead><tr><th scope="col">IP</th><th scope="col"><span class="visually-hidden">Actions</span></th></tr></thead>
+      <tbody>${wl.map(ip => `<tr>
+        <td data-label="IP">${ipCell(ip)}</td>
+        <td class="admin-row-actions">${actionButton('whitelist-remove', ip, 'Retirer', 'secondary')}</td>
+      </tr>`).join('')}</tbody>
+    </table></div>`;
+  }
+
+  function renderCharts(vstats) {
+    if (!vstats) return;
+    drawBarChart('chart24h', vstats.hours, true);
+    drawBarChart('chart7d', vstats.days, false);
+  }
+
+  function drawBarChart(containerId, data, sparseLabels) {
+    const el = document.getElementById(containerId);
+    if (!el || !data) return;
+    const max = Math.max(...data.map(d => d.count), 1);
+    const W = el.clientWidth || 400;
+    const H = 120;
+    const pad = { t: 8, r: 8, b: 22, l: 28 };
+    const gW = W - pad.l - pad.r;
+    const gH = H - pad.t - pad.b;
+    const gap = 2;
+    const bW = Math.max((gW - gap * (data.length - 1)) / data.length, 2);
+    const total = data.reduce((s, d) => s + d.count, 0);
+    const step = sparseLabels ? Math.ceil(data.length / 6) : 1;
+
+    const grid = [0, Math.round(max / 2), max].map(v => {
+      const y = pad.t + gH - (v / max) * gH;
+      return `<line class="sec-chart-grid" x1="${pad.l}" y1="${y}" x2="${W - pad.r}" y2="${y}"/><text class="sec-chart-tick" x="${pad.l - 4}" y="${y + 4}" text-anchor="end">${v}</text>`;
+    }).join('');
+    const bars = data.map((d, i) => {
+      const x = pad.l + i * (bW + gap);
+      const bH = Math.max((d.count / max) * gH, d.count > 0 ? 2 : 0);
+      const label = i % step === 0 ? `<text class="sec-chart-tick" x="${x + bW / 2}" y="${H - 6}" text-anchor="middle">${esc(d.label)}</text>` : '';
+      return `<rect class="sec-chart-bar" x="${x}" y="${pad.t + gH - bH}" width="${bW}" height="${bH}" rx="1"><title>${esc(d.label)} : ${plural(d.count, 'visite')}</title></rect>${label}`;
+    }).join('');
+    el.innerHTML = `<p class="text-muted">Total : <strong>${plural(total, 'visite')}</strong></p>
+      <svg width="100%" height="${H}" viewBox="0 0 ${W} ${H}" preserveAspectRatio="none" role="img" aria-label="Visites">${grid}${bars}</svg>`;
+  }
+
+  const SITE_PAGES = [
+    { path: '/', label: 'Accueil' },
+    { path: '/billets', label: 'Billetterie' },
+    { path: '/lineUp', label: 'Lineup' },
+    { path: '/galerie', label: 'Galerie' },
+    { path: '/info', label: 'Infos' },
+    { path: '/nos-valeurs', label: 'Nos valeurs' },
+    { path: '/auth/login', label: 'Connexion' },
+    { path: '/auth/register', label: 'Inscription' },
+    { path: '/signer', label: 'Signature' },
+    { path: '/check', label: 'Scanner' },
+    { path: '/admin', label: 'Panel' }
+  ];
+  const SITE_PAGES_SORTED = [...SITE_PAGES].sort((a, b) => b.path.length - a.path.length);
+  function matchPage(currentPath) {
+    if (!currentPath) return null;
+    const path = currentPath.replace(/^\/en(?=\/|$)/, '') || '/';
+    return SITE_PAGES_SORTED.find(p => path === p.path || (p.path !== '/' && path.startsWith(p.path + '/'))) || null;
+  }
+
+  function renderPresence() {
+    document.getElementById('numOnline').textContent = _visitors.length;
+    renderSitemap();
+    renderVisitors();
+  }
+
+  function renderSitemap() {
+    const byPage = {};
+    SITE_PAGES.forEach(p => { byPage[p.path] = []; });
+    _visitors.forEach(v => {
+      const page = matchPage(v.pages && v.pages.length ? v.pages[0].path : null);
+      if (page) byPage[page.path].push(v);
+    });
+    const cutoff = Date.now() - 86400000;
+    const errByPage = {};
+    _cachedErrors.forEach(e => {
+      if (e.ts < cutoff || !e.page || e.resolved) return;
+      const page = matchPage(e.page);
+      if (page) (errByPage[page.path] = errByPage[page.path] || []).push(e);
+    });
+
+    document.getElementById('sitemapGrid').innerHTML = SITE_PAGES.map(page => {
+      const present = byPage[page.path];
+      const errors = errByPage[page.path] || [];
+      const dots = present.map(v => {
+        const label = v.username ? v.username : sanitizeIp(v.ip);
+        return `<span class="sec-visitor${v.username ? ' sec-visitor--account' : ''}" title="${esc(label)}">${esc(v.username ? v.username[0].toUpperCase() : '?')}</span>`;
+      }).join('');
+      return `<div class="admin-card sec-node${present.length ? ' sec-node--active' : ''}">
+        <div class="sec-node-head">
+          <strong>${esc(page.label)}</strong>
+          <span class="badge ${present.length ? 'badge-success' : 'badge-neutral'}">${present.length}</span>
+        </div>
+        <span class="sec-node-path">${esc(page.path)}</span>
+        ${errors.length ? `<span class="badge badge-danger" title="${esc(errors.map(e => e.message).join('\n'))}">${plural(errors.length, 'erreur')}</span>` : ''}
+        <div class="sec-visitors">${dots}</div>
+      </div>`;
+    }).join('');
+  }
+
+  function renderVisitors() {
+    const el = document.getElementById('visitorList');
+    if (!_visitors.length) { el.innerHTML = '<p class="sec-empty">Aucun visiteur actif.</p>'; return; }
+    el.innerHTML = `<div class="admin-table-card"><table class="admin-table admin-table--cards">
+      <thead><tr><th scope="col">IP</th><th scope="col">Compte</th><th scope="col">Rôle</th><th scope="col">Activité</th><th scope="col">Pages récentes</th></tr></thead>
+      <tbody>${_visitors.map(v => `<tr>
+        <td data-label="IP">${ipCell(v.ip)}</td>
+        <td data-label="Compte">${v.username ? esc(v.username) : '<span class="text-muted">Sans compte</span>'}</td>
+        <td data-label="Rôle">${esc(v.role || '—')}</td>
+        <td data-label="Activité">il y a ${ago(v.lastSeen)}</td>
+        <td data-label="Pages récentes">${v.pages && v.pages.length ? v.pages.slice(0, 3).map(p => `<code class="sec-page">${esc(p.path)}</code>`).join(' ') : '—'}</td>
+      </tr>`).join('')}</tbody>
+    </table></div>`;
+  }
+
+  function renderErrors() {
+    const el = document.getElementById('errorList');
+    const recent = _cachedErrors.filter(e => e.ts > Date.now() - 86400000);
+    if (!recent.length) { el.innerHTML = '<p class="sec-empty">Aucune erreur sur les dernières 24 h.</p>'; return; }
+    const sorted = [...recent.filter(e => !e.resolved), ...recent.filter(e => e.resolved)];
+    el.innerHTML = `<div class="admin-table-card"><table class="admin-table admin-table--cards">
+      <thead><tr><th scope="col">Date</th><th scope="col">Type</th><th scope="col">Page</th><th scope="col">Message</th><th scope="col"><span class="visually-hidden">Actions</span></th></tr></thead>
+      <tbody>${sorted.map(e => `<tr${e.resolved ? ' class="sec-row-resolved"' : ''}>
+        <td class="nowrap" data-label="Date">${stamp(e.ts)}</td>
+        <td data-label="Type">${badge(e.resolved ? 'neutral' : 'danger', ERR_TYPE_LABELS[e.type] || e.type)}</td>
+        <td data-label="Page">${e.page ? `<code class="sec-page">${esc(e.page)}</code>` : '—'}</td>
+        <td data-label="Message">${esc(e.message)}</td>
+        <td class="admin-row-actions">${e.resolved ? badge('success', 'Résolue') : `<button type="button" class="btn btn-sm btn-secondary" data-act="resolve" data-ts="${Number(e.ts)}">Marquer résolue</button>`}</td>
+      </tr>`).join('')}</tbody>
+    </table></div>`;
+  }
+
+  function renderAudit() {
+    const el = document.getElementById('auditList');
+    const q = document.getElementById('auditSearch').value.toLowerCase().trim();
+    const action = document.getElementById('auditAction').value;
+    const filtered = _auditEntries.filter(e =>
+      (!action || e.action === action) &&
+      (!q || `${e.adminUsername || ''} ${e.details || ''} ${auditMeta(e.action)[0]}`.toLowerCase().includes(q))
+    );
+    if (!filtered.length) {
+      el.innerHTML = `<p class="sec-empty">${_auditEntries.length ? 'Aucune entrée ne correspond au filtre.' : 'Aucune action enregistrée.'}</p>`;
+      return;
+    }
+    el.innerHTML = `<div class="admin-table-card"><table class="admin-table admin-table--cards">
+      <thead><tr><th scope="col">Date</th><th scope="col">Action</th><th scope="col">Compte</th><th scope="col">Détail</th></tr></thead>
+      <tbody>${filtered.slice(0, 200).map(e => {
+        const [label, tone] = auditMeta(e.action);
+        return `<tr><td class="nowrap" data-label="Date">${stamp(e.ts)}</td><td data-label="Action">${badge(tone, label)}</td><td data-label="Compte">${esc(e.adminUsername || '—')}</td><td data-label="Détail">${esc(e.details || '—')}</td></tr>`;
+      }).join('')}</tbody>
+    </table></div>
+    ${filtered.length > 200 ? `<p class="sec-empty">${plural(filtered.length - 200, 'entrée plus ancienne masquée', 'entrées plus anciennes masquées')}. L'export contient tout.</p>` : ''}`;
+  }
+
+  function renderAuthStats() {
+    if (!_authStats) return;
+    document.getElementById('authOk').textContent = _authStats.ok24;
+    document.getElementById('authFail').textContent = _authStats.fail24;
+    document.getElementById('authLock').textContent = _authStats.lock24;
+    document.getElementById('authReg').textContent = _authStats.register24;
+    document.getElementById('authReset').textContent = _authStats.reset24;
+    setStatCard('statAuthFail', _authStats.fail24 >= 20 ? 'danger' : _authStats.fail24 > 0 ? 'warn' : '');
+
+    document.getElementById('authSuspects').innerHTML = _authStats.suspectes.map(s => `
+      <div class="admin-card sec-suspect">
+        ${badge('danger', 'Force brute')}
+        ${ipCell(s.ip)}
+        <span class="text-muted">${plural(s.fails, 'échec')} en une heure</span>
+        <span class="sec-inline">
+          ${actionButton('investigate', s.ip, 'Analyser', 'secondary')}
+          ${actionButton('ban-24h', s.ip, 'Bannir 24 h', 'danger', ' data-reason="Force brute sur la connexion"')}
+        </span>
+      </div>`).join('');
+  }
+
+  function renderAuthLog() {
+    const el = document.getElementById('authList');
+    const q = document.getElementById('authSearch').value.toLowerCase().trim();
+    const ev = document.getElementById('authEvent').value;
+    const filtered = _authEntries.filter(e =>
+      (!ev || e.event === ev) &&
+      (!q || `${e.ip || ''} ${e.username || ''} ${e.detail || ''}`.toLowerCase().includes(q))
+    );
+    if (!filtered.length) {
+      el.innerHTML = `<p class="sec-empty">${_authEntries.length ? 'Aucun événement ne correspond au filtre.' : 'Aucun événement enregistré.'}</p>`;
+      return;
+    }
+    el.innerHTML = `<div class="admin-table-card"><table class="admin-table admin-table--cards">
+      <thead><tr><th scope="col">Date</th><th scope="col">Événement</th><th scope="col">IP</th><th scope="col">Compte</th><th scope="col">Détail</th></tr></thead>
+      <tbody>${filtered.slice(0, 100).map(e => {
+        const [label, tone] = authMeta(e.event);
+        return `<tr><td class="nowrap" data-label="Date">${stamp(e.ts)}</td><td data-label="Événement">${badge(tone, label)}</td><td data-label="IP">${e.ip ? ipCell(e.ip) : '—'}</td><td data-label="Compte">${esc(e.username || '—')}</td><td data-label="Détail">${esc(e.detail || '—')}</td></tr>`;
+      }).join('')}</tbody>
+    </table></div>
+    ${filtered.length > 100 ? `<p class="sec-empty">${plural(filtered.length - 100, 'événement plus ancien masqué', 'événements plus anciens masqués')}. L'export contient tout.</p>` : ''}`;
+  }
+
+  async function investigate(ip) {
+    const input = document.getElementById('intelIpInput');
+    if (ip) input.value = ip;
+    ip = sanitizeIp(input.value.trim());
+    if (!ip) return;
+    showSecTab('menaces');
+    document.getElementById('sec-intel').scrollIntoView({ behavior: 'smooth' });
+    const out = document.getElementById('intelResult');
+    out.innerHTML = '<p class="sec-empty">Analyse en cours…</p>';
+
+    let d;
+    try {
+      d = await gfApi('/admin/ip-intel/' + encodeURIComponent(ip));
+    } catch (err) {
+      out.innerHTML = `<p class="sec-empty">${esc(err.message)}</p>`;
+      return;
+    }
+
+    const chips = [];
+    if (d.banned) chips.push(badge('danger', `Bannie : ${d.banned.reason} (${d.banned.remainingMin !== null ? d.banned.remainingMin + ' min restantes' : 'sans limite'})`));
+    if (d.whitelisted) chips.push(badge('success', 'De confiance'));
+    if (d.threat) chips.push(badge('pending', 'Menace active : ' + d.threat.types.map(t => threat(t).label).join(', ')));
+    if (d.online) chips.push(badge('neutral', 'En ligne' + (d.online.user && d.online.user.username ? ' : ' + d.online.user.username : '')));
+    if (!chips.length) chips.push(badge('neutral', 'Rien à signaler'));
+
+    const authRows = d.auth.recent.length ? d.auth.recent.map(e => {
+      const [label, tone] = authMeta(e.event);
+      return `<li>${badge(tone, label)}<span class="sec-signal-detail">${esc([e.username, e.detail].filter(Boolean).join(' · '))}</span><span class="text-muted">${stamp(e.ts)}</span></li>`;
+    }).join('') : '<li class="text-muted">Aucun événement d\'authentification pour cette IP.</li>';
+
+    const threatSignals = d.threat ? d.threat.signals.map(s =>
+      `<li><span class="sec-signal-type">${esc(threat(s.type).label)}</span><span class="sec-signal-detail">${esc(s.detail)}</span></li>`
+    ).join('') : '';
+    const pages = d.online && d.online.pages ? d.online.pages.slice(-5).reverse().map(p => `<code class="sec-page">${esc(p.path)}</code>`).join(' ') : '';
+
+    const actions = [
+      d.banned ? actionButton('unban', d.ip, 'Lever le bannissement', 'secondary') : actionButton('ban-24h', d.ip, 'Bannir 24 h', 'danger', ' data-reason="Bannissement manuel"'),
+      d.whitelisted ? actionButton('whitelist-remove', d.ip, 'Retirer des IP de confiance', 'secondary') : actionButton('whitelist-add', d.ip, 'Ajouter aux IP de confiance', 'secondary')
+    ].join('');
+
+    out.innerHTML = `<div class="admin-card sec-intel">
+      <div class="sec-threat-head">
+        <div>
+          <span class="sec-ip">${sanitizeIp(d.ip)}</span>
+          <div class="sec-badges">${chips.join(' ')}</div>
+        </div>
+        <div class="sec-inline">${actions}</div>
+      </div>
+      <h3 class="sec-card-title">Authentification : ${plural(d.auth.ok24, 'connexion')} et ${plural(d.auth.fail24, 'échec')} en 24 h, ${plural(d.auth.total, 'événement')} au total</h3>
+      <ul class="sec-signals">${authRows}</ul>
+      ${d.threat ? `<h3 class="sec-card-title">Signaux de menace</h3><ul class="sec-signals">${threatSignals}</ul>` : ''}
+      ${pages ? `<h3 class="sec-card-title">Pages visitées pendant la session</h3><p>${pages}</p>` : ''}
+    </div>`;
+  }
+
+  function addFeedEntry(label, tone, subject, detail) {
+    const feed = document.getElementById('secFeed');
+    const empty = feed.querySelector('.sec-empty');
+    if (empty) empty.remove();
+    const row = document.createElement('div');
+    row.className = 'sec-feed-entry';
+    row.innerHTML = `<span class="text-muted">${new Date().toLocaleTimeString('fr-BE')}</span> ${badge(tone, label)} <span class="sec-ip">${esc(subject)}</span> <span class="sec-signal-detail">${esc(detail)}</span>`;
+    feed.insertBefore(row, feed.firstChild);
+    while (feed.children.length > 50) feed.lastElementChild.remove();
+  }
+
+  async function banIP(ip, duration, reason) {
+    await gfApi('/admin/ban', { method: 'POST', json: { ip, duration, reason } });
+    addFeedEntry('Bannissement', 'danger', ip, reason);
+  }
+
+  async function runAction(button) {
+    const ip = button.dataset.ip;
+    switch (button.dataset.act) {
+      case 'investigate': return investigate(ip);
+      case 'ban-threat': {
+        const select = button.parentElement.querySelector('select');
+        await banIP(ip, select ? select.value : '1h', button.dataset.reason);
+        break;
+      }
+      case 'ban-24h': await banIP(ip, '24h', button.dataset.reason); break;
+      case 'unban':
+        await gfApi(`/admin/unban/${encodeURIComponent(ip)}`, { method: 'POST' });
+        addFeedEntry('Levée de bannissement', 'neutral', ip, '');
+        break;
+      case 'whitelist-add': await gfApi('/admin/whitelist/add', { method: 'POST', json: { ip } }); break;
+      case 'whitelist-remove': await gfApi(`/admin/whitelist/remove/${encodeURIComponent(ip)}`, { method: 'POST' }); break;
+      case 'resolve': {
+        const ts = Number(button.dataset.ts);
+        await gfApi('/admin/errors/resolve', { method: 'POST', json: { ts } });
+        _cachedErrors = _cachedErrors.map(e => (e.ts === ts ? { ...e, resolved: true } : e));
+        renderErrors();
+        renderErrorCount();
+        renderSitemap();
+        return;
+      }
+      default: return;
+    }
+    await loadAll();
+    if (document.getElementById('intelResult').querySelector('.sec-intel') && document.getElementById('intelIpInput').value.trim() === ip) {
+      investigate(ip);
+    }
+  }
+
+  document.addEventListener('click', e => {
+    const button = e.target.closest('[data-act]');
+    if (!button || !document.getElementById('adminMain').contains(button)) return;
+    gfApi.busy(button, () => runAction(button)).catch(toastError);
+  });
+
+  function onSubmit(id, handler) {
+    document.getElementById(id).addEventListener('submit', e => {
+      e.preventDefault();
+      const button = e.currentTarget.querySelector('[type=submit]');
+      gfApi.busy(button, handler).catch(toastError);
+    });
+  }
+  onSubmit('intelForm', () => investigate());
+  onSubmit('banForm', async () => {
+    const ip = document.getElementById('banIpInput').value.trim();
+    if (!ip) return;
+    await banIP(ip, document.getElementById('banDurSelect').value, document.getElementById('banReasonInput').value.trim() || 'Bannissement manuel');
+    document.getElementById('banIpInput').value = '';
+    document.getElementById('banReasonInput').value = '';
+    await loadAll();
+  });
+  onSubmit('whitelistForm', async () => {
+    const input = document.getElementById('wlIpInput');
+    if (!input.value.trim()) return;
+    await gfApi('/admin/whitelist/add', { method: 'POST', json: { ip: input.value.trim() } });
+    input.value = '';
+    await loadAll();
+  });
+  onSubmit('panicForm', async () => {
+    const input = document.getElementById('panicConfirm');
+    if (input.value.trim().toUpperCase() !== 'VERROUILLER') {
+      input.classList.add('sec-input--shake');
+      setTimeout(() => input.classList.remove('sec-input--shake'), 500);
+      input.focus();
+      return;
+    }
+    await gfApi('/admin/panic/activate', { method: 'POST' });
+    location.href = '/panic';
+  });
+
+  document.getElementById('auditSearch').addEventListener('input', renderAudit);
+  document.getElementById('auditAction').addEventListener('change', renderAudit);
+  document.getElementById('authSearch').addEventListener('input', renderAuthLog);
+  document.getElementById('authEvent').addEventListener('change', renderAuthLog);
+
+  let reloadTimer = null;
+  const sse = new EventSource('/admin/threat-stream?presence=1');
+  sse.onmessage = e => {
+    let d;
+    try { d = JSON.parse(e.data); } catch { return; }
+    if (d.type === 'scan_live') return;
+    if (d.type === 'presence') {
+      _visitors = d.visitors;
+      renderPresence();
+      return;
+    }
+    if (d.type === 'app_error') {
+      const entry = d.entry;
+      addFeedEntry('Erreur', 'danger', ERR_TYPE_LABELS[entry.type] || entry.type, entry.message);
+      _cachedErrors.unshift(entry);
+      if (_cachedErrors.length > 150) _cachedErrors.pop();
+      renderErrors();
+      renderErrorCount();
+      renderSitemap();
+      return;
+    }
+    addFeedEntry(threat(d.type).label, threat(d.type).tone, sanitizeIp(d.ip), d.detail || '');
+    if (reloadTimer) return;
+    reloadTimer = setTimeout(() => { reloadTimer = null; loadAll(); }, Math.max(800, lastLoad + 5000 - Date.now()));
+  };
+
+  const streamState = document.getElementById('streamState');
+  const streamReload = document.getElementById('streamReload');
+  let streamDown = false;
+  streamReload.addEventListener('click', () => location.reload());
+  sse.onopen = () => {
+    streamState.hidden = true;
+    if (streamDown) loadAll();
+    streamDown = false;
+  };
+  sse.onerror = () => {
+    const closed = sse.readyState === EventSource.CLOSED;
+    streamDown = true;
+    document.getElementById('streamStateLabel').textContent = closed ? 'Flux interrompu' : 'Flux interrompu, reconnexion en cours';
+    streamReload.hidden = !closed;
+    streamState.hidden = false;
+  };
+
+  const secTabs = document.querySelectorAll('.sec-tabs [data-tab]');
+  const secSections = document.querySelectorAll('section[data-sec-tab]');
+  function showSecTab(name) {
+    secTabs.forEach(tab => {
+      const on = tab.dataset.tab === name;
+      tab.classList.toggle('is-on', on);
+      tab.setAttribute('aria-selected', String(on));
+    });
+    secSections.forEach(section => section.classList.toggle('is-shown', section.dataset.secTab === name));
+    window.dispatchEvent(new Event('resize'));
+  }
+  secTabs.forEach(tab => tab.addEventListener('click', () => {
+    showSecTab(tab.dataset.tab);
+    history.replaceState(null, '', '#' + tab.dataset.tab);
+  }));
+  (function () {
+    const hash = location.hash.slice(1);
+    const section = hash.startsWith('sec-') ? document.getElementById(hash) : null;
+    showSecTab(section && section.dataset.secTab ? section.dataset.secTab : ([...secTabs].some(t => t.dataset.tab === hash) ? hash : 'apercu'));
+  })();
+
+  const SYS_TRIGGERS = { auto: 'planifiée', manuel: 'manuelle', demarrage: 'au démarrage' };
+
+  function renderHealth(state) {
+    const grid = document.getElementById('sysGrid');
+    const summary = document.getElementById('sysSummary');
+    const last = document.getElementById('sysLastCheck');
+    const history = document.getElementById('sysHistory');
+    const run = state.lastRun;
+    if (!run) {
+      summary.textContent = 'Aucune vérification effectuée.';
+      grid.innerHTML = history.innerHTML = last.textContent = '';
+      return;
+    }
+    const okCount = run.results.filter(r => r.ok).length;
+    summary.innerHTML = `${badge(okCount === run.results.length ? 'success' : 'danger', okCount === run.results.length ? 'Opérationnel' : 'Incident')} ${okCount} systèmes sur ${run.results.length} opérationnels`;
+    last.textContent = `Vérification ${SYS_TRIGGERS[run.trigger] || ''} du ${stamp(run.ts)}, ${run.durationMs} ms`;
+    grid.innerHTML = run.results.map(r => `
+      <div class="admin-card sec-sys-card${r.ok ? '' : ' sec-sys-card--fail'}">
+        ${badge(r.ok ? 'success' : 'danger', r.ok ? 'OK' : 'Échec')}
+        <div class="sec-sys-body">
+          <strong>${esc(r.label)}</strong>
+          <span class="text-muted">${esc(r.detail)}</span>
+        </div>
+        <span class="text-muted nowrap">${r.ms} ms</span>
+      </div>`).join('');
+    const hist = state.history || [];
+    history.innerHTML = hist.map(h => {
+      const tip = `${stamp(h.ts)} : ${h.allOk ? 'tout est opérationnel' : 'échec de ' + h.ko.join(', ')} (${h.ms} ms)`;
+      return `<span class="sec-sys-tick${h.allOk ? '' : ' sec-sys-tick--fail'}" title="${esc(tip)}"></span>`;
+    }).join('') + (hist.length ? `<span class="text-muted">${plural(hist.length, 'dernière vérification', 'dernières vérifications')}</span>` : '');
+  }
+
+  async function loadHealth() {
+    try { renderHealth(await gfApi('/admin/system-health')); } catch {}
+  }
+
+  document.getElementById('sysRunBtn').addEventListener('click', e => {
+    const button = e.currentTarget;
+    gfApi.busy(button, async () => {
+      button.textContent = 'Vérification…';
+      try {
+        const state = await gfApi('/admin/system-health/run', { method: 'POST' });
+        renderHealth(state);
+        const ko = state.lastRun ? state.lastRun.results.filter(x => !x.ok) : [];
+        addFeedEntry('Systèmes', ko.length ? 'danger' : 'success', '', ko.length ? 'En échec : ' + ko.map(x => x.label).join(', ') : 'Tous les systèmes sont opérationnels');
+      } finally {
+        button.textContent = 'Vérifier';
+      }
+    }).catch(toastError);
+  });
+
+  loadHealth();
+  setInterval(() => { if (!document.hidden) loadHealth(); }, 60000);
+  loadAll();
+  setInterval(() => {
+    if (document.hidden) return;
+    const streamUp = !streamDown && sse.readyState === EventSource.OPEN;
+    if (!streamUp || Date.now() - lastLoad >= 59000) loadAll();
+  }, 20000);
+  document.addEventListener('visibilitychange', () => { if (!document.hidden) loadAll(); });
+</script>

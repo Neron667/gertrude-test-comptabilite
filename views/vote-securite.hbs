@@ -1,0 +1,197 @@
+<link rel="stylesheet" href="/stylesheets/vote.css?v={{buildId}}">
+<link rel="stylesheet" href="/stylesheets/vote-securite.css?v={{buildId}}">
+
+<header class="vote-header">
+  <img src="/images/logoheader3.png" alt="Gertrude Festival">
+  <nav class="vote-lang" aria-label="Langue">
+    <a href="?lang=fr"{{#if (eq lang 'fr')}} aria-current="true"{{/if}}>FR</a>
+    <a href="?lang=en"{{#if (eq lang 'en')}} aria-current="true"{{/if}}>EN</a>
+  </nav>
+</header>
+
+<main class="vote-main secu">
+  <h1 class="vote-title">{{tr.vote_secu.title}}</h1>
+  <p class="secu-lead">{{tr.vote_secu.lead}}</p>
+
+  <section class="vote-card secu-summary" aria-labelledby="secuSummary">
+    <h2 class="vote-h2" id="secuSummary">{{tr.vote_secu.summary_title}}</h2>
+    <ul class="secu-ticks">
+      <li>{{tr.vote_secu.sum_link}}</li>
+      <li>{{tr.vote_secu.sum_secret}}</li>
+      <li>{{tr.vote_secu.sum_receipt}}</li>
+      <li>{{tr.vote_secu.sum_public}}</li>
+      <li>{{tr.vote_secu.sum_seal}}</li>
+    </ul>
+  </section>
+
+  <section class="secu-section" aria-labelledby="secuLink">
+    <h2 class="vote-h2" id="secuLink"><span class="secu-num">1</span>{{tr.vote_secu.link_title}}</h2>
+    <p>{{tr.vote_secu.link_p1}}</p>
+    <p>{{tr.vote_secu.link_p2}}</p>
+    <p>{{tr.vote_secu.link_p3}}</p>
+  </section>
+
+  <section class="secu-section" aria-labelledby="secuProxy">
+    <h2 class="vote-h2" id="secuProxy"><span class="secu-num">2</span>{{tr.vote_secu.proxy_title}}</h2>
+    <p>{{tr.vote_secu.proxy_p1}}</p>
+    <p>{{tr.vote_secu.proxy_p2}}</p>
+    <p>{{tr.vote_secu.proxy_p3}}</p>
+  </section>
+
+  <section class="secu-section" aria-labelledby="secuSecret">
+    <h2 class="vote-h2" id="secuSecret"><span class="secu-num">3</span>{{tr.vote_secu.secret_title}}</h2>
+    <p>{{tr.vote_secu.secret_p1}}</p>
+    <figure class="secu-split">
+      <div class="secu-you">{{tr.vote_secu.da_you}}</div>
+      <svg class="secu-fork" viewBox="0 0 100 24" preserveAspectRatio="none" aria-hidden="true">
+        <path d="M50 0 V10 M50 10 H17 V24 M50 10 H83 V24" fill="none" stroke="currentColor" stroke-width="2" vector-effect="non-scaling-stroke"/>
+      </svg>
+      <div class="secu-branches">
+        <div class="secu-box">
+          <h3 class="secu-box-title">{{tr.vote_secu.da_list}}</h3>
+          <ul>
+            <li class="is-yes">{{tr.vote_secu.da_list_has}}</li>
+            <li class="is-no">{{tr.vote_secu.da_list_not}}</li>
+          </ul>
+        </div>
+        <div class="secu-wall"><span>{{tr.vote_secu.da_wall}}</span></div>
+        <div class="secu-box secu-box--urn">
+          <h3 class="secu-box-title">{{tr.vote_secu.da_urn}}</h3>
+          <ul>
+            <li class="is-yes">{{tr.vote_secu.da_urn_has}}</li>
+            <li class="is-no">{{tr.vote_secu.da_urn_not}}</li>
+          </ul>
+        </div>
+      </div>
+    </figure>
+    <p>{{tr.vote_secu.secret_p2}}</p>
+    <p>{{tr.vote_secu.secret_p3}}</p>
+    <p>{{tr.vote_secu.secret_p4}}</p>
+  </section>
+
+  <section class="secu-section" aria-labelledby="secuReceipt">
+    <h2 class="vote-h2" id="secuReceipt"><span class="secu-num">4</span>{{tr.vote_secu.receipt_title}}</h2>
+    <div class="secu-receipt" aria-hidden="true"><span>RV5B-GKUJ</span></div>
+    <p>{{tr.vote_secu.receipt_p1}}</p>
+    <p>{{tr.vote_secu.receipt_p2}}</p>
+  </section>
+
+  <section class="secu-section" aria-labelledby="secuFlow">
+    <h2 class="vote-h2" id="secuFlow"><span class="secu-num">5</span>{{tr.vote_secu.flow_title}}</h2>
+    <ol class="secu-flow">
+      <li><strong>{{tr.vote_secu.flow_1_t}}</strong><span>{{tr.vote_secu.flow_1_d}}</span></li>
+      <li><strong>{{tr.vote_secu.flow_2_t}}</strong><span>{{tr.vote_secu.flow_2_d}}</span></li>
+      <li><strong>{{tr.vote_secu.flow_3_t}}</strong><span>{{tr.vote_secu.flow_3_d}}</span></li>
+      <li><strong>{{tr.vote_secu.flow_4_t}}</strong><span>{{tr.vote_secu.flow_4_d}}</span></li>
+      <li><strong>{{tr.vote_secu.flow_5_t}}</strong><span>{{tr.vote_secu.flow_5_d}}</span></li>
+      <li><strong>{{tr.vote_secu.flow_6_t}}</strong><span>{{tr.vote_secu.flow_6_d}}</span></li>
+    </ol>
+  </section>
+
+  <section class="secu-section" aria-labelledby="secuHash">
+    <h2 class="vote-h2" id="secuHash"><span class="secu-num">6</span>{{tr.vote_secu.hash_title}}</h2>
+    <p>{{tr.vote_secu.hash_p1}}</p>
+    <figure class="secu-hash">
+      <div class="secu-hash-head" aria-hidden="true"><span>{{tr.vote_secu.dc_input}}</span><span></span><span>{{tr.vote_secu.dc_output}}</span></div>
+      <div class="secu-hash-row">
+        <code class="secu-hash-in">RV5B-GKUJ <mark>pour</mark></code>
+        <span class="secu-hash-arrow" aria-hidden="true">SHA-256</span>
+        <code class="secu-hash-out">c215680cf6582c3f2bba04e2b3534a915db82f204f67c24b3eb94f0173e0398d</code>
+      </div>
+      <div class="secu-hash-row">
+        <code class="secu-hash-in">RV5B-GKUJ <mark>contre</mark></code>
+        <span class="secu-hash-arrow" aria-hidden="true">SHA-256</span>
+        <code class="secu-hash-out">96a1966af8ace6d1f81280f4b22d6b1ec046788bc648f3bec3ffbd6ff7ed24c3</code>
+      </div>
+      <figcaption>{{tr.vote_secu.hash_p2}}</figcaption>
+    </figure>
+  </section>
+
+  <section class="secu-section" aria-labelledby="secuChecks">
+    <h2 class="vote-h2" id="secuChecks"><span class="secu-num">7</span>{{tr.vote_secu.checks_title}}</h2>
+    <p>{{tr.vote_secu.checks_p1}}</p>
+    <ul class="secu-checks">
+      <li><strong>{{tr.vote_secu.check_hash_t}}</strong><span>{{tr.vote_secu.check_hash_d}}</span></li>
+      <li><strong>{{tr.vote_secu.check_count_t}}</strong><span>{{tr.vote_secu.check_count_d}}</span></li>
+      <li><strong>{{tr.vote_secu.check_urn_t}}</strong><span>{{tr.vote_secu.check_urn_d}}</span></li>
+      <li><strong>{{tr.vote_secu.check_mine_t}}</strong><span>{{tr.vote_secu.check_mine_d}}</span></li>
+    </ul>
+    <p>{{tr.vote_secu.checks_p2}}</p>
+  </section>
+
+  <section class="secu-section" aria-labelledby="secuWho">
+    <h2 class="vote-h2" id="secuWho"><span class="secu-num">8</span>{{tr.vote_secu.who_title}}</h2>
+    <div class="secu-table-wrap">
+      <table class="secu-table">
+        <thead>
+          <tr>
+            <th scope="col">{{tr.vote_secu.who_item}}</th>
+            <th scope="col">{{tr.vote_secu.who_you}}</th>
+            <th scope="col">{{tr.vote_secu.who_members}}</th>
+            <th scope="col">{{tr.vote_secu.who_team}}</th>
+          </tr>
+        </thead>
+        <tbody>
+          <tr>
+            <th scope="row">{{tr.vote_secu.who_r1}}</th>
+            <td data-label="{{tr.vote_secu.who_you}}">{{tr.vote_secu.who_receipt}}</td>
+            <td data-label="{{tr.vote_secu.who_members}}" class="is-no">{{tr.vote_secu.who_no}}</td>
+            <td data-label="{{tr.vote_secu.who_team}}" class="is-no">{{tr.vote_secu.who_no}}</td>
+          </tr>
+          <tr>
+            <th scope="row">{{tr.vote_secu.who_r2}}</th>
+            <td data-label="{{tr.vote_secu.who_you}}">{{tr.vote_secu.who_yes}}</td>
+            <td data-label="{{tr.vote_secu.who_members}}">{{tr.vote_secu.who_after}}</td>
+            <td data-label="{{tr.vote_secu.who_team}}">{{tr.vote_secu.who_after}}</td>
+          </tr>
+          <tr>
+            <th scope="row">{{tr.vote_secu.who_r3}}</th>
+            <td data-label="{{tr.vote_secu.who_you}}">{{tr.vote_secu.who_yes}}</td>
+            <td data-label="{{tr.vote_secu.who_members}}">{{tr.vote_secu.who_after}}</td>
+            <td data-label="{{tr.vote_secu.who_team}}">{{tr.vote_secu.who_during}}</td>
+          </tr>
+          <tr>
+            <th scope="row">{{tr.vote_secu.who_r4}}</th>
+            <td data-label="{{tr.vote_secu.who_you}}">{{tr.vote_secu.who_after}}</td>
+            <td data-label="{{tr.vote_secu.who_members}}">{{tr.vote_secu.who_after}}</td>
+            <td data-label="{{tr.vote_secu.who_team}}">{{tr.vote_secu.who_after}}</td>
+          </tr>
+        </tbody>
+      </table>
+    </div>
+  </section>
+
+  <section class="secu-section" aria-labelledby="secuProtect">
+    <h2 class="vote-h2" id="secuProtect"><span class="secu-num">9</span>{{tr.vote_secu.protect_title}}</h2>
+    <ul class="secu-ticks">
+      <li>{{tr.vote_secu.protect_1}}</li>
+      <li>{{tr.vote_secu.protect_2}}</li>
+      <li>{{tr.vote_secu.protect_3}}</li>
+      <li>{{tr.vote_secu.protect_4}}</li>
+      <li>{{tr.vote_secu.protect_5}}</li>
+      <li>{{tr.vote_secu.protect_6}}</li>
+    </ul>
+  </section>
+
+  <section class="secu-section" aria-labelledby="secuLimits">
+    <h2 class="vote-h2" id="secuLimits"><span class="secu-num">10</span>{{tr.vote_secu.limits_title}}</h2>
+    <p>{{tr.vote_secu.limits_p1}}</p>
+    <ul class="secu-limits">
+      <li>{{tr.vote_secu.limit_1}}</li>
+      <li>{{tr.vote_secu.limit_2}}</li>
+      <li>{{tr.vote_secu.limit_3}}</li>
+      <li>{{tr.vote_secu.limit_4}}</li>
+    </ul>
+  </section>
+
+  <section class="vote-card secu-doubt" aria-labelledby="secuDoubt">
+    <h2 class="vote-h2" id="secuDoubt">{{tr.vote_secu.doubt_title}}</h2>
+    <p>{{tr.vote_secu.doubt_p1}}</p>
+    <ol>
+      <li>{{tr.vote_secu.doubt_1}}</li>
+      <li>{{tr.vote_secu.doubt_2}}</li>
+      <li>{{tr.vote_secu.doubt_3}}</li>
+    </ol>
+    <p>{{tr.vote_secu.doubt_p2}}</p>
+  </section>
+</main>

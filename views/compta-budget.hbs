@@ -1,0 +1,56 @@
+{{> admin_theme}}
+<link rel="stylesheet" href="/stylesheets/admin.css?v={{buildId}}">
+<link rel="stylesheet" href="/stylesheets/depenses.css?v={{buildId}}">
+<link rel="stylesheet" href="/stylesheets/compta.css?v={{buildId}}">
+
+<div class="admin-layout">
+{{> admin_sidebar active="comptabilite"}}
+<main class="admin-main admin-main--page" id="adminMain" tabindex="-1">
+<div class="jourj-page">
+  {{> compta_tabs}}
+
+  <form id="cpBudgetForm" data-exercice="{{exercice.id}}" novalidate>
+    <p class="page-sub">Budget voté pour l'exercice. Il sert de référence au compte de résultat de la vue d'ensemble.{{#unless ouvert}} L'exercice est clôturé : le budget est en lecture seule.{{/unless}}</p>
+    <div class="cp-columns">
+      <section>
+        <h2 class="section-subtitle">Recettes</h2>
+        <div class="admin-table-card">
+          <table class="admin-table fin-table cp-budget">
+            <thead><tr><th scope="col">Poste</th><th scope="col">Budget (€)</th><th scope="col">Réalisé</th></tr></thead>
+            <tbody>
+              {{#each recettes}}
+              <tr><td><label for="cpB{{this.id}}">{{this.libelle}}</label>{{#unless this.actif}} <span class="text-muted">(désactivé)</span>{{/unless}}</td>
+                <td><input class="admin-input cp-amount" id="cpB{{this.id}}" name="{{this.id}}" type="text" inputmode="decimal" maxlength="14" value="{{this.budgetValue}}" data-sens="recette"{{#unless ../ouvert}} disabled{{/unless}}></td>
+                <td class="text-muted">{{this.realiseFmt}}</td></tr>
+              {{/each}}
+              <tr class="fin-total"><td>Total</td><td id="cpBTotalR"></td><td></td></tr>
+            </tbody>
+          </table>
+        </div>
+      </section>
+      <section>
+        <h2 class="section-subtitle">Dépenses</h2>
+        <div class="admin-table-card">
+          <table class="admin-table fin-table cp-budget">
+            <thead><tr><th scope="col">Poste</th><th scope="col">Budget (€)</th><th scope="col">Réalisé</th></tr></thead>
+            <tbody>
+              {{#each depenses}}
+              <tr><td><label for="cpB{{this.id}}">{{this.libelle}}</label>{{#unless this.actif}} <span class="text-muted">(désactivé)</span>{{/unless}}</td>
+                <td><input class="admin-input cp-amount" id="cpB{{this.id}}" name="{{this.id}}" type="text" inputmode="decimal" maxlength="14" value="{{this.budgetValue}}" data-sens="depense"{{#unless ../ouvert}} disabled{{/unless}}></td>
+                <td class="text-muted">{{this.realiseFmt}}</td></tr>
+              {{/each}}
+              <tr class="fin-total"><td>Total</td><td id="cpBTotalD"></td><td></td></tr>
+            </tbody>
+          </table>
+        </div>
+      </section>
+    </div>
+    <div class="cp-budget-foot">
+      <p class="cp-budget-result">Résultat budgété : <strong id="cpBResult"></strong></p>
+      {{#if ouvert}}<button type="submit" class="btn btn-primary" id="cpBudgetSave">Enregistrer le budget</button>{{/if}}
+    </div>
+  </form>
+</div>
+</main>
+</div>
+<script src="/javascripts/compta.js?v={{buildId}}"></script>

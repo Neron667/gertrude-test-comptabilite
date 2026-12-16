@@ -1,0 +1,94 @@
+/* Panel admin, outil Signatures */
+
+.sig-editor { margin-bottom: 32px; }
+.sig-editor-grid { display: grid; grid-template-columns: 360px minmax(0, 1fr); gap: 20px; align-items: start; }
+.sig-editor-side {
+  position: sticky; top: 16px;
+  max-height: calc(100vh - 32px); overflow-y: auto;
+  display: flex; flex-direction: column; gap: 14px;
+  padding: 20px;
+  background: var(--card-bg); border: 1px solid var(--form-card-border);
+}
+.sig-editor-view { min-width: 0; }
+.sig-hint { margin: 0 0 12px; font-size: .9rem; color: var(--text-muted); }
+.sig-pages { min-height: 280px; }
+
+.sig-tools { display: flex; gap: 6px; }
+.sig-tool {
+  flex: 1; padding: 9px;
+  border: 1px solid var(--input-border); border-radius: 6px;
+  background: var(--input-bg); color: var(--text-body);
+  font-family: inherit; font-size: .85rem; cursor: pointer;
+}
+.sig-tool[aria-pressed="true"] { background: var(--btn-primary-bg); border-color: var(--btn-primary-bg); color: var(--btn-primary-text); font-weight: 600; }
+
+.sig-signers { display: flex; flex-direction: column; gap: 10px; }
+.sig-signer {
+  display: flex; align-items: flex-start; gap: 10px;
+  padding: 10px;
+  border: 1px solid var(--input-border); border-left: 4px solid var(--signer-color);
+}
+.sig-signer--active { background: var(--card-alt); }
+.sig-signer-pick { display: flex; align-items: center; padding-top: 11px; cursor: pointer; }
+.sig-signer-pick input { accent-color: var(--signer-color); margin: 0; }
+.sig-signer-inputs { flex: 1; min-width: 0; display: flex; flex-direction: column; gap: 6px; }
+.sig-signer-count { font-size: .78rem; color: var(--text-muted); }
+.sig-signer-remove {
+  background: none; border: none; color: var(--text-muted);
+  cursor: pointer; font-size: .9rem; padding: 8px 4px;
+}
+.sig-signer-remove .ic { width: 14px; height: 14px; }
+.sig-signer-remove:hover { color: var(--danger); }
+
+.sig-page { cursor: copy; }
+.sig-box {
+  position: absolute; box-sizing: border-box;
+  border: 2px solid var(--signer-color);
+  background: color-mix(in srgb, var(--signer-color) 14%, transparent);
+  color: var(--signer-color);
+  cursor: move; touch-action: none; user-select: none;
+}
+.sig-box--date { border-style: dashed; }
+.sig-box-label {
+  position: absolute; left: 4px; top: 2px; right: 22px;
+  overflow: hidden; white-space: nowrap; text-overflow: ellipsis;
+  font-size: .72rem; font-weight: 600;
+}
+.sig-box-remove {
+  position: absolute; top: -10px; right: -10px;
+  width: 22px; height: 22px; padding: 0;
+  border: none; border-radius: 50%;
+  background: var(--signer-color); color: #fff;
+  font-size: .68rem; line-height: 22px; cursor: pointer;
+}
+.sig-box-handle {
+  position: absolute; right: -6px; bottom: -6px;
+  width: 14px; height: 14px;
+  background: var(--signer-color); border: 2px solid #fff;
+  cursor: nwse-resize;
+}
+
+.sig-empty {
+  padding: 40px 20px; text-align: center; color: var(--text-muted);
+  background: var(--card-bg); border: 1px solid var(--card-border);
+}
+.sig-doc { padding: 18px 20px; margin-bottom: 14px; background: var(--card-bg); border: 1px solid var(--card-border); }
+.sig-doc-head { display: flex; flex-wrap: wrap; align-items: center; gap: 10px; margin-bottom: 4px; }
+.sig-doc-title { margin: 0; font-size: 1.05rem; color: var(--text-heading); overflow-wrap: anywhere; }
+.sig-doc-meta { margin: 0 0 12px; font-size: .82rem; color: var(--text-muted); }
+.sig-doc-hash { margin: 0 0 12px; font-size: .72rem; color: var(--text-muted); overflow-wrap: anywhere; }
+.sig-rows { width: 100%; border-collapse: collapse; margin-bottom: 12px; font-size: .86rem; }
+.sig-rows td { padding: 8px 10px 8px 0; border-top: 1px solid var(--row-border); color: var(--text-body); vertical-align: middle; }
+.sig-rows .sig-rows-email { display: block; font-size: .78rem; color: var(--text-muted); overflow-wrap: anywhere; }
+.sig-rows-actions { text-align: right; white-space: nowrap; }
+.sig-state-signed { color: var(--success-tx); font-weight: 600; }
+.sig-state-failed { color: var(--danger-tx); font-weight: 600; }
+.sig-doc-actions { display: flex; flex-wrap: wrap; gap: 8px; }
+
+@media (max-width: 900px) {
+  .sig-editor-grid { grid-template-columns: 1fr; }
+  .sig-editor-side { position: static; max-height: none; }
+  .sig-rows td { display: block; padding: 2px 0; border: none; }
+  .sig-rows tr { display: block; padding: 8px 0; border-top: 1px solid var(--row-border); }
+  .sig-rows-actions { text-align: left; }
+}

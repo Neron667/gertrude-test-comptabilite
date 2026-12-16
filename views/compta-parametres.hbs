@@ -1,0 +1,195 @@
+{{> admin_theme}}
+<link rel="stylesheet" href="/stylesheets/admin.css?v={{buildId}}">
+<link rel="stylesheet" href="/stylesheets/depenses.css?v={{buildId}}">
+<link rel="stylesheet" href="/stylesheets/compta.css?v={{buildId}}">
+
+<div class="admin-layout">
+{{> admin_sidebar active="comptabilite"}}
+<main class="admin-main admin-main--page" id="adminMain" tabindex="-1">
+<div class="jourj-page" id="cpSettings">
+  {{> compta_tabs}}
+
+  <h2 class="section-subtitle">Exercices</h2>
+  <div class="admin-table-card">
+    <table class="admin-table admin-table--cards">
+      <thead><tr><th scope="col">Exercice</th><th scope="col">Période</th><th scope="col">Écritures</th><th scope="col">Statut</th><th scope="col"><span class="visually-hidden">Actions</span></th></tr></thead>
+      <tbody>
+        {{#each exercicesListe}}
+        <tr>
+          <td data-label="Exercice"><strong>{{this.libelle}}</strong><br><span class="text-muted">{{this.code}}{{#if this.note}} · {{this.note}}{{/if}}</span></td>
+          <td data-label="Période" class="nowrap">{{this.periode}}</td>
+          <td data-label="Écritures">{{this.ecritures}}</td>
+          <td data-label="Statut">{{#if this.cloture}}<span class="badge badge-neutral">Clôturé</span><br><span class="text-muted">{{this.cloture_fmt}} · {{this.cloture_par_nom}}</span>{{else}}<span class="badge badge-success">Ouvert</span>{{/if}}</td>
+          <td class="py-actions">
+            {{#if this.cloture}}
+              {{#if ../isAdmin}}<button type="button" class="btn btn-sm btn-secondary" data-cp-reopen="{{this.id}}" data-libelle="{{this.libelle}}">Rouvrir</button>{{/if}}
+            {{else}}
+              <button type="button" class="btn btn-sm btn-secondary" data-cp-exercice="{{safeJson this}}">Modifier</button>
+              <button type="button" class="btn btn-sm btn-secondary" data-cp-close-ex="{{this.id}}" data-libelle="{{this.libelle}}" data-fin="{{this.fin}}">Clôturer</button>
+            {{/if}}
+          </td>
+        </tr>
+        {{/each}}
+      </tbody>
+    </table>
+  </div>
+  <details class="cp-more cp-card">
+    <summary>Créer l'exercice suivant</summary>
+    <form id="cpNewExercice" class="gf-modal-fields" novalidate>
+      <div class="dp-grid cp-grid-4">
+        <div class="admin-field"><label class="admin-label" for="cpNxCode">Code</label><input class="admin-input" id="cpNxCode" name="code" type="text" maxlength="20" value="{{nextCode}}" required></div>
+        <div class="admin-field"><label class="admin-label" for="cpNxLibelle">Libellé</label><input class="admin-input" id="cpNxLibelle" name="libelle" type="text" maxlength="120" value="Exercice {{nextCode}}" required></div>
+        <div class="admin-field"><label class="admin-label" for="cpNxDebut">Début</label><input class="admin-input" id="cpNxDebut" name="debut" type="date" value="{{nextDebut}}" required></div>
+        <div class="admin-field"><label class="admin-label" for="cpNxFin">Fin</label><input class="admin-input" id="cpNxFin" name="fin" type="date" value="{{nextFin}}" required></div>
+      </div>
+      <div class="dp-actions"><button type="submit" class="btn btn-primary" id="cpNxSave">Créer l'exercice</button></div>
+    </form>
+  </details>
+  <p class="page-sub fin-note">La clôture verrouille toutes les écritures de l'exercice. Seule l'administration peut rouvrir un exercice clôturé. Les dates des exercices suivent l'article 27 des statuts : tout changement d'exercice passe par une modification des statuts.</p>
+
+  {{#if exercice}}
+  <h2 class="section-subtitle">Soldes d'ouverture · {{exercice.libelle}}</h2>
+  <form id="cpSoldesForm" class="cp-card" data-exercice="{{exercice.id}}" novalidate>
+    <p class="page-sub">Argent présent sur chaque compte le {{exercice.periode}}. À reprendre de l'extrait bancaire et du comptage de caisse au premier jour de l'exercice.</p>
+    <div class="dp-grid cp-grid-3">
+      {{#each soldes}}
+      <div class="admin-field"><label class="admin-label" for="cpS{{this.id}}">{{this.nom}}</label><input class="admin-input" id="cpS{{this.id}}" name="{{this.id}}" type="text" inputmode="decimal" maxlength="14" value="{{this.valeur}}" placeholder="0,00"{{#unless ../soldesModifiables}} disabled{{/unless}}></div>
+      {{/each}}
+    </div>
+    {{#if soldesModifiables}}
+    <div class="dp-actions">
+      {{#if precedent}}<button type="button" class="btn btn-secondary" id="cpSoldesReprendre" data-precedent="{{precedent.libelle}}">Reprendre les soldes de clôture de {{precedent.libelle}}</button>{{/if}}
+      <button type="submit" class="btn btn-primary" id="cpSoldesSave">Enregistrer les soldes</button>
+    </div>
+    {{/if}}
+  </form>
+  {{/if}}
+
+  <h2 class="section-subtitle">Comptes de trésorerie</h2>
+  <div class="admin-table-card">
+    <table class="admin-table admin-table--cards">
+      <thead><tr><th scope="col">Compte</th><th scope="col">Type</th><th scope="col">IBAN</th><th scope="col">Écritures</th><th scope="col"><span class="visually-hidden">Actions</span></th></tr></thead>
+      <tbody>
+        {{#each comptesListe}}
+        <tr{{#unless this.actif}} class="cp-annulee"{{/unless}}>
+          <td data-label="Compte"><strong>{{this.nom}}</strong>{{#unless this.actif}} <span class="badge badge-neutral">Désactivé</span>{{/unless}}</td>
+          <td data-label="Type">{{this.typeLabel}}</td>
+          <td data-label="IBAN" class="nowrap">{{this.ibanFmt}}</td>
+          <td data-label="Écritures">{{this.utilise}}</td>
+          <td class="py-actions"><button type="button" class="btn btn-sm btn-secondary" data-cp-compte="{{safeJson this}}">Modifier</button></td>
+        </tr>
+        {{/each}}
+      </tbody>
+    </table>
+  </div>
+  <div class="dp-actions cp-left"><button type="button" class="btn btn-secondary" id="cpAddCompte"><svg class="ic" aria-hidden="true"><use href="#i-plus"/></svg> Ajouter un compte</button></div>
+
+  <h2 class="section-subtitle">Plan de postes</h2>
+  <p class="page-sub">Chaque poste est rattaché à une rubrique de l'état des recettes et dépenses des petites ASBL. Un poste utilisé ne se supprime pas : il se désactive.</p>
+  <div class="cp-columns">
+    <section>
+      <h3 class="section-subtitle">Recettes</h3>
+      <div class="admin-table-card">
+        <table class="admin-table admin-table--cards">
+          <thead><tr><th scope="col">Poste</th><th scope="col">Rubrique</th><th scope="col"><span class="visually-hidden">Actions</span></th></tr></thead>
+          <tbody>
+            {{#each postesRecettes}}
+            <tr{{#unless this.actif}} class="cp-annulee"{{/unless}}>
+              <td data-label="Poste"><strong>{{this.libelle}}</strong>{{#unless this.actif}} <span class="badge badge-neutral">Désactivé</span>{{/unless}}<br><span class="text-muted">{{this.code}} · {{this.utilise}} écriture{{#if (gt this.utilise 1)}}s{{/if}}</span></td>
+              <td data-label="Rubrique">{{this.rubriqueLabel}}</td>
+              <td class="py-actions"><button type="button" class="btn btn-sm btn-secondary" data-cp-poste="{{safeJson this}}">Modifier</button></td>
+            </tr>
+            {{/each}}
+          </tbody>
+        </table>
+      </div>
+      <div class="dp-actions cp-left"><button type="button" class="btn btn-secondary" data-cp-add-poste="recette"><svg class="ic" aria-hidden="true"><use href="#i-plus"/></svg> Poste de recette</button></div>
+    </section>
+    <section>
+      <h3 class="section-subtitle">Dépenses</h3>
+      <div class="admin-table-card">
+        <table class="admin-table admin-table--cards">
+          <thead><tr><th scope="col">Poste</th><th scope="col">Rubrique</th><th scope="col"><span class="visually-hidden">Actions</span></th></tr></thead>
+          <tbody>
+            {{#each postesDepenses}}
+            <tr{{#unless this.actif}} class="cp-annulee"{{/unless}}>
+              <td data-label="Poste"><strong>{{this.libelle}}</strong>{{#unless this.actif}} <span class="badge badge-neutral">Désactivé</span>{{/unless}}<br><span class="text-muted">{{this.code}} · {{this.utilise}} écriture{{#if (gt this.utilise 1)}}s{{/if}}</span></td>
+              <td data-label="Rubrique">{{this.rubriqueLabel}}</td>
+              <td class="py-actions"><button type="button" class="btn btn-sm btn-secondary" data-cp-poste="{{safeJson this}}">Modifier</button></td>
+            </tr>
+            {{/each}}
+          </tbody>
+        </table>
+      </div>
+      <div class="dp-actions cp-left"><button type="button" class="btn btn-secondary" data-cp-add-poste="depense"><svg class="ic" aria-hidden="true"><use href="#i-plus"/></svg> Poste de dépense</button></div>
+    </section>
+  </div>
+</div>
+</main>
+</div>
+
+<div id="cpCompteModal" class="gf-modal-backdrop">
+  <div class="gf-modal">
+    <button type="button" class="gf-modal-close" data-cp-close aria-label="Fermer"><svg class="ic" aria-hidden="true"><use href="#i-x"/></svg></button>
+    <h3 id="cpCompteTitle">Compte</h3>
+    <form id="cpCompteForm" class="gf-modal-fields" novalidate>
+      <div class="admin-field"><label class="admin-label" for="cpCNom">Nom</label><input class="admin-input" id="cpCNom" name="nom" type="text" maxlength="120" required></div>
+      <div class="admin-field">
+        <label class="admin-label" for="cpCType">Type</label>
+        <select class="admin-input admin-input--select" id="cpCType" name="type">{{#each typesCompte}}<option value="{{this.key}}">{{this.label}}</option>{{/each}}</select>
+      </div>
+      <div class="admin-field"><label class="admin-label" for="cpCIban">IBAN <span class="admin-label-opt">(comptes bancaires)</span></label><input class="admin-input" id="cpCIban" name="iban" type="text" maxlength="50" autocomplete="off"></div>
+      <label class="dp-save-iban" id="cpCActifRow"><input type="checkbox" id="cpCActif" name="actif"> Compte actif (proposé à la saisie)</label>
+      <p class="gf-modal-err" id="cpCompteError" role="alert"></p>
+      <div class="gf-modal-actions">
+        <button type="button" class="btn btn-secondary" data-cp-close>Annuler</button>
+        <button type="submit" class="btn btn-primary" id="cpCompteSave">Enregistrer</button>
+      </div>
+    </form>
+  </div>
+</div>
+
+<div id="cpPosteModal" class="gf-modal-backdrop">
+  <div class="gf-modal">
+    <button type="button" class="gf-modal-close" data-cp-close aria-label="Fermer"><svg class="ic" aria-hidden="true"><use href="#i-x"/></svg></button>
+    <h3 id="cpPosteTitle">Poste</h3>
+    <form id="cpPosteForm" class="gf-modal-fields" novalidate>
+      <input type="hidden" name="sens" id="cpPSens">
+      <div class="admin-field"><label class="admin-label" for="cpPLibelle">Libellé</label><input class="admin-input" id="cpPLibelle" name="libelle" type="text" maxlength="120" required></div>
+      <div class="admin-field">
+        <label class="admin-label" for="cpPRubrique">Rubrique de l'état légal</label>
+        <select class="admin-input admin-input--select" id="cpPRubrique" name="rubrique">
+          {{#each rubriquesRecettes}}<option value="{{this.key}}" data-sens="recette">{{this.label}}</option>{{/each}}
+          {{#each rubriquesDepenses}}<option value="{{this.key}}" data-sens="depense">{{this.label}}</option>{{/each}}
+        </select>
+      </div>
+      <label class="dp-save-iban" id="cpPActifRow"><input type="checkbox" id="cpPActif" name="actif"> Poste actif (proposé à la saisie)</label>
+      <p class="gf-modal-err" id="cpPosteError" role="alert"></p>
+      <div class="gf-modal-actions">
+        <button type="button" class="btn btn-secondary" data-cp-close>Annuler</button>
+        <button type="submit" class="btn btn-primary" id="cpPosteSave">Enregistrer</button>
+      </div>
+    </form>
+  </div>
+</div>
+
+<div id="cpExerciceModal" class="gf-modal-backdrop">
+  <div class="gf-modal">
+    <button type="button" class="gf-modal-close" data-cp-close aria-label="Fermer"><svg class="ic" aria-hidden="true"><use href="#i-x"/></svg></button>
+    <h3>Modifier l'exercice</h3>
+    <form id="cpExerciceForm" class="gf-modal-fields" novalidate>
+      <div class="admin-field"><label class="admin-label" for="cpXLibelle">Libellé</label><input class="admin-input" id="cpXLibelle" name="libelle" type="text" maxlength="120" required></div>
+      <div class="dp-grid">
+        <div class="admin-field"><label class="admin-label" for="cpXDebut">Début</label><input class="admin-input" id="cpXDebut" name="debut" type="date" required></div>
+        <div class="admin-field"><label class="admin-label" for="cpXFin">Fin</label><input class="admin-input" id="cpXFin" name="fin" type="date" required></div>
+      </div>
+      <p class="gf-modal-err" id="cpExerciceError" role="alert"></p>
+      <div class="gf-modal-actions">
+        <button type="button" class="btn btn-secondary" data-cp-close>Annuler</button>
+        <button type="submit" class="btn btn-primary" id="cpExerciceSave">Enregistrer</button>
+      </div>
+    </form>
+  </div>
+</div>
+
+<script src="/javascripts/compta.js?v={{buildId}}"></script>

@@ -1,0 +1,583 @@
+/* ===================================================
+   CONFIRMATION DE PAIEMENT — Gertrude Festival 2026
+   Palette : #00007C · #000026 · #FFDE00 · #FEC00E
+             #EF5CA1 · #ED0980 · #83F379 · #2AC255
+   Typo    : Classica (titres) · Roboto Flex (corps)
+   =================================================== */
+
+/* ── HERO ────────────────────────────────────────── */
+.merci-hero {
+  position: relative;
+  min-height: 62vh;
+  background: #00007C;
+  overflow: hidden;
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  padding: 120px 6vw 90px;
+  text-align: center;
+}
+
+.merci-arches {
+  position: absolute;
+  inset: 0;
+  pointer-events: none;
+  opacity: 0.55;
+}
+
+.merci-arches svg {
+  width: 100%;
+  height: 100%;
+}
+
+/* Voile : garde le texte lisible au centre */
+.merci-hero::after {
+  content: '';
+  position: absolute;
+  inset: 0;
+  background: radial-gradient(ellipse at center, rgba(0, 0, 38, 0.72) 0%, rgba(0, 0, 38, 0.35) 60%, transparent 100%);
+  pointer-events: none;
+}
+
+.merci-hero-content {
+  position: relative;
+  z-index: 1;
+  animation: merciFadeUp 0.8s ease both;
+}
+
+/* ── Coche animée ── */
+.merci-check {
+  width: 88px;
+  height: 88px;
+  margin: 0 auto 26px;
+  background: rgba(42, 194, 85, 0.12);
+  border-radius: 50%;
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  backdrop-filter: blur(2px);
+}
+
+.merci-check svg {
+  width: 64px;
+  height: 64px;
+}
+
+.merci-check-circle {
+  stroke-dasharray: 210;
+  stroke-dashoffset: 210;
+  animation: merciDraw 0.7s ease-out 0.25s forwards;
+}
+
+.merci-check-mark {
+  stroke-dasharray: 42;
+  stroke-dashoffset: 42;
+  animation: merciDraw 0.45s ease-out 0.85s forwards;
+}
+
+@keyframes merciDraw {
+  to { stroke-dashoffset: 0; }
+}
+
+@keyframes merciFadeUp {
+  from { opacity: 0; transform: translateY(24px); }
+  to   { opacity: 1; transform: translateY(0); }
+}
+
+.merci-eyebrow {
+  font-family: 'Roboto Flex', system-ui, sans-serif;
+  font-weight: 600;
+  font-size: clamp(0.68rem, 1.3vw, 0.82rem);
+  letter-spacing: .3em;
+  text-transform: uppercase;
+  color: #83F379;
+  margin-bottom: 16px;
+}
+
+.merci-title {
+  font-family: 'Classica', Georgia, serif;
+  font-weight: 700;
+  font-size: clamp(3.2rem, 9vw, 6.5rem);
+  line-height: 0.9;
+  letter-spacing: .02em;
+  text-transform: uppercase;
+  color: #FFDE00;
+  margin-bottom: 18px;
+}
+
+.merci-sub {
+  font-family: 'Classica', sans-serif;
+  font-size: clamp(0.8rem, 1.6vw, 1.05rem);
+  letter-spacing: 3px;
+  text-transform: uppercase;
+  color: rgba(255, 255, 255, 0.75);
+}
+
+/* ── SECTION ─────────────────────────────────────── */
+.merci-section {
+  background: #fff;
+  padding: 72px 6vw 100px;
+  display: flex;
+  justify-content: center;
+}
+
+.merci-grid {
+  display: grid;
+  grid-template-columns: minmax(0, 440px) minmax(0, 460px);
+  gap: 48px;
+  width: 100%;
+  max-width: 1000px;
+  align-items: start;
+}
+
+/* ── CARTE RÉCAP (langage « billet ») ────────────── */
+.merci-card {
+  background: #00007C;
+  border-radius: 20px;
+  padding: 30px 32px 26px;
+  box-shadow: 0 18px 44px rgba(0, 0, 38, 0.22);
+  animation: merciFadeUp 0.7s ease 0.15s both;
+}
+
+.merci-card-head {
+  display: flex;
+  align-items: baseline;
+  justify-content: space-between;
+  gap: 12px;
+  margin-bottom: 22px;
+}
+
+.merci-card-label {
+  font-family: 'Classica', sans-serif;
+  font-weight: 700;
+  font-size: 0.72rem;
+  letter-spacing: 4px;
+  text-transform: uppercase;
+  color: #FFDE00;
+}
+
+.merci-card-ref {
+  font-family: monospace;
+  font-size: 0.72rem;
+  letter-spacing: 1px;
+  color: rgba(255, 255, 255, 0.55);
+  white-space: nowrap;
+}
+
+.merci-lines {
+  list-style: none;
+  padding: 0;
+  margin: 0;
+  display: flex;
+  flex-direction: column;
+}
+
+.merci-line {
+  display: flex;
+  justify-content: space-between;
+  align-items: baseline;
+  gap: 16px;
+  padding: 11px 0;
+  border-bottom: 1px solid rgba(255, 255, 255, 0.12);
+}
+
+.merci-lines .merci-line:last-child { border-bottom: none; }
+
+.merci-line-name {
+  font-family: 'Classica', sans-serif;
+  font-weight: 700;
+  font-size: 0.92rem;
+  letter-spacing: 1px;
+  text-transform: uppercase;
+  color: #fff;
+}
+
+.merci-line-name em {
+  font-style: normal;
+  font-weight: 400;
+  color: rgba(255, 255, 255, 0.55);
+  margin-left: 4px;
+}
+
+.merci-line-price {
+  font-family: 'Classica', sans-serif;
+  font-weight: 700;
+  font-size: 0.92rem;
+  color: rgba(255, 255, 255, 0.85);
+  white-space: nowrap;
+}
+
+.merci-line--discount {
+  border-bottom: none;
+  padding-top: 14px;
+  font-family: 'Classica', sans-serif;
+  font-size: 0.85rem;
+  font-weight: 700;
+  color: #83F379;
+}
+
+/* Perforation : même langage que les cartes billets */
+.merci-perf {
+  border-top: 2px dashed rgba(255, 255, 255, 0.35);
+  margin: 18px -32px 0;
+  position: relative;
+}
+
+.merci-perf::before,
+.merci-perf::after {
+  content: '';
+  position: absolute;
+  top: -11px;
+  width: 22px;
+  height: 22px;
+  border-radius: 50%;
+  background: #fff;
+}
+
+.merci-perf::before { left: -11px; }
+.merci-perf::after  { right: -11px; }
+
+.merci-total {
+  display: flex;
+  justify-content: space-between;
+  align-items: baseline;
+  padding-top: 20px;
+}
+
+.merci-total-label {
+  font-family: 'Classica', sans-serif;
+  font-weight: 700;
+  font-size: 0.72rem;
+  letter-spacing: 4px;
+  text-transform: uppercase;
+  color: rgba(255, 255, 255, 0.6);
+}
+
+.merci-total-amount {
+  font-family: 'Classica', sans-serif;
+  font-weight: 700;
+  font-size: 2.2rem;
+  letter-spacing: -1px;
+  color: #FFDE00;
+}
+
+/* ── COLONNE SUIVI ───────────────────────────────── */
+.merci-side {
+  display: flex;
+  flex-direction: column;
+  gap: 28px;
+  animation: merciFadeUp 0.7s ease 0.3s both;
+}
+
+.merci-steps {
+  list-style: none;
+  padding: 0;
+  margin: 0;
+  display: flex;
+  flex-direction: column;
+}
+
+.merci-step {
+  display: flex;
+  align-items: flex-start;
+  gap: 16px;
+  position: relative;
+  padding-bottom: 26px;
+}
+
+.merci-step:last-child { padding-bottom: 0; }
+
+/* Ligne verticale entre les étapes */
+.merci-step:not(:last-child)::before {
+  content: '';
+  position: absolute;
+  left: 15px;
+  top: 32px;
+  bottom: 2px;
+  width: 2px;
+  background: #e4e6ea;
+}
+
+.merci-step.done:not(:last-child)::before {
+  background: rgba(42, 194, 85, 0.45);
+}
+
+.merci-step-dot {
+  width: 32px;
+  height: 32px;
+  border-radius: 50%;
+  flex-shrink: 0;
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  background: #f0f0f2;
+  color: #bbb;
+  position: relative;
+  z-index: 1;
+  transition: background 0.3s, color 0.3s;
+}
+
+.merci-step-dot svg {
+  width: 16px;
+  height: 16px;
+  opacity: 0;
+  transition: opacity 0.3s;
+}
+
+.merci-step.done .merci-step-dot {
+  background: #2AC255;
+  color: #fff;
+}
+
+.merci-step.done .merci-step-dot svg { opacity: 1; }
+
+/* Spinner pendant l'attente */
+.step-spinner {
+  display: none;
+  position: absolute;
+  inset: 4px;
+  border: 2.5px solid rgba(0, 0, 124, 0.15);
+  border-top-color: #00007C;
+  border-radius: 50%;
+  animation: merciSpin 0.9s linear infinite;
+}
+
+.merci-step.pending .step-spinner { display: block; }
+.merci-step.pending .merci-step-dot { background: rgba(0, 0, 124, 0.06); }
+.merci-step.done .step-spinner { display: none; }
+
+@keyframes merciSpin {
+  to { transform: rotate(360deg); }
+}
+
+.merci-step-text {
+  display: flex;
+  flex-direction: column;
+  gap: 3px;
+  padding-top: 4px;
+}
+
+.merci-step-text strong {
+  font-family: 'Classica', sans-serif;
+  font-weight: 700;
+  font-size: 0.9rem;
+  letter-spacing: 1.5px;
+  text-transform: uppercase;
+  color: #000026;
+}
+
+.merci-step:not(.done) .merci-step-text strong { color: rgba(0, 0, 38, 0.45); }
+
+.merci-step-text small {
+  font-family: 'Roboto Flex', system-ui, sans-serif;
+  font-size: 0.78rem;
+  color: rgba(0, 0, 38, 0.55);
+}
+
+.merci-step-text small b { font-weight: 600; color: #00007C; }
+
+/* ── Étape en échec (croix rouge) ── */
+.step-cross { display: none; }
+
+.merci-step.fail .merci-step-dot {
+  background: #ED0980;
+  color: #fff;
+}
+
+.merci-step.fail .step-check   { display: none; }
+.merci-step.fail .step-spinner { display: none; }
+
+.merci-step.fail .step-cross {
+  display: block;
+  opacity: 1;
+}
+
+.merci-step.fail .merci-step-text strong { color: #ED0980; }
+
+.merci-step.fail:not(:last-child)::before {
+  background: rgba(237, 9, 128, 0.35);
+}
+
+/* ── BILLETS TÉLÉCHARGEABLES ─────────────────────── */
+.merci-tickets-title {
+  font-family: 'Classica', sans-serif;
+  font-weight: 700;
+  font-size: 0.78rem;
+  letter-spacing: 4px;
+  text-transform: uppercase;
+  color: #00007C;
+  margin: 0 0 12px;
+}
+
+.merci-tickets-list {
+  list-style: none;
+  padding: 0;
+  margin: 0;
+  display: flex;
+  flex-direction: column;
+  gap: 8px;
+}
+
+.merci-ticket {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 14px;
+  background: #fff;
+  border: 1px solid #e4e6ea;
+  border-left: 4px solid #2AC255;
+  border-radius: 12px;
+  padding: 12px 16px;
+  animation: merciFadeUp 0.4s ease both;
+}
+
+.merci-ticket-info {
+  display: flex;
+  flex-direction: column;
+  gap: 2px;
+  min-width: 0;
+}
+
+.merci-ticket-name {
+  font-family: 'Classica', sans-serif;
+  font-weight: 700;
+  font-size: 0.85rem;
+  letter-spacing: 1px;
+  text-transform: uppercase;
+  color: #000026;
+  white-space: nowrap;
+  overflow: hidden;
+  text-overflow: ellipsis;
+}
+
+.merci-ticket-code {
+  font-family: monospace;
+  font-size: 0.68rem;
+  letter-spacing: 2px;
+  color: #999;
+}
+
+.merci-ticket-dl {
+  flex-shrink: 0;
+  padding: 8px 18px;
+  background: #00007C;
+  color: #fff;
+  border-radius: 999px;
+  font-family: 'Classica', sans-serif;
+  font-size: 0.72rem;
+  font-weight: 700;
+  letter-spacing: 2px;
+  text-transform: uppercase;
+  text-decoration: none;
+  transition: background 0.2s, transform 0.2s;
+}
+
+.merci-ticket-dl:hover {
+  background: #000026;
+  transform: translateY(-1px);
+}
+
+/* ── NOTE / ACTIONS / AIDE ───────────────────────── */
+.merci-note {
+  font-family: 'Roboto Flex', system-ui, sans-serif;
+  font-size: 0.82rem;
+  line-height: 1.6;
+  color: rgba(0, 0, 38, 0.65);
+  background: rgba(254, 192, 14, 0.1);
+  border: 1px solid rgba(254, 192, 14, 0.45);
+  border-radius: 12px;
+  padding: 12px 16px;
+  margin: 0;
+}
+
+.merci-actions {
+  display: flex;
+  gap: 12px;
+  flex-wrap: wrap;
+}
+
+.merci-btn {
+  flex: 1 1 auto;
+  text-align: center;
+  padding: 14px 24px;
+  border-radius: 999px;
+  font-family: 'Classica', sans-serif;
+  font-size: 0.82rem;
+  font-weight: 700;
+  letter-spacing: 2px;
+  text-transform: uppercase;
+  text-decoration: none;
+  transition: background 0.2s, transform 0.15s, box-shadow 0.2s;
+}
+
+.merci-btn:hover { transform: translateY(-2px); }
+
+.merci-btn--primary {
+  background: #00007C;
+  color: #FFDE00;
+}
+
+.merci-btn--primary:hover {
+  background: #000026;
+  box-shadow: 0 8px 20px rgba(0, 0, 38, 0.25);
+}
+
+.merci-btn--secondary {
+  background: rgba(0, 0, 124, 0.07);
+  color: #00007C;
+}
+
+.merci-btn--secondary:hover { background: rgba(0, 0, 124, 0.13); }
+
+.merci-help {
+  font-family: 'Roboto Flex', system-ui, sans-serif;
+  font-size: 0.78rem;
+  color: rgba(0, 0, 38, 0.45);
+  margin: 0;
+}
+
+.merci-help a {
+  color: #00007C;
+  font-weight: 600;
+  text-decoration: none;
+}
+
+.merci-help a:hover { text-decoration: underline; }
+
+/* ── RESPONSIVE ──────────────────────────────────── */
+@media (max-width: 860px) {
+  /* Le header mobile (logo + burger) flotte sur le hero : on dégage le titre */
+  .merci-hero {
+    min-height: 64vh;
+    padding: 200px 6vw 70px;
+    align-items: flex-start;
+  }
+
+  .merci-grid {
+    grid-template-columns: 1fr;
+    gap: 36px;
+    max-width: 520px;
+  }
+
+  .merci-section {
+    padding: 52px 6vw 80px;
+  }
+}
+
+/* ── Mouvement réduit ────────────────────────────── */
+@media (prefers-reduced-motion: reduce) {
+  .merci-hero-content,
+  .merci-card,
+  .merci-side,
+  .merci-ticket {
+    animation: none;
+  }
+
+  .merci-check-circle,
+  .merci-check-mark {
+    animation: none;
+    stroke-dashoffset: 0;
+  }
+
+  .step-spinner { animation-duration: 2s; }
+}

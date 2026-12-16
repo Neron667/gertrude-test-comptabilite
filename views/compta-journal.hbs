@@ -1,0 +1,84 @@
+{{> admin_theme}}
+<link rel="stylesheet" href="/stylesheets/admin.css?v={{buildId}}">
+<link rel="stylesheet" href="/stylesheets/filefield.css?v={{buildId}}">
+<link rel="stylesheet" href="/stylesheets/depenses.css?v={{buildId}}">
+<link rel="stylesheet" href="/stylesheets/compta.css?v={{buildId}}">
+
+<div class="admin-layout">
+{{> admin_sidebar active="comptabilite"}}
+<main class="admin-main admin-main--page" id="adminMain" tabindex="-1">
+<div class="jourj-page">
+  {{> compta_tabs}}
+
+  <div class="page-actions cp-actions">
+    <a class="btn btn-secondary" href="/admin/comptabilite/journal/export"><svg class="ic" aria-hidden="true"><use href="#i-download"/></svg> Journal CSV</a>
+    {{#if ouvert}}<button type="button" class="btn btn-primary" id="cpNew"><svg class="ic" aria-hidden="true"><use href="#i-plus"/></svg> Nouvelle écriture</button>{{/if}}
+  </div>
+
+  <div class="page-filters">
+    <input class="admin-input" id="cpSearch" type="search" placeholder="Pièce, libellé, tiers, référence, étiquette" aria-label="Rechercher une écriture">
+    <select class="admin-input admin-input--select" id="cpFSens" aria-label="Filtrer par type">
+      <option value="">Tous les types</option><option value="recette">Recettes</option><option value="depense">Dépenses</option><option value="virement">Virements internes</option>
+    </select>
+    <select class="admin-input admin-input--select" id="cpFStatut" aria-label="Filtrer par statut">
+      <option value="">Tous les statuts</option><option value="regle">Réglées</option><option value="a_regler">À régler</option>
+      <option value="sans_justificatif">Sans justificatif</option><option value="annulee">Annulées</option>
+    </select>
+    <select class="admin-input admin-input--select" id="cpFPoste" aria-label="Filtrer par poste">
+      <option value="">Tous les postes</option>
+      {{#each postesOptions}}<option value="{{this.id}}">{{this.libelle}}</option>{{/each}}
+    </select>
+    <select class="admin-input admin-input--select" id="cpFMois" aria-label="Filtrer par mois">
+      <option value="">Tous les mois</option>
+      {{#each mois}}<option value="{{this.value}}">{{this.label}}</option>{{/each}}
+    </select>
+  </div>
+
+  {{#if ecritures.length}}
+  <div class="admin-table-card">
+    <table class="admin-table admin-table--cards cp-journal">
+      <thead><tr><th scope="col">Pièce</th><th scope="col">Date</th><th scope="col">Écriture</th><th scope="col">Compte</th><th scope="col" class="cp-num">Montant</th><th scope="col">Statut</th></tr></thead>
+      <tbody id="cpRows">
+        {{#each ecritures}}
+        <tr data-recherche="{{this.recherche}}" data-sens="{{this.sens}}" data-statut="{{this.statutKey}}" data-poste="{{this.poste_id}}" data-mois="{{this.mois}}"
+            data-justif="{{#if this.justificatif_fichier}}1{{/if}}" data-montant="{{this.montant}}"{{#if this.annulee}} class="cp-annulee"{{/if}}>
+          <td data-label="Pièce" class="nowrap"><a class="dp-link" href="/admin/comptabilite/ecritures/{{this.id}}">{{this.piece}}</a></td>
+          <td data-label="Date" class="nowrap">{{this.pieceFmt}}</td>
+          <td data-label="Écriture"><strong>{{this.libelle}}</strong><br><span class="text-muted">{{#if this.estVirement}}{{this.compte_nom}} → {{this.compte_dest_nom}}{{else}}{{this.poste_libelle}}{{#if this.tiers}} · {{this.tiers}}{{/if}}{{/if}}{{#if this.etiquette}} · {{this.etiquette}}{{/if}}{{#unless this.justificatif_fichier}}{{#if this.estDepense}} · sans justificatif{{/if}}{{/unless}}</span></td>
+          <td data-label="Compte">{{#if this.estVirement}}<span class="text-muted">Interne</span>{{else}}{{this.compte_nom}}{{/if}}</td>
+          <td data-label="Montant" class="nowrap cp-num{{#if this.estRecette}} cp-in{{/if}}">{{this.montantFmt}}</td>
+          <td data-label="Statut"><span class="badge {{this.statutBadge}}">{{this.statutLabel}}</span>{{#if this.regle}}{{#unless this.estVirement}}<br><span class="text-muted">{{this.reglementFmt}}</span>{{/unless}}{{/if}}{{#if this.echeanceFmt}}{{#unless this.regle}}<br><span class="text-muted">Échéance {{this.echeanceFmt}}</span>{{/unless}}{{/if}}</td>
+        </tr>
+        {{/each}}
+      </tbody>
+    </table>
+    <p class="empty-state" id="cpNoMatch" hidden>Aucune écriture pour ces filtres.</p>
+  </div>
+  <p class="page-sub fin-note" id="cpTotals"></p>
+  {{else}}
+    <div class="empty-state"><p>Aucune écriture dans cet exercice.</p></div>
+  {{/if}}
+</div>
+</main>
+</div>
+
+{{#if ouvert}}
+<div id="cpModal" class="gf-modal-backdrop">
+  <div class="gf-modal cp-modal">
+    <button type="button" class="gf-modal-close" data-cp-close aria-label="Fermer"><svg class="ic" aria-hidden="true"><use href="#i-x"/></svg></button>
+    <h3>Nouvelle écriture</h3>
+    <form id="cpForm" class="gf-modal-fields" novalidate data-action="/admin/comptabilite/ecritures">
+      {{> compta_ecriture_fields}}
+      <div class="gf-modal-actions">
+        <label class="dp-save-iban cp-again"><input type="checkbox" id="cpAgain"> Saisir une autre après</label>
+        <button type="button" class="btn btn-secondary" data-cp-close>Annuler</button>
+        <button type="submit" class="btn btn-primary" id="cpSave">Enregistrer</button>
+      </div>
+    </form>
+  </div>
+</div>
+{{/if}}
+<datalist id="cpEtiquettes">{{#each etiquettes}}<option value="{{this}}">{{/each}}</datalist>
+
+<script src="/javascripts/filefield.js?v={{buildId}}"></script>
+<script src="/javascripts/compta.js?v={{buildId}}"></script>

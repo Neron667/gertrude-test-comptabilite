@@ -1,0 +1,144 @@
+{{> admin_theme}}
+<link rel="stylesheet" href="/stylesheets/admin.css?v={{buildId}}">
+<link rel="stylesheet" href="/stylesheets/votes-admin.css?v={{buildId}}">
+
+<div class="admin-layout">
+{{> admin_sidebar active="votes"}}
+<main class="admin-main admin-main--page" id="adminMain" tabindex="-1">
+<div class="jourj-page">
+  <a class="page-back" href="/admin/votes"><svg class="ic" aria-hidden="true"><use href="#i-arrow-left"/></svg> Votes</a>
+  <div class="jourj-header">
+    <div>
+      <h1 class="jourj-title" id="vaTitle">{{titre}}</h1>
+      <p class="page-sub" id="vaSub"></p>
+    </div>
+    <div class="page-actions">
+      <button type="button" class="btn btn-primary" id="vaSend" hidden>Envoyer les liens</button>
+      <div class="row-menu">
+        <button type="button" class="admin-icon-btn" data-row-menu aria-haspopup="true" aria-expanded="false" aria-label="Plus d'actions : assemblée" title="Plus d'actions"><svg class="ic" aria-hidden="true"><use href="#i-ellipsis"/></svg></button>
+        <div class="row-menu-list" hidden>
+          <button type="button" id="vaEdit">Modifier</button>
+          <a href="/admin/votes/{{data.assemblee.id}}/export/resultats">Exporter les résultats</a>
+          <a href="/admin/votes/{{data.assemblee.id}}/export/registre">Exporter le registre nominatif</a>
+          <a href="/admin/votes/{{data.assemblee.id}}/registre">Registre de vérification</a>
+          <a href="/admin/votes/{{data.assemblee.id}}/proces-verbal" id="vaPv" hidden>Procès-verbal des votes</a>
+          <button type="button" class="row-menu-danger" id="vaClose">Clôturer l'assemblée</button>
+          <button type="button" class="row-menu-danger" id="vaDelete">Supprimer</button>
+        </div>
+      </div>
+    </div>
+  </div>
+
+  <div class="kpi-grid va-kpis" id="vaKpis"></div>
+
+  <div class="segmented" role="tablist" aria-label="Sections de l'assemblée">
+    <button type="button" role="tab" class="segmented-btn is-on" data-va-tab="resolutions" aria-controls="vaPanelResolutions" aria-selected="true">Résolutions</button>
+    <button type="button" role="tab" class="segmented-btn" data-va-tab="membres" aria-controls="vaPanelMembres" aria-selected="false">Membres et procurations</button>
+  </div>
+
+  <section id="vaPanelResolutions">
+    <div class="va-toolbar">
+      <p class="page-sub">Les totaux s'affichent à la clôture de chaque vote. Un vote secret ne garde aucun lien entre une personne et son choix. Un point regroupe des sous-votes votés un à un, par exemple les articles d'une modification des statuts.</p>
+      <div class="page-actions">
+        <button type="button" class="btn btn-secondary" id="vaNewPoint" data-open-only>Nouveau point à sous-votes</button>
+        <button type="button" class="btn btn-primary" id="vaNewRes" data-open-only>Nouvelle résolution</button>
+      </div>
+    </div>
+    <div id="vaResolutions"></div>
+  </section>
+
+  <section id="vaPanelMembres" hidden>
+    <div class="va-toolbar">
+      <input class="admin-input va-search" id="vaSearch" type="search" placeholder="Nom ou email" aria-label="Rechercher un membre">
+      <div class="page-actions">
+        <button type="button" class="btn btn-secondary" id="vaNewProxy" data-open-only>Enregistrer une procuration</button>
+        <button type="button" class="btn btn-primary" id="vaAddMembers" data-open-only>Ajouter des membres</button>
+      </div>
+    </div>
+    <div id="vaMembres"></div>
+  </section>
+</div>
+</main>
+</div>
+
+{{> vote_assemblee_modal max=maxProcurations}}
+
+<div id="vrModal" class="gf-modal-backdrop">
+  <div class="gf-modal">
+    <button type="button" class="gf-modal-close" data-vr-close aria-label="Fermer"><svg class="ic" aria-hidden="true"><use href="#i-x"/></svg></button>
+    <h3 id="vrModalTitle">Nouvelle résolution</h3>
+    <form id="vrForm" class="gf-modal-fields" novalidate>
+      <p class="page-sub" id="vrContext" data-modal-description hidden></p>
+      <div class="admin-field">
+        <label class="admin-label" for="vrTitre">Intitulé</label>
+        <input class="admin-input" id="vrTitre" name="titre" type="text" maxlength="300" required>
+      </div>
+      <div class="admin-field">
+        <label class="admin-label" for="vrDescription"><span id="vrDescLabelText">Texte soumis au vote</span> <span class="admin-label-opt">(optionnel)</span></label>
+        <textarea class="admin-input" id="vrDescription" name="description" rows="4" maxlength="4000"></textarea>
+      </div>
+      <fieldset class="admin-field admin-checks">
+        <legend class="admin-label" id="vrModeLegend">Mode de vote</legend>
+        <label class="admin-check"><input type="radio" name="secret" value="true" checked> Secret</label>
+        <label class="admin-check"><input type="radio" name="secret" value="false"> Nominatif</label>
+      </fieldset>
+      <div class="admin-field">
+        <label class="admin-label" for="vrMajorite" id="vrMajLabel">Majorité requise</label>
+        <select class="admin-input admin-input--select" id="vrMajorite" name="majorite">
+          {{#each majorites}}<option value="{{this.value}}">{{this.label}}</option>{{/each}}
+        </select>
+        <p class="page-sub">Les abstentions ne comptent ni pour ni contre.</p>
+      </div>
+      <p class="gf-modal-err" id="vrError" role="alert"></p>
+      <div class="gf-modal-actions">
+        <button type="button" class="btn btn-secondary" data-vr-close>Annuler</button>
+        <button type="submit" class="btn btn-primary" id="vrSave">Enregistrer</button>
+      </div>
+    </form>
+  </div>
+</div>
+
+<div id="vmModal" class="gf-modal-backdrop">
+  <div class="gf-modal">
+    <button type="button" class="gf-modal-close" data-vm-close aria-label="Fermer"><svg class="ic" aria-hidden="true"><use href="#i-x"/></svg></button>
+    <h3>Ajouter des membres</h3>
+    <form id="vmForm" class="gf-modal-fields" novalidate>
+      <div class="admin-field">
+        <label class="admin-label" for="vmLignes">Une personne par ligne</label>
+        <textarea class="admin-input va-lines" id="vmLignes" name="lignes" rows="10" required aria-describedby="vmHint"></textarea>
+        <p class="page-sub" id="vmHint">Nom puis email, séparés par un point-virgule, une virgule ou une tabulation (copie d'un tableur). Sans email, le lien se copie et se transmet à la main.</p>
+      </div>
+      <p class="gf-modal-err" id="vmError" role="alert"></p>
+      <div class="gf-modal-actions">
+        <button type="button" class="btn btn-secondary" data-vm-close>Annuler</button>
+        <button type="submit" class="btn btn-primary" id="vmSave">Ajouter</button>
+      </div>
+    </form>
+  </div>
+</div>
+
+<div id="vpModal" class="gf-modal-backdrop">
+  <div class="gf-modal">
+    <button type="button" class="gf-modal-close" data-vp-close aria-label="Fermer"><svg class="ic" aria-hidden="true"><use href="#i-x"/></svg></button>
+    <h3>Enregistrer une procuration</h3>
+    <form id="vpForm" class="gf-modal-fields" novalidate>
+      <p class="page-sub" data-modal-description>Pour une procuration reçue sur papier ou par email. Elle vaut pour les résolutions que le mandant n'a pas encore votées.</p>
+      <div class="admin-field">
+        <label class="admin-label" for="vpMandant">Mandant</label>
+        <select class="admin-input admin-input--select" id="vpMandant" name="mandant" required></select>
+      </div>
+      <div class="admin-field">
+        <label class="admin-label" for="vpMandataire">Mandataire</label>
+        <select class="admin-input admin-input--select" id="vpMandataire" name="mandataire" required></select>
+      </div>
+      <p class="gf-modal-err" id="vpError" role="alert"></p>
+      <div class="gf-modal-actions">
+        <button type="button" class="btn btn-secondary" data-vp-close>Annuler</button>
+        <button type="submit" class="btn btn-primary" id="vpSave">Enregistrer</button>
+      </div>
+    </form>
+  </div>
+</div>
+
+<script type="application/json" id="vaData">{{{safeJson data}}}</script>
+<script src="/javascripts/votes-admin.js?v={{buildId}}"></script>

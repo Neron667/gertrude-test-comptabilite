@@ -1,0 +1,4 @@
+ALTER TABLE email_campagnes ADD COLUMN IF NOT EXISTS demandeur_id INTEGER REFERENCES users(id) ON DELETE SET NULL;
+ALTER TABLE email_campagnes ADD COLUMN IF NOT EXISTS decide_par TEXT;
+ALTER TABLE email_campagnes ADD COLUMN IF NOT EXISTS decide_at TIMESTAMPTZ;
+ALTER TABLE email_campagnes ADD COLUMN IF NOT EXISTS refus_motif TEXT;
