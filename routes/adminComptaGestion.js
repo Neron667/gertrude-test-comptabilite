@@ -555,13 +555,19 @@ router.post('/edition/versions', isFinance, async (req, res) => {
       id = await G.creerScenario(db, { sourceId: int(req.body.source_id), nom, participants });
     } else {
       id = await G.transaction(db, async client => {
-        const v = (await client.query('INSERT INTO compta_budget_versions (edition_id, nom, participants) VALUES ($1, $2, $3) RETURNING id', [edition.id, nom, participants])).rows[0].id;
-        if (int(req.body.source_id)) {
-          await client.query('INSERT INTO compta_budget_lignes (version_id, poste_id, montant) SELECT $1, poste_id, montant FROM compta_budget_lignes WHERE version_id = $2', [v, int(req.body.source_id)]);
+        // Une copie garde le mode de calcul de sa source ; une version vide calcule ses postes variables
+        const src = int(req.body.source_id) && req.body.mode !== 'vide'
+          ? (await client.query('SELECT id, auto_variables, participants FROM compta_budget_versions WHERE id = $1 AND edition_id = $2', [int(req.body.source_id), edition.id])).rows[0]
+          : null;
+        const v = (await client.query('INSERT INTO compta_budget_versions (edition_id, nom, participants, auto_variables) VALUES ($1, $2, $3, $4) RETURNING id',
+          [edition.id, nom, participants !== null ? participants : src ? src.participants : null, src ? src.auto_variables : true])).rows[0].id;
+        if (src) {
+          await client.query('INSERT INTO compta_budget_lignes (version_id, poste_id, montant, par_personne) SELECT $1, poste_id, montant, par_personne FROM compta_budget_lignes WHERE version_id = $2', [v, src.id]);
         }
         return v;
       });
     }
+    await G.appliquerVariables(db, edition.id, id);
     audit(req, 'compta_budget_version', `${edition.nom} : version « ${nom} »`);
     res.json({ ok: true, id });
   } catch (err) { fail(res, err, 'Version de budget'); }
@@ -584,6 +590,7 @@ router.post('/edition/versions/:id(\\d+)', isFinance, async (req, res) => {
       const participants = String(req.body.participants ?? '').trim() ? parseInt(req.body.participants, 10) : null;
       if (participants !== null && (!Number.isInteger(participants) || participants < 0)) throw new Error('Nombre de participants invalide.');
       await db.query('UPDATE compta_budget_versions SET nom = $2, participants = $3 WHERE id = $1', [v.id, nom, participants]);
+      await G.appliquerVariables(db, v.edition_id, v.id);
     } else {
       throw new Error('Action inconnue.');
     }

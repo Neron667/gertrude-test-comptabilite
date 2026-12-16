@@ -103,3 +103,9 @@
 .cp-caisse { margin-bottom: 16px; }
 .cp-caisse .cp-head { margin-bottom: 6px; }
 .cp-caisse .cp-row-form { margin-top: 12px; }
+
+/* Budget : montant par participant des postes variables */
+.cp-pp { display: flex; flex-wrap: wrap; align-items: center; gap: 4px 6px; margin-top: 6px; font-size: .85em; }
+.cp-pp .cp-pp-input { width: 84px; min-width: 0; padding-top: 4px; padding-bottom: 4px; }
+.cp-pp-src { flex-basis: 100%; }
+.cp-amount[readonly] { background: var(--surface-2, transparent); color: var(--text-muted); }

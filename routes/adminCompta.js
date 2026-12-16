@@ -223,6 +223,7 @@ router.get('/', isFinance, async (req, res, next) => {
     if (!ctx.exercice) {
       return res.render('comptabilite.hbs', { hideNav: true, noIndex: true, pageTitle: 'Comptabilité', tab: 'apercu', vide: true });
     }
+    for (const e of await C.editionsBudgetExercice(db, ctx.exercice)) await G.appliquerVariables(db, e.id);
     const [r, modules, repartition, alertes, reprendre, echeancesList, budgetEditions] = await Promise.all([
       C.rapport(db, ctx.exercice), C.suiviModules(db, null), C.repartitionEditions(db, ctx.exercice),
       G.alertes(db), G.aReprendre(db), G.echeances(db, { aVenir: true }), C.editionsBudgetExercice(db, ctx.exercice),
@@ -723,6 +724,7 @@ router.get('/edition', isFinance, async (req, res, next) => {
     if (!edition) {
       return res.render('compta-edition.hbs', { hideNav: true, noIndex: true, pageTitle: 'Comptes par édition', tab: 'edition', editionView: true, vide: true });
     }
+    await G.appliquerVariables(db, edition.id);
     const versionsList = await G.versions(db, edition.id);
     const reference = versionsList.find(v => v.reference) || null;
     const version = versionsList.find(v => v.id === parseInt(req.query.version, 10)) || reference;
@@ -814,6 +816,23 @@ router.post('/edition/budget', isFinance, async (req, res) => {
       if (value === null) throw new Error(`Montant invalide pour « ${poste.libelle} ».`);
       lines.push([poste.id, value]);
     }
+    // Montants par participant imposés (postes variables) : vide = celui de l'édition précédente
+    const parPersonne = req.body.par_personne && typeof req.body.par_personne === 'object' ? req.body.par_personne : {};
+    const imposes = new Map();
+    for (const [id, raw] of Object.entries(parPersonne)) {
+      const poste = postes.find(p => p.id === parseInt(id, 10) && p.variable);
+      if (!poste) continue;
+      if (String(raw ?? '').trim() === '') { imposes.set(poste.id, null); continue; }
+      const value = C.parseAmount(raw, { allowZero: true });
+      if (value === null) throw new Error(`Montant par participant invalide pour « ${poste.libelle} ».`);
+      imposes.set(poste.id, value);
+    }
+    let participants;
+    if (req.body.participants !== undefined) {
+      const raw = String(req.body.participants ?? '').trim();
+      participants = raw === '' ? null : parseInt(raw, 10);
+      if (participants !== null && (!Number.isInteger(participants) || participants < 0 || String(participants) !== raw)) throw new Error('Nombre de participants invalide.');
+    }
     await client.query('BEGIN');
     // Version modifiée : celle choisie dans la page, sinon la version de référence (créée au besoin)
     let versionId = parseInt(req.body.version_id, 10) || null;
@@ -823,6 +842,10 @@ router.post('/edition/budget', isFinance, async (req, res) => {
     } else {
       versionId = await G.referenceId(client, edition.id, { creer: true });
     }
+    if (participants !== undefined) await client.query('UPDATE compta_budget_versions SET participants = $2 WHERE id = $1', [versionId, participants]);
+    if (req.body.auto_variables !== undefined) {
+      await client.query('UPDATE compta_budget_versions SET auto_variables = $2 WHERE id = $1', [versionId, req.body.auto_variables === true || req.body.auto_variables === 'true']);
+    }
     for (const [posteId, value] of lines) {
       await client.query(
         `INSERT INTO compta_budget_lignes (version_id, poste_id, montant) VALUES ($1, $2, $3)
@@ -830,7 +853,15 @@ router.post('/edition/budget', isFinance, async (req, res) => {
         [versionId, posteId, value]
       );
     }
+    for (const [posteId, pp] of imposes) {
+      await client.query(
+        `INSERT INTO compta_budget_lignes (version_id, poste_id, montant, par_personne) VALUES ($1, $2, 0, $3)
+         ON CONFLICT (version_id, poste_id) DO UPDATE SET par_personne = EXCLUDED.par_personne`,
+        [versionId, posteId, pp]
+      );
+    }
     await client.query('COMMIT');
+    await G.appliquerVariables(db, edition.id, versionId);
     audit(req, 'compta_budget_edition', `Budget « ${edition.nom} » (${lines.length} postes)`);
     flash(res, 'budget');
   } catch (err) {
@@ -906,10 +937,18 @@ router.get('/budget', isFinance, async (req, res, next) => {
     const { list, edition } = selectedEdition(req);
     const base = { hideNav: true, noIndex: true, pageTitle: 'Budget', tab: 'budget', editionView: true, pickerAction: '/admin/comptabilite/budget' };
     if (!edition) return res.render('compta-budget.hbs', { ...base, vide: true });
-    const versionsList = await G.versions(db, edition.id);
+    await G.appliquerVariables(db, edition.id);
+    const [versionsList, base2] = await Promise.all([G.versions(db, edition.id), G.tauxParPersonne(db, edition.id)]);
     const version = versionsList.find(v => v.id === parseInt(req.query.version, 10)) || versionsList.find(v => v.reference) || null;
     const r = await C.rapportEdition(db, edition.id, null, version && version.id);
-    const line = l => ({ ...l, budgetValue: l.budget ? l.budget.toFixed(2).replace('.', ',') : '', totalFmt: l.total ? C.euro(l.total) : '—' });
+    const imposes = version ? Object.fromEntries((await db.query(
+      'SELECT poste_id, par_personne::float AS pp FROM compta_budget_lignes WHERE version_id = $1 AND par_personne IS NOT NULL', [version.id])).rows.map(x => [x.poste_id, x.pp])) : {};
+    const fr = v => (v === undefined || v === null ? '' : v.toFixed(2).replace('.', ','));
+    const line = l => ({
+      ...l, budgetValue: l.budget ? l.budget.toFixed(2).replace('.', ',') : '', totalFmt: l.total ? C.euro(l.total) : '—',
+      tauxPrecedent: base2.taux[l.id], tauxPrecedentValue: fr(base2.taux[l.id]), tauxPrecedentFmt: base2.taux[l.id] !== undefined ? C.euro(base2.taux[l.id]) : '',
+      parPersonneValue: fr(imposes[l.id]),
+    });
     const shown = r.lignes.filter(l => l.actif || l.budget || l.total);
     res.render('compta-budget.hbs', {
       ...base,
@@ -919,6 +958,8 @@ router.get('/budget', isFinance, async (req, res, next) => {
       versions: versionsList.map(v => ({ ...v, selected: version && v.id === version.id, recettesFmt: C.euro(v.recettes), depensesFmt: C.euro(v.depenses),
         resultatFmt: C.euro(v.resultat), negatif: v.resultat < 0 })),
       version,
+      precedent: base2.precedent,
+      calcul: !!(version ? version.auto_variables : true),
       recettes: shown.filter(l => l.sens === 'recette').map(line),
       depenses: shown.filter(l => l.sens === 'depense').map(line),
       totaux: { recettesFmt: C.euro(r.recettes.total), depensesFmt: C.euro(r.depenses.total), resultatFmt: C.euro(r.resultat.total), negatif: r.resultat.total < 0 },

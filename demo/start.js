@@ -43,7 +43,8 @@ async function ensureAdmin() {
   }
   for (let attempt = 0; attempt < 60; attempt++) {
     const ready = await withClient(c => c.query(
-      `SELECT to_regclass('compta_echeances') IS NOT NULL AND to_regclass('settings') IS NOT NULL AS compta,
+      `SELECT to_regclass('compta_echeances') IS NOT NULL AND to_regclass('settings') IS NOT NULL
+              AND EXISTS (SELECT 1 FROM information_schema.columns WHERE table_name = 'compta_budget_lignes' AND column_name = 'par_personne') AS compta,
               EXISTS (SELECT 1 FROM information_schema.columns WHERE table_name = 'users' AND column_name = 'email_verified') AS verified`
     )).then(r => r.rows[0]).catch(() => ({}));
     if (ready.compta && ready.verified) break;

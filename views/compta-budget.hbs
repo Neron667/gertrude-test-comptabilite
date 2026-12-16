@@ -41,6 +41,11 @@
 
   <h2 class="section-subtitle">{{#if version}}Budget « {{version.nom}} »{{else}}Budget de l'édition{{/if}}</h2>
   <form id="cpEditionBudget" data-edition="{{edition.id}}" data-version="{{version.id}}" novalidate>
+    <div class="cp-row-form cp-card">
+      <div class="admin-field"><label class="admin-label" for="cpBPart">Participants prévus</label><input class="admin-input" id="cpBPart" type="number" min="0" step="1" value="{{version.participants}}"></div>
+      <label class="py-check"><input type="checkbox" id="cpBAuto"{{#if calcul}} checked{{/if}}> Calculer les postes variables par participant, sur la base de {{#if precedent}}{{precedent.nom}}{{#if precedent.participants}} ({{precedent.participants}} participants){{/if}}{{else}}l'édition précédente{{/if}}</label>
+    </div>
+    {{#if precedent}}{{#unless precedent.participants}}<p class="dp-notice cp-alert">La fréquentation de {{precedent.nom}} n'est pas saisie (onglet « Par édition ») : sans elle, pas de montant par participant de référence. Il reste possible d'indiquer un montant par participant à la main.</p>{{/unless}}{{else}}<p class="page-sub">Aucune édition précédente : indiquer le montant par participant à la main.</p>{{/if}}
     <div class="cp-columns">
       <section>
         <div class="admin-table-card">
@@ -49,7 +54,9 @@
             <tbody>
               {{#each recettes}}
               <tr><td><label for="cpEB{{this.id}}">{{this.libelle}}</label>{{#if this.variable}} <span class="text-muted">(variable)</span>{{/if}}</td>
-                <td><input class="admin-input cp-amount" id="cpEB{{this.id}}" name="{{this.id}}" type="text" inputmode="decimal" maxlength="14" value="{{this.budgetValue}}" data-sens="recette"></td>
+                <td><input class="admin-input cp-amount" id="cpEB{{this.id}}" name="{{this.id}}" type="text" inputmode="decimal" maxlength="14" value="{{this.budgetValue}}" data-sens="recette"{{#if this.variable}} data-variable="{{this.id}}" data-taux="{{this.tauxPrecedentValue}}"{{/if}}>
+                  {{#if this.variable}}<div class="cp-pp" data-pp-row><input class="admin-input cp-pp-input" id="cpPP{{this.id}}" data-pp="{{this.id}}" type="text" inputmode="decimal" maxlength="10" value="{{this.parPersonneValue}}" placeholder="{{this.tauxPrecedentValue}}" aria-label="{{this.libelle}} : montant par participant"> <span>€ / participant</span>
+                    <span class="text-muted cp-pp-src">{{#if this.tauxPrecedentFmt}}{{../precedent.nom}} : {{this.tauxPrecedentFmt}}{{else}}pas de base à l'édition précédente{{/if}}</span></div>{{/if}}</td>
                 <td class="text-muted">{{this.totalFmt}}</td></tr>
               {{/each}}
               <tr class="fin-total"><td>Total</td><td id="cpBTotalR"></td><td>{{totaux.recettesFmt}}</td></tr>
@@ -64,7 +71,9 @@
             <tbody>
               {{#each depenses}}
               <tr><td><label for="cpEB{{this.id}}">{{this.libelle}}</label>{{#if this.variable}} <span class="text-muted">(variable)</span>{{/if}}</td>
-                <td><input class="admin-input cp-amount" id="cpEB{{this.id}}" name="{{this.id}}" type="text" inputmode="decimal" maxlength="14" value="{{this.budgetValue}}" data-sens="depense"></td>
+                <td><input class="admin-input cp-amount" id="cpEB{{this.id}}" name="{{this.id}}" type="text" inputmode="decimal" maxlength="14" value="{{this.budgetValue}}" data-sens="depense"{{#if this.variable}} data-variable="{{this.id}}" data-taux="{{this.tauxPrecedentValue}}"{{/if}}>
+                  {{#if this.variable}}<div class="cp-pp" data-pp-row><input class="admin-input cp-pp-input" id="cpPP{{this.id}}" data-pp="{{this.id}}" type="text" inputmode="decimal" maxlength="10" value="{{this.parPersonneValue}}" placeholder="{{this.tauxPrecedentValue}}" aria-label="{{this.libelle}} : montant par participant"> <span>€ / participant</span>
+                    <span class="text-muted cp-pp-src">{{#if this.tauxPrecedentFmt}}{{../precedent.nom}} : {{this.tauxPrecedentFmt}}{{else}}pas de base à l'édition précédente{{/if}}</span></div>{{/if}}</td>
                 <td class="text-muted">{{this.totalFmt}}</td></tr>
               {{/each}}
               <tr class="fin-total"><td>Total</td><td id="cpBTotalD"></td><td>{{totaux.depensesFmt}}</td></tr>
@@ -78,7 +87,7 @@
       <button type="submit" class="btn btn-primary" id="cpBudgetSave">Enregistrer {{#if version}}« {{version.nom}} »{{else}}le budget{{/if}}</button>
     </div>
   </form>
-  <p class="page-sub fin-note">« Réalisé » : toutes les écritures rattachées à l'édition, quel que soit l'exercice, réglées ou non, plus les montants hors journal. Détail et écarts dans l'onglet « Par édition ».</p>
+  <p class="page-sub fin-note">Postes variables (réglables dans les Paramètres) : budget = participants prévus × montant par participant. Par défaut, ce montant est le réalisé de l'édition précédente divisé par sa fréquentation totale ; une valeur saisie le remplace pour cette version. « Réalisé » : toutes les écritures rattachées à l'édition, quel que soit l'exercice, réglées ou non, plus les montants hors journal. Détail et écarts dans l'onglet « Par édition ».</p>
 
   <h2 class="section-subtitle">Nouvelle version</h2>
   <form id="cpVersionForm" class="cp-row-form cp-card" data-edition="{{edition.id}}" novalidate>

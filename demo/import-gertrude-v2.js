@@ -265,7 +265,7 @@ async function importGertrudeV2(db, G) {
     }
     await client.query(`UPDATE sponsor_editions se SET statut = 'paye' FROM sponsor_fiches f WHERE f.id = se.fiche_id AND se.edition_id = $1 AND f.nom IN ('Carrefour Express', 'Café de Paris')`, [ed[2025]]);
     for (const [nom, reference, participants, lignes, noteB] of BUDGETS_2026) {
-      const v = (await client.query('INSERT INTO compta_budget_versions (edition_id, nom, reference, participants, note) VALUES ($1, $2, $3, $4, $5) RETURNING id', [ed[2026], nom, reference, participants, noteB])).rows[0].id;
+      const v = (await client.query('INSERT INTO compta_budget_versions (edition_id, nom, reference, participants, note, auto_variables) VALUES ($1, $2, $3, $4, $5, false) RETURNING id', [ed[2026], nom, reference, participants, noteB])).rows[0].id;
       for (const [code, montant] of Object.entries(lignes)) await client.query('INSERT INTO compta_budget_lignes (version_id, poste_id, montant) VALUES ($1, $2, $3)', [v, P[code], montant]);
     }
     await client.query('COMMIT');

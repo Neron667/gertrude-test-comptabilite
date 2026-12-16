@@ -201,6 +201,9 @@
   // ── Budget d'une édition (version affichée) ──
   function budgetForm(form, url, payload) {
     const inputs = [...form.querySelectorAll('.cp-amount')];
+    const ppInputs = [...form.querySelectorAll('.cp-pp-input')];
+    const part = $('cpBPart');
+    const auto = $('cpBAuto');
     const totals = () => {
       const sum = s => inputs.filter(i => i.dataset.sens === s).reduce((t, i) => t + parse(i.value), 0);
       const r = sum('recette');
@@ -210,14 +213,35 @@
       $('cpBResult').textContent = euro(r - d);
       $('cpBResult').classList.toggle('cp-neg', r - d < 0);
     };
+    // Postes variables : participants × montant par participant (saisi, sinon celui de l'édition précédente)
+    const calcule = () => {
+      const on = !auto || auto.checked;
+      const n = part ? parseInt(part.value, 10) || 0 : 0;
+      form.querySelectorAll('[data-pp-row]').forEach(row => { row.hidden = !on; });
+      inputs.filter(i => i.dataset.variable).forEach(i => {
+        const pp = form.querySelector(`[data-pp="${i.dataset.variable}"]`);
+        const brut = pp && pp.value.trim() !== '' ? pp.value : i.dataset.taux;
+        const actif = on && n > 0 && brut !== undefined && String(brut).trim() !== '';
+        i.readOnly = actif;
+        if (actif) i.value = (Math.round(parse(brut) * n * 100) / 100).toFixed(2).replace('.', ',');
+      });
+      totals();
+    };
     inputs.forEach(i => i.addEventListener('input', totals));
-    totals();
+    ppInputs.forEach(i => i.addEventListener('input', calcule));
+    if (part) part.addEventListener('input', calcule);
+    if (auto) auto.addEventListener('change', calcule);
+    calcule();
     form.addEventListener('submit', event => {
       event.preventDefault();
       gfApi.busy($('cpBudgetSave'), async () => {
         try {
           const montants = Object.fromEntries(inputs.map(i => [i.name, i.value]));
-          await gfApi(url, { method: 'POST', json: { ...payload, montants } });
+          const extra = {};
+          if (part) extra.participants = part.value;
+          if (auto) extra.auto_variables = auto.checked;
+          if (ppInputs.length) extra.par_personne = Object.fromEntries(ppInputs.map(i => [i.dataset.pp, i.value]));
+          await gfApi(url, { method: 'POST', json: { ...payload, ...extra, montants } });
           reloadWith('budget', `&edition=${form.dataset.edition}${form.dataset.version ? `&version=${form.dataset.version}` : ''}`);
         } catch (err) {
           gfToast(err.message, 'error');

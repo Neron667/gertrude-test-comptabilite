@@ -335,7 +335,7 @@ async function subsides(db) {
 
 async function versions(db, editionId) {
   const { rows } = await db.query(
-    `SELECT v.id, v.nom, v.reference, v.participants, v.note,
+    `SELECT v.id, v.nom, v.reference, v.participants, v.note, v.auto_variables,
             COALESCE(SUM(l.montant) FILTER (WHERE p.sens = 'recette'), 0)::float AS recettes,
             COALESCE(SUM(l.montant) FILTER (WHERE p.sens = 'depense'), 0)::float AS depenses
        FROM compta_budget_versions v
@@ -353,6 +353,49 @@ async function referenceId(db, editionId, { creer = false } = {}) {
   return (await db.query(`INSERT INTO compta_budget_versions (edition_id, nom, reference) VALUES ($1, 'Budget', true) RETURNING id`, [editionId])).rows[0].id;
 }
 
+// Montant réalisé par participant, poste par poste, à l'édition précédente (celle de l'année antérieure
+// la plus proche) : comptes complets de l'édition ÷ participants comptés (fréquentation).
+async function tauxParPersonne(db, editionId) {
+  const ed = (await db.query('SELECT id, annee FROM editions WHERE id = $1', [editionId])).rows[0];
+  if (!ed) return { precedent: null, taux: {} };
+  const prev = (await db.query('SELECT id, nom, annee FROM editions WHERE annee < $1 ORDER BY annee DESC, id DESC LIMIT 1', [ed.annee])).rows[0];
+  if (!prev) return { precedent: null, taux: {} };
+  const freq = await frequentation(db, prev.id);
+  if (!freq.total) return { precedent: { ...prev, participants: 0 }, taux: {} };
+  const r = await C.rapportEdition(db, prev.id, null);
+  const taux = {};
+  for (const l of r.lignes) if (l.variable) taux[l.id] = Math.round((l.total / freq.total) * 100) / 100;
+  return { precedent: { ...prev, participants: freq.total }, taux };
+}
+
+// Postes variables des versions « calculées » : participants prévus × montant par participant (imposé
+// sur la ligne, sinon celui de l'édition précédente). Sans participants ou sans base, rien ne change.
+async function appliquerVariables(db, editionId, versionId = null) {
+  const { rows: vs } = await db.query(
+    `SELECT id, participants FROM compta_budget_versions WHERE edition_id = $1 AND auto_variables AND participants > 0 ${versionId ? 'AND id = $2' : ''}`,
+    versionId ? [editionId, versionId] : [editionId]
+  );
+  if (!vs.length) return 0;
+  const { taux } = await tauxParPersonne(db, editionId);
+  const variables = (await db.query('SELECT id FROM compta_postes WHERE variable')).rows.map(r => r.id);
+  let n = 0;
+  for (const v of vs) {
+    const imposes = Object.fromEntries((await db.query(
+      'SELECT poste_id, par_personne::float AS pp FROM compta_budget_lignes WHERE version_id = $1 AND par_personne IS NOT NULL', [v.id])).rows.map(r => [r.poste_id, r.pp]));
+    for (const posteId of variables) {
+      const t = imposes[posteId] !== undefined ? imposes[posteId] : taux[posteId];
+      if (t === undefined) continue;
+      await db.query(
+        `INSERT INTO compta_budget_lignes (version_id, poste_id, montant) VALUES ($1, $2, $3)
+         ON CONFLICT (version_id, poste_id) DO UPDATE SET montant = EXCLUDED.montant`,
+        [v.id, posteId, (Math.round(t * v.participants * 100) / 100).toFixed(2)]
+      );
+      n++;
+    }
+  }
+  return n;
+}
+
 async function lignesVersion(db, versionId) {
   const { rows } = await db.query('SELECT poste_id, montant::float AS montant FROM compta_budget_lignes WHERE version_id = $1', [versionId]);
   return Object.fromEntries(rows.map(r => [r.poste_id, r.montant]));
@@ -366,12 +409,12 @@ async function creerScenario(db, { sourceId, nom, participants }) {
     if (!src.participants) throw new Error('Indiquer d\'abord le nombre de participants de la version de départ.');
     const ratio = participants / src.participants;
     const v = (await client.query(
-      'INSERT INTO compta_budget_versions (edition_id, nom, reference, participants, note) VALUES ($1, $2, false, $3, $4) RETURNING id',
-      [src.edition_id, nom, participants, `Scénario calculé depuis « ${src.nom} » (${src.participants} → ${participants} participants).`]
+      'INSERT INTO compta_budget_versions (edition_id, nom, reference, participants, note, auto_variables) VALUES ($1, $2, false, $3, $4, $5) RETURNING id',
+      [src.edition_id, nom, participants, `Scénario calculé depuis « ${src.nom} » (${src.participants} → ${participants} participants).`, src.auto_variables]
     )).rows[0].id;
     await client.query(
-      `INSERT INTO compta_budget_lignes (version_id, poste_id, montant)
-       SELECT $1, l.poste_id, ROUND(CASE WHEN p.variable THEN l.montant * $3 ELSE l.montant END, 2)
+      `INSERT INTO compta_budget_lignes (version_id, poste_id, montant, par_personne)
+       SELECT $1, l.poste_id, ROUND(CASE WHEN p.variable THEN l.montant * $3 ELSE l.montant END, 2), l.par_personne
          FROM compta_budget_lignes l JOIN compta_postes p ON p.id = l.poste_id WHERE l.version_id = $2`,
       [v, sourceId, ratio]
     );
@@ -522,5 +565,5 @@ async function alertes(db) {
 module.exports = {
   parametre, setParametre, posteIds, insererEcriture, transaction, aReprendre, reprendreModules, CATEGORIES_NOTES,
   creerMembre, membres, caisses, cloturerCaisse, CANAUX, frequentation, SUBSIDE_STATUTS, subsides,
-  versions, referenceId, lignesVersion, creerScenario, seuil, echeancesLegales, genererEcheances, echeances, alertes,
+  versions, referenceId, lignesVersion, creerScenario, tauxParPersonne, appliquerVariables, seuil, echeancesLegales, genererEcheances, echeances, alertes,
 };
