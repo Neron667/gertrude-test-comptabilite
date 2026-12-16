@@ -14,6 +14,7 @@
   {{else}}
 
   <div class="page-actions cp-actions">
+    <a class="btn btn-secondary" href="/admin/comptabilite/cloture.pdf"><svg class="ic" aria-hidden="true"><use href="#i-download"/></svg> Dossier de clôture (PDF)</a>
     <a class="btn btn-secondary" href="/admin/comptabilite/export"><svg class="ic" aria-hidden="true"><use href="#i-download"/></svg> Comptes Excel</a>
     {{#unless exercice.cloture}}<a class="btn btn-primary" href="/admin/comptabilite/journal?nouvelle=1"><svg class="ic" aria-hidden="true"><use href="#i-plus"/></svg> Nouvelle écriture</a>{{/unless}}
   </div>
@@ -41,12 +42,29 @@
     </div>
   </div>
 
+  {{#if nbReprendre}}
+  <p class="dp-notice cp-alert">À reprendre des autres modules du site : {{reprendreDetail}}. <button type="button" class="btn btn-sm btn-primary" id="cpReprendre">Reprendre dans le journal</button></p>
+  {{/if}}
+  {{#if alertes.length}}
+  <h2 class="section-subtitle">Alertes</h2>
+  <ul class="cp-alertes">
+    {{#each alertes}}<li class="{{#if this.danger}}cp-alerte-danger{{/if}}"><a href="{{this.url}}"><strong>{{this.titre}}</strong></a> · {{this.detail}}</li>{{/each}}
+  </ul>
+  {{/if}}
+
   <h2 class="section-subtitle">État des comptes</h2>
   {{> compta_etat creances=patrimoine.creancesFmt dettes=patrimoine.dettesFmt}}
 
   {{#if controles.sans_justificatif}}<p class="dp-notice cp-alert"><a href="/admin/comptabilite/journal?filtre=sans_justificatif">{{controles.sans_justificatif}} dépense{{#if (gt controles.sans_justificatif 1)}}s{{/if}} payée{{#if (gt controles.sans_justificatif 1)}}s{{/if}} sans justificatif.</a></p>{{/if}}
   {{#if controles.echues}}<p class="dp-notice cp-alert cp-alert--danger"><a href="/admin/comptabilite/journal?filtre=a_regler">{{controles.echues}} pièce{{#if (gt controles.echues 1)}}s{{/if}} non réglée{{#if (gt controles.echues 1)}}s{{/if}} après l'échéance.</a></p>{{/if}}
   {{#if ecartTresorerie}}<p class="dp-notice cp-alert">La trésorerie d'ouverture plus le résultat diffère de {{ecartTresorerie}} de la trésorerie actuelle. Vérifier les soldes d'ouverture dans les paramètres.</p>{{/if}}
+
+  {{#if echeances.length}}
+  <h2 class="section-subtitle">Prochaines échéances</h2>
+  <ul class="cp-alertes">
+    {{#each echeances}}<li class="{{#if this.depassee}}cp-alerte-danger{{/if}}"><a href="/admin/comptabilite/echeances"><strong>{{this.dateFmt}}</strong></a> · {{this.titre}}</li>{{/each}}
+  </ul>
+  {{/if}}
 
   <h2 class="section-subtitle">Compte de résultat</h2>
   <div class="admin-table-card">
@@ -122,6 +140,7 @@
             <tr><td>Créances (à encaisser)</td><td>{{patrimoine.creancesFmt}}</td></tr>
             <tr class="fin-total"><td>Avoirs</td><td>{{patrimoine.avoirsFmt}}</td></tr>
             <tr><td>Dettes (à payer)</td><td>{{patrimoine.dettesFmt}}</td></tr>
+            {{#if patrimoine.dettesMembres}}<tr><td>Avances de membres à rembourser</td><td>{{patrimoine.dettesMembresFmt}}</td></tr>{{/if}}
             <tr class="fin-total"><td>Patrimoine net</td><td{{#if patrimoine.netNegatif}} class="fin-negative"{{/if}}>{{patrimoine.netFmt}}</td></tr>
           </tbody>
         </table>
@@ -129,6 +148,14 @@
       <p class="page-sub fin-note">Matériel, stocks, droits et engagements : à compléter à la clôture.</p>
     </section>
   </div>
+
+  <h2 class="section-subtitle">Graphiques</h2>
+  <div class="cp-charts">
+    <div class="cp-chart"><canvas id="cpChartTreso" role="img" aria-label="Solde des comptes bancaires"></canvas></div>
+    <div class="cp-chart"><canvas id="cpChartMois" role="img" aria-label="Recettes et dépenses par mois"></canvas></div>
+  </div>
+  {{#if chartData.editions.length}}<div class="cp-chart" style="margin-top:16px"><canvas id="cpChartEditions" role="img" aria-label="Comparaison des éditions"></canvas></div>{{/if}}
+  <script type="application/json" id="cpChartData">{{{safeJson chartData}}}</script>
 
   <h2 class="section-subtitle">Trésorerie</h2>
   <div class="admin-table-card">
@@ -179,4 +206,6 @@
 </div>
 </main>
 </div>
+<script src="/vendor/chartjs/chart.umd.js?v={{buildId}}"></script>
 <script src="/javascripts/compta.js?v={{buildId}}"></script>
+<script src="/javascripts/compta-gestion.js?v={{buildId}}"></script>

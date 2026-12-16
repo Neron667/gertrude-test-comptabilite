@@ -1,0 +1,187 @@
+{{> admin_theme}}
+<link rel="stylesheet" href="/stylesheets/admin.css?v={{buildId}}">
+<link rel="stylesheet" href="/stylesheets/filefield.css?v={{buildId}}">
+<link rel="stylesheet" href="/stylesheets/depenses.css?v={{buildId}}">
+<link rel="stylesheet" href="/stylesheets/compta.css?v={{buildId}}">
+
+<div class="admin-layout">
+{{> admin_sidebar active="comptabilite"}}
+<main class="admin-main admin-main--page" id="adminMain" tabindex="-1">
+<div class="jourj-page" id="cpBanque" data-compte="{{compte.id}}">
+  {{> compta_tabs}}
+
+  {{#if vide}}
+    <div class="empty-state"><p>Aucun compte bancaire actif. En ajouter un dans les paramètres.</p></div>
+  {{else}}
+
+  <div class="cp-columns">
+    <section class="cp-card">
+      <h2 class="section-subtitle">Importer un extrait</h2>
+      <form id="cpImport" class="gf-modal-fields" novalidate>
+        {{#if (gt comptes.length 1)}}
+        <div class="admin-field">
+          <label class="admin-label" for="cpImpCompte">Compte</label>
+          <select class="admin-input admin-input--select" id="cpImpCompte" name="compte_id" data-goto-compte>
+            {{#each comptes}}<option value="{{this.id}}"{{#if this.selected}} selected{{/if}}>{{this.nom}}</option>{{/each}}
+          </select>
+        </div>
+        {{else}}<input type="hidden" name="compte_id" value="{{compte.id}}">{{/if}}
+        <div class="admin-field">
+          <span class="admin-label">Fichier CSV de la banque <span class="admin-label-opt">(ING : Business'Bank, « Exporter en CSV »)</span></span>
+          <input id="cpImpFichier" name="fichier" type="file" accept=".csv,text/csv" aria-label="Fichier CSV" data-filefield="Extrait CSV (ING, VDK…)">
+        </div>
+        <p class="page-sub">Les mouvements déjà importés sont reconnus : on peut réimporter un extrait sans risque. Les associations évidentes se font toutes seules.</p>
+        <div class="dp-actions"><button type="submit" class="btn btn-primary" id="cpImpSave">Importer</button></div>
+      </form>
+      {{#if imports.length}}
+      <p class="page-sub fin-note">Derniers imports : {{#each imports}}{{this.fichier_nom}} ({{this.nb_nouvelles}} nouveaux sur {{this.nb_lignes}}, {{this.quand}}){{#unless @last}} · {{/unless}}{{/each}}</p>
+      {{/if}}
+    </section>
+
+    <section class="cp-card">
+      <h2 class="section-subtitle">{{compte.nom}}</h2>
+      {{#if comparaison}}
+      <div class="cp-solde-cmp">
+        <div><span class="kpi-label">Solde comptable au {{comparaison.dateFmt}}</span><br><strong>{{comparaison.comptableFmt}}</strong></div>
+        <div><span class="kpi-label">Solde indiqué par la banque</span><br><strong>{{#if comparaison.banqueFmt}}{{comparaison.banqueFmt}}{{else}}—{{/if}}</strong></div>
+        <div><span class="kpi-label">Écart</span><br><strong{{#if comparaison.ecart}} class="cp-neg"{{/if}}>{{#if comparaison.ecartFmt}}{{comparaison.ecartFmt}}{{else}}—{{/if}}</strong></div>
+      </div>
+      {{/if}}
+      <form id="cpSolde" class="cp-row-form" novalidate>
+        <input type="hidden" name="compte_id" value="{{compte.id}}">
+        <div class="admin-field"><label class="admin-label" for="cpSoldeDate">Date du solde bancaire</label><input class="admin-input" id="cpSoldeDate" name="date" type="date" value="{{#if soldeBanque}}{{soldeBanque.date}}{{else}}{{today}}{{/if}}"></div>
+        <div class="admin-field"><label class="admin-label" for="cpSoldeMontant">Solde (€)</label><input class="admin-input" id="cpSoldeMontant" name="montant" type="text" inputmode="decimal" value="{{soldeBanque.montant}}"></div>
+        <button type="submit" class="btn btn-secondary" id="cpSoldeSave">Comparer</button>
+      </form>
+      <p class="page-sub fin-note">{{etat.a_traiter}} mouvement{{#if (gt etat.a_traiter 1)}}s{{/if}} à traiter · {{etat.rapproche}} rapproché{{#if (gt etat.rapproche 1)}}s{{/if}} · {{etat.ignore}} ignoré{{#if (gt etat.ignore 1)}}s{{/if}}. Un écart nul signifie que le journal et la banque concordent.</p>
+    </section>
+  </div>
+
+  <div class="cp-head cp-head--sub">
+    <nav class="segmented" aria-label="Filtrer les mouvements">
+      {{#each filtres}}<a class="segmented-btn{{#if this.on}} is-on{{/if}}" href="?compte={{../compte.id}}&statut={{this.k}}">{{this.label}}</a>{{/each}}
+    </nav>
+    {{#if etat.a_traiter}}<button type="button" class="btn btn-secondary" id="cpAuto">Rapprocher automatiquement</button>{{/if}}
+  </div>
+
+  {{#if lignes.length}}
+  <div class="admin-table-card">
+    <table class="admin-table admin-table--cards">
+      <thead><tr><th scope="col">Date</th><th scope="col">Mouvement</th><th scope="col" class="cp-num">Montant</th><th scope="col">Journal</th></tr></thead>
+      <tbody>
+        {{#each lignes}}
+        <tr class="cp-bank-row{{#if this.entrant}} cp-in{{/if}}{{#if this.ignoree}} cp-muted-row{{/if}}">
+          <td data-label="Date" class="nowrap">{{this.dateFmt}}</td>
+          <td data-label="Mouvement"><strong>{{#if this.contrepartie_nom}}{{this.contrepartie_nom}}{{else}}Banque{{/if}}</strong><div class="cp-bank-meta">{{#if this.communication}}{{this.communication}}{{else}}{{this.libelle}}{{/if}}</div></td>
+          <td data-label="Montant" class="cp-num nowrap"><strong>{{this.montantFmt}}</strong></td>
+          <td data-label="Journal">
+            {{#if this.aTraiter}}
+              {{#if this.suggestions.length}}
+              <div class="cp-sugg">
+                {{#each this.suggestions}}
+                <div class="cp-sugg-item">
+                  <button type="button" class="btn btn-sm {{#if this.sure}}btn-primary{{else}}btn-secondary{{/if}}" data-associer="{{../id}}" data-ecriture="{{this.id}}">Associer</button>
+                  <span><a class="dp-link" href="/admin/comptabilite/ecritures/{{this.id}}" target="_blank" rel="noopener">{{this.piece}}</a> {{this.libelle}}{{#if this.tiers}} · {{this.tiers}}{{/if}} · {{this.dateFmt}}</span>
+                </div>
+                {{/each}}
+              </div>
+              {{/if}}
+              <div class="cp-inline-actions">
+                <button type="button" class="btn btn-sm btn-secondary" data-creer="{{safeJson this.json}}">Créer l'écriture</button>
+                <button type="button" class="btn btn-sm btn-secondary" data-plusieurs="{{safeJson this.json}}">Autre ou plusieurs</button>
+                <button type="button" class="btn btn-sm btn-secondary" data-ignorer="{{this.id}}">Ignorer</button>
+              </div>
+            {{else}}
+              {{#if this.rapproche}}
+                {{#each this.ecritures}}<div><a class="dp-link" href="/admin/comptabilite/ecritures/{{this.id}}">{{this.piece}}</a> {{this.libelle}}</div>{{/each}}
+              {{else}}<span class="text-muted">Ignoré{{#if this.note}} : {{this.note}}{{/if}}</span>{{/if}}
+              <div class="cp-inline-actions"><button type="button" class="btn btn-sm btn-secondary" data-defaire="{{this.id}}">Défaire</button></div>
+            {{/if}}
+          </td>
+        </tr>
+        {{/each}}
+      </tbody>
+    </table>
+  </div>
+  {{else}}
+    <div class="empty-state"><p>{{#if (eq filtre "a_traiter")}}Aucun mouvement à traiter.{{else}}Aucun mouvement.{{/if}}</p></div>
+  {{/if}}
+  {{/if}}
+</div>
+</main>
+</div>
+
+<div id="cpCreerModal" class="gf-modal-backdrop">
+  <div class="gf-modal cp-modal">
+    <button type="button" class="gf-modal-close" data-cp-close aria-label="Fermer"><svg class="ic" aria-hidden="true"><use href="#i-x"/></svg></button>
+    <h3>Créer l'écriture</h3>
+    <p class="page-sub" id="cpCreerResume" data-modal-description></p>
+    <form id="cpCreerForm" class="gf-modal-fields" novalidate>
+      <fieldset class="cp-sens" aria-label="Type d'écriture">
+        <label class="cp-sens-opt"><input type="radio" name="type" value="poste" checked> Recette ou dépense</label>
+        <label class="cp-sens-opt" data-entrant-only><input type="radio" name="type" value="cotisation"> Cotisation</label>
+        <label class="cp-sens-opt"><input type="radio" name="type" value="virement"> Virement interne</label>
+      </fieldset>
+      <div class="admin-field"><label class="admin-label" for="cpCrLibelle">Libellé</label><input class="admin-input" id="cpCrLibelle" name="libelle" type="text" maxlength="300"></div>
+      <div class="dp-grid">
+        <div class="admin-field" data-type="poste">
+          <label class="admin-label" for="cpCrPoste">Poste</label>
+          <select class="admin-input admin-input--select" id="cpCrPoste" name="poste_id">
+            <option value="">Choisir un poste</option>
+            {{#each postesOptions}}<option value="{{this.id}}" data-sens="{{this.sens}}">{{this.libelle}}</option>{{/each}}
+          </select>
+        </div>
+        <div class="admin-field" data-type="poste"><label class="admin-label" for="cpCrTiers">Tiers</label><input class="admin-input" id="cpCrTiers" name="tiers" type="text" maxlength="200"></div>
+        <div class="admin-field" data-type="poste">
+          <label class="admin-label" for="cpCrEdition">Édition</label>
+          <select class="admin-input admin-input--select" id="cpCrEdition" name="edition_id">
+            <option value="">Aucune (fonctionnement de l'ASBL)</option>
+            {{#each editionsOptions}}<option value="{{this.id}}"{{#if this.selected}} selected{{/if}}>{{this.nom}}</option>{{/each}}
+          </select>
+        </div>
+        <div class="admin-field" data-type="poste"><label class="admin-label" for="cpCrEtiquette">Étiquette <span class="admin-label-opt">(optionnel)</span></label><input class="admin-input" id="cpCrEtiquette" name="etiquette" type="text" maxlength="120"></div>
+        <div class="admin-field" data-type="cotisation">
+          <label class="admin-label" for="cpCrMembre">Membre</label>
+          <select class="admin-input admin-input--select" id="cpCrMembre" name="membre_id">
+            <option value="">Choisir le membre</option>
+            {{#each membresOptions}}<option value="{{this.id}}">{{this.nom}}</option>{{/each}}
+          </select>
+        </div>
+        <div class="admin-field" data-type="cotisation"><label class="admin-label" for="cpCrPeriode">Période <span class="admin-label-opt">(ex. 2026-27)</span></label><input class="admin-input" id="cpCrPeriode" name="periode" type="text" maxlength="20" value="{{exercice.code}}"></div>
+        <div class="admin-field" data-type="virement">
+          <label class="admin-label" for="cpCrAutre">Autre compte</label>
+          <select class="admin-input admin-input--select" id="cpCrAutre" name="compte_autre_id">
+            <option value="">Choisir le compte</option>
+            {{#each comptesOptions}}<option value="{{this.id}}">{{this.nom}}</option>{{/each}}
+          </select>
+        </div>
+      </div>
+      <p class="page-sub" data-type="virement">Pour un prêt ou une avance d'un membre, un retrait pour le fond de caisse ou un dépôt d'espèces : ni recette ni dépense.</p>
+      <p class="gf-modal-err" id="cpCreerError" role="alert"></p>
+      <div class="gf-modal-actions">
+        <button type="button" class="btn btn-secondary" data-cp-close>Annuler</button>
+        <button type="submit" class="btn btn-primary" id="cpCreerSave">Créer et rapprocher</button>
+      </div>
+    </form>
+  </div>
+</div>
+
+<div id="cpPlusModal" class="gf-modal-backdrop">
+  <div class="gf-modal cp-modal">
+    <button type="button" class="gf-modal-close" data-cp-close aria-label="Fermer"><svg class="ic" aria-hidden="true"><use href="#i-x"/></svg></button>
+    <h3>Associer à une ou plusieurs écritures</h3>
+    <p class="page-sub" id="cpPlusResume" data-modal-description></p>
+    <div class="admin-field"><label class="admin-label" for="cpPlusQ">Rechercher</label><input class="admin-input" id="cpPlusQ" type="search" placeholder="Libellé, tiers, numéro de pièce"></div>
+    <div class="cp-pick-list" id="cpPlusList"></div>
+    <p class="cp-pick-sum" id="cpPlusSum"></p>
+    <p class="gf-modal-err" id="cpPlusError" role="alert"></p>
+    <div class="gf-modal-actions">
+      <button type="button" class="btn btn-secondary" data-cp-close>Annuler</button>
+      <button type="button" class="btn btn-primary" id="cpPlusSave">Associer</button>
+    </div>
+  </div>
+</div>
+
+<script src="/javascripts/filefield.js?v={{buildId}}"></script>
+<script src="/javascripts/compta.js?v={{buildId}}"></script>
+<script src="/javascripts/compta-gestion.js?v={{buildId}}"></script>

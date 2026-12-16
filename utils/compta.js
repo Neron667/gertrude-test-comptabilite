@@ -281,10 +281,18 @@ async function rapport(db, exercice) {
 
   const creances = ouverts.filter(o => o.sens === 'recette');
   const dettes = ouverts.filter(o => o.sens === 'depense');
-  const tresorerie = round(comptes.reduce((t, c) => t + c.solde, 0));
+  // Les comptes de membres ne sont pas de l'argent de l'ASBL : un solde négatif est une dette envers le
+  // membre (avance à rembourser), un solde positif une somme qu'il détient pour l'ASBL.
+  const membresComptes = comptes.filter(c => c.type === 'membre');
+  const dettesMembres = round(membresComptes.reduce((t, c) => t + Math.max(0, -c.solde), 0));
+  const creancesMembres = round(membresComptes.reduce((t, c) => t + Math.max(0, c.solde), 0));
+  const tresorerieTous = round(comptes.reduce((t, c) => t + c.solde, 0));
+  const tresorerie = round(comptes.filter(c => c.type !== 'membre').reduce((t, c) => t + c.solde, 0));
   const totalCreances = round(creances.reduce((t, o) => t + o.montant, 0));
   const totalDettes = round(dettes.reduce((t, o) => t + o.montant, 0));
   const ouverture = round(comptes.reduce((t, c) => t + c.ouverture, 0));
+  const totalCreancesTout = round(totalCreances + creancesMembres);
+  const totalDettesTout = round(totalDettes + dettesMembres);
 
   return {
     arret,
@@ -301,12 +309,14 @@ async function rapport(db, exercice) {
       dettes: dettes.map(o => ({ ...o, piece: pieceLabel(o.exercice_code, o.numero) })),
       totalCreances,
       totalDettes,
-      avoirs: round(tresorerie + totalCreances),
-      net: round(tresorerie + totalCreances - totalDettes),
+      dettesMembres,
+      creancesMembres,
+      avoirs: round(tresorerie + totalCreancesTout),
+      net: round(tresorerie + totalCreancesTout - totalDettesTout),
     },
     // Contrôle de cohérence : trésorerie d'ouverture + résultat = trésorerie à la date d'arrêt.
     // Un écart signale des soldes d'ouverture à revoir ou des mouvements hors exercice.
-    ecartTresorerie: round(ouverture + resultat.realise - tresorerie),
+    ecartTresorerie: round(ouverture + resultat.realise - tresorerieTous),
     controles: ctrl,
   };
 }
@@ -336,10 +346,11 @@ async function repartitionEditions(db, exercice) {
 // ── Vue par édition ──
 // Coût complet d'une édition, quel que soit l'exercice : tout ce qui y est rattaché, réglé ou non.
 // Les écritures sans édition (fonctionnement de l'ASBL) n'y figurent pas.
-async function rapportEdition(db, editionId, previousId) {
+// versionId : version de budget à comparer ; par défaut, la version de référence de l'édition.
+async function rapportEdition(db, editionId, previousId, versionId) {
   const [postes, pieces] = await Promise.all([
     db.query(
-      `SELECT p.id, p.code, p.libelle, p.sens, p.rubrique, p.actif, p.ordre,
+      `SELECT p.id, p.code, p.libelle, p.sens, p.rubrique, p.actif, p.ordre, p.variable,
               COALESCE(SUM(e.montant) FILTER (WHERE e.edition_id = $1 AND e.date_reglement IS NOT NULL), 0)::float AS regle,
               COALESCE(SUM(e.montant) FILTER (WHERE e.edition_id = $1 AND e.date_reglement IS NULL), 0)::float AS a_regler,
               COUNT(e.id) FILTER (WHERE e.edition_id = $1)::int AS nb,
@@ -350,12 +361,13 @@ async function rapportEdition(db, editionId, previousId) {
               COALESCE(MAX(hp.montant), 0)::float AS precedent_hors_journal
          FROM compta_postes p
          LEFT JOIN compta_ecritures e ON e.poste_id = p.id AND NOT e.annulee AND e.edition_id IN ($1, $2)
-         LEFT JOIN compta_budgets_edition b ON b.poste_id = p.id AND b.edition_id = $1
+         LEFT JOIN compta_budget_lignes b ON b.poste_id = p.id
+               AND b.version_id = COALESCE($3::int, (SELECT v.id FROM compta_budget_versions v WHERE v.edition_id = $1 AND v.reference))
          LEFT JOIN compta_edition_hors_journal h ON h.poste_id = p.id AND h.edition_id = $1
          LEFT JOIN compta_edition_hors_journal hp ON hp.poste_id = p.id AND hp.edition_id = $2
         GROUP BY p.id
         ORDER BY p.sens DESC, p.ordre, p.libelle`,
-      [editionId, previousId || 0]
+      [editionId, previousId || 0, versionId || null]
     ),
     db.query(
       `SELECT e.id, e.sens, e.numero, x.code AS exercice_code, e.libelle, e.tiers, e.montant::float AS montant, p.libelle AS poste,

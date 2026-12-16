@@ -1,0 +1,59 @@
+{{> admin_theme}}
+<link rel="stylesheet" href="/stylesheets/admin.css?v={{buildId}}">
+<link rel="stylesheet" href="/stylesheets/depenses.css?v={{buildId}}">
+<link rel="stylesheet" href="/stylesheets/compta.css?v={{buildId}}">
+
+<div class="admin-layout">
+{{> admin_sidebar active="comptabilite"}}
+<main class="admin-main admin-main--page" id="adminMain" tabindex="-1">
+<div class="jourj-page" id="cpEcheances">
+  {{> compta_tabs}}
+
+  <div class="page-actions cp-actions"><button type="button" class="btn btn-primary" id="cpEchNew"><svg class="ic" aria-hidden="true"><use href="#i-plus"/></svg> Ajouter une échéance</button></div>
+
+  {{#if echeances.length}}
+  <div class="admin-table-card">
+    <table class="admin-table admin-table--cards">
+      <thead><tr><th scope="col">Échéance</th><th scope="col">Date</th><th scope="col">Statut</th><th scope="col"><span class="visually-hidden">Actions</span></th></tr></thead>
+      <tbody>
+        {{#each echeances}}
+        <tr{{#if this.fait}} class="cp-muted-row"{{/if}}>
+          <td data-label="Échéance"><strong>{{this.titre}}</strong> <span class="badge badge-neutral">{{this.categorieLabel}}</span>{{#if this.description}}<br><span class="text-muted">{{this.description}}</span>{{/if}}</td>
+          <td data-label="Date" class="nowrap{{#if this.depassee}} fin-negative{{/if}}">{{this.dateFmt}}</td>
+          <td data-label="Statut">{{#if this.fait}}<span class="badge badge-success">Fait</span><br><span class="text-muted">le {{this.faitFmt}} · {{this.fait_par_nom}}</span>{{else}}{{#if this.depassee}}<span class="badge badge-danger">Dépassée</span>{{else}}{{#if this.proche}}<span class="badge badge-pending">Dans le mois</span>{{else}}<span class="badge badge-neutral">À venir</span>{{/if}}{{/if}}{{/if}}</td>
+          <td class="py-actions">
+            {{#if this.fait}}<button type="button" class="btn btn-sm btn-secondary" data-ech="{{this.id}}" data-action="rouvrir">Rouvrir</button>{{else}}<button type="button" class="btn btn-sm btn-primary" data-ech="{{this.id}}" data-action="fait">Marquer comme fait</button>{{/if}}
+            {{#if this.manuelle}}<button type="button" class="btn btn-sm btn-secondary" data-ech="{{this.id}}" data-action="supprimer">Supprimer</button>{{/if}}
+          </td>
+        </tr>
+        {{/each}}
+      </tbody>
+    </table>
+  </div>
+  {{/if}}
+  <p class="page-sub fin-note">Les échéances légales (assemblée générale, dépôt des comptes, registre UBO) sont créées pour chaque exercice d'après les statuts et les règles usuelles des petites ASBL : dates à vérifier avec un comptable. Celles des subsides viennent de l'onglet Subsides. Une échéance proche ou dépassée apparaît dans les alertes de la vue d'ensemble.</p>
+</div>
+</main>
+</div>
+
+<div id="cpEchModal" class="gf-modal-backdrop">
+  <div class="gf-modal">
+    <button type="button" class="gf-modal-close" data-cp-close aria-label="Fermer"><svg class="ic" aria-hidden="true"><use href="#i-x"/></svg></button>
+    <h3>Nouvelle échéance</h3>
+    <form id="cpEchForm" class="gf-modal-fields" novalidate>
+      <div class="admin-field"><label class="admin-label" for="cpEchTitre">Titre</label><input class="admin-input" id="cpEchTitre" name="titre" type="text" maxlength="200" placeholder="Renouvellement de l'assurance" required></div>
+      <div class="dp-grid">
+        <div class="admin-field"><label class="admin-label" for="cpEchDate">Date limite</label><input class="admin-input" id="cpEchDate" name="date_limite" type="date" value="{{today}}" required></div>
+        <div class="admin-field">
+          <label class="admin-label" for="cpEchCat">Catégorie</label>
+          <select class="admin-input admin-input--select" id="cpEchCat" name="categorie"><option value="autre">Autre</option><option value="legal">Légal</option><option value="assurance">Assurance</option><option value="subside">Subside</option></select>
+        </div>
+      </div>
+      <div class="admin-field"><label class="admin-label" for="cpEchDesc">Description</label><textarea class="admin-input" id="cpEchDesc" name="description" rows="2" maxlength="2000"></textarea></div>
+      <p class="gf-modal-err" id="cpEchError" role="alert"></p>
+      <div class="gf-modal-actions"><button type="button" class="btn btn-secondary" data-cp-close>Annuler</button><button type="submit" class="btn btn-primary" id="cpEchSave">Ajouter</button></div>
+    </form>
+  </div>
+</div>
+<script src="/javascripts/compta.js?v={{buildId}}"></script>
+<script src="/javascripts/compta-gestion.js?v={{buildId}}"></script>

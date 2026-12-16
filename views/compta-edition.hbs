@@ -14,6 +14,7 @@
   {{else}}
 
   <div class="page-actions cp-actions">
+    <a class="btn btn-secondary" href="/admin/comptabilite/caisses?edition={{edition.id}}">Caisses{{#if caisses.length}} ({{caisses.length}}){{/if}}</a>
     <a class="btn btn-secondary" href="/admin/comptabilite/edition/export?edition={{edition.id}}"><svg class="ic" aria-hidden="true"><use href="#i-download"/></svg> Comptes de l'édition</a>
     <a class="btn btn-primary" href="/admin/comptabilite/journal?nouvelle=1"><svg class="ic" aria-hidden="true"><use href="#i-plus"/></svg> Nouvelle écriture</a>
   </div>
@@ -81,9 +82,93 @@
   </div>
   <p class="page-sub fin-note">Toutes les écritures rattachées à l'édition, quel que soit l'exercice comptable, réglées ou non.{{#if horsJournal}} « Hors journal » : montants de l'édition passés hors du compte de l'ASBL{{#if noteHorsJournal}} ({{noteHorsJournal}}){{/if}}, comptés dans l'édition mais jamais dans un exercice ni dans la trésorerie.{{/if}} Les frais de fonctionnement de l'ASBL sans édition n'y figurent pas.</p>
 
+  {{#if chartData.postes.length}}
+  <h2 class="section-subtitle">Budget et réalisé par poste</h2>
+  <div class="cp-chart"><canvas id="cpChartEdition" aria-label="Budget, réalisé et édition précédente par poste" role="img"></canvas></div>
+  <script type="application/json" id="cpChartEditionData">{{{safeJson chartData}}}</script>
+  {{/if}}
+
+  <h2 class="section-subtitle">Versions du budget</h2>
+  <div class="admin-table-card">
+    <table class="admin-table admin-table--cards fin-table">
+      <thead><tr><th scope="col">Version</th><th scope="col">Participants</th><th scope="col">Recettes</th><th scope="col">Dépenses</th><th scope="col">Résultat</th><th scope="col"><span class="visually-hidden">Actions</span></th></tr></thead>
+      <tbody>
+        {{#each versions}}
+        <tr>
+          <td data-label="Version"><strong>{{this.nom}}</strong>{{#if this.reference}} <span class="badge badge-success">Référence</span>{{/if}}{{#if this.selected}} <span class="badge badge-neutral">Affichée</span>{{/if}}{{#if this.note}}<br><span class="text-muted">{{this.note}}</span>{{/if}}</td>
+          <td data-label="Participants">{{#if this.participants}}{{this.participants}}{{else}}—{{/if}}</td>
+          <td data-label="Recettes">{{this.recettesFmt}}</td><td data-label="Dépenses">{{this.depensesFmt}}</td>
+          <td data-label="Résultat"{{#if this.negatif}} class="fin-negative"{{/if}}><strong>{{this.resultatFmt}}</strong></td>
+          <td class="py-actions">
+            {{#unless this.selected}}<a class="btn btn-sm btn-secondary" href="?edition={{../edition.id}}&version={{this.id}}">Comparer</a>{{/unless}}
+            {{#unless this.reference}}<button type="button" class="btn btn-sm btn-secondary" data-version="{{this.id}}" data-action="reference">Référence</button>{{/unless}}
+            <button type="button" class="btn btn-sm btn-secondary" data-version-edit="{{safeJson this}}">Modifier</button>
+            {{#unless this.reference}}<button type="button" class="btn btn-sm btn-secondary" data-version="{{this.id}}" data-action="supprimer">Supprimer</button>{{/unless}}
+          </td>
+        </tr>
+        {{else}}
+        <tr><td colspan="6" class="text-muted">Aucune version : le budget saisi ci-dessous crée la version de référence.</td></tr>
+        {{/each}}
+      </tbody>
+    </table>
+  </div>
+  <form id="cpVersionForm" class="cp-row-form cp-card" data-edition="{{edition.id}}" novalidate>
+    <div class="admin-field"><label class="admin-label" for="cpVNom">Nouvelle version</label><input class="admin-input" id="cpVNom" name="nom" type="text" maxlength="120" placeholder="Budget révisé, scénario 600 personnes…"></div>
+    <div class="admin-field"><label class="admin-label" for="cpVMode">Type</label><select class="admin-input admin-input--select" id="cpVMode" name="mode"><option value="copie">Copie d'une version</option><option value="scenario">Scénario (participants)</option><option value="vide">Version vide</option></select></div>
+    <div class="admin-field"><label class="admin-label" for="cpVSource">À partir de</label><select class="admin-input admin-input--select" id="cpVSource" name="source_id">{{#each versions}}<option value="{{this.id}}"{{#if this.reference}} selected{{/if}}>{{this.nom}}</option>{{/each}}</select></div>
+    <div class="admin-field"><label class="admin-label" for="cpVPart">Participants</label><input class="admin-input" id="cpVPart" name="participants" type="number" min="0" step="1"></div>
+    <button type="submit" class="btn btn-secondary" id="cpVSave">Créer</button>
+  </form>
+  <p class="page-sub fin-note">Un scénario recalcule les postes variables (billetterie, bar, achats du bar : réglables dans les Paramètres) au prorata du nombre de participants ; les autres postes restent identiques.</p>
+
+  <div class="cp-columns">
+    <section>
+      <h2 class="section-subtitle">Fréquentation</h2>
+      <form id="cpFreqForm" class="cp-card" data-edition="{{edition.id}}" novalidate>
+        <table class="admin-table fin-table">
+          <thead><tr><th scope="col">Canal</th><th scope="col">Personnes</th></tr></thead>
+          <tbody>
+            {{#each frequentation.lignes}}
+            <tr><td><label for="cpFq{{this.canal}}">{{this.label}}</label>{{#if this.auto}}<br><span class="text-muted">billetterie du site</span>{{/if}}</td>
+              <td><input class="admin-input cp-amount" id="cpFq{{this.canal}}" name="{{this.canal}}" type="number" min="0" step="1" value="{{#unless this.auto}}{{this.nombre}}{{/unless}}" placeholder="{{this.nombre}}"></td></tr>
+            {{/each}}
+            <tr class="fin-total"><td>Total</td><td>{{frequentation.total}} ({{frequentation.payants}} payants)</td></tr>
+          </tbody>
+        </table>
+        <div class="dp-actions"><button type="submit" class="btn btn-secondary" id="cpFreqSave">Enregistrer</button></div>
+      </form>
+      <dl class="page-info cp-card">
+        <dt>Entrées par personne payante</dt><dd>{{ratios.entrees}}</dd>
+        <dt>Bar par personne</dt><dd>{{ratios.bar}}</dd>
+        <dt>Dépenses par personne</dt><dd>{{ratios.depenses}}</dd>
+        <dt>Résultat par personne</dt><dd>{{ratios.resultat}}</dd>
+      </dl>
+    </section>
+    <section>
+      <h2 class="section-subtitle">Seuil de rentabilité</h2>
+      {{#if seuilPrevu}}
+      <dl class="page-info cp-card">
+        <dt>Prévu ({{version.nom}}, {{version.participants}} pers.)</dt><dd><strong>{{#if seuilPrevu.participantsSeuil}}{{seuilPrevu.participantsSeuil}} participants payants{{else}}non atteignable : la marge par personne est nulle ou négative{{/if}}</strong></dd>
+        <dt>Dépenses fixes</dt><dd>{{seuilPrevu.fixesDFmt}}</dd>
+        <dt>Recettes fixes (sponsors, subsides…)</dt><dd>{{seuilPrevu.fixesRFmt}}</dd>
+        <dt>Marge par personne</dt><dd>{{seuilPrevu.margeParPersonneFmt}} <span class="text-muted">(recettes {{seuilPrevu.recetteParPersonneFmt}} − coûts {{seuilPrevu.coutParPersonneFmt}})</span></dd>
+      </dl>
+      {{else}}<p class="page-sub">Indiquer le nombre de participants de la version de budget affichée pour calculer le seuil prévu.</p>{{/if}}
+      {{#if seuilReel}}
+      <dl class="page-info cp-card">
+        <dt>Constaté ({{frequentation.payants}} payants)</dt><dd><strong>{{#if seuilReel.participantsSeuil}}{{seuilReel.participantsSeuil}} participants payants{{else}}non atteignable avec cette marge{{/if}}</strong></dd>
+        <dt>Dépenses fixes</dt><dd>{{seuilReel.fixesDFmt}}</dd>
+        <dt>Recettes fixes</dt><dd>{{seuilReel.fixesRFmt}}</dd>
+        <dt>Marge par personne</dt><dd>{{seuilReel.margeParPersonneFmt}}</dd>
+      </dl>
+      {{else}}<p class="page-sub">Saisir la fréquentation pour calculer le seuil constaté.</p>{{/if}}
+      <p class="page-sub fin-note">Seuil = (dépenses fixes − recettes fixes) ÷ marge par personne, la marge étant (billetterie + bar − achats du bar) ÷ participants.</p>
+    </section>
+  </div>
+
   <details class="cp-more cp-card"{{#unless hasBudget}} open{{/unless}}>
-    <summary>Budget de l'édition</summary>
-    <form id="cpEditionBudget" data-edition="{{edition.id}}" novalidate>
+    <summary>{{#if versionNonReference}}Budget « {{version.nom}} »{{else}}Budget de l'édition (version de référence){{/if}}</summary>
+    <form id="cpEditionBudget" data-edition="{{edition.id}}" data-version="{{version.id}}" novalidate>
       <div class="cp-columns">
         <table class="admin-table fin-table cp-budget">
           <thead><tr><th scope="col">Recettes</th><th scope="col">Budget (€)</th></tr></thead>
@@ -228,4 +313,19 @@
 </div>
 </main>
 </div>
+
+<div id="cpVersionModal" class="gf-modal-backdrop">
+  <div class="gf-modal">
+    <button type="button" class="gf-modal-close" data-cp-close aria-label="Fermer"><svg class="ic" aria-hidden="true"><use href="#i-x"/></svg></button>
+    <h3>Modifier la version</h3>
+    <form id="cpVersionEdit" class="gf-modal-fields" novalidate>
+      <div class="admin-field"><label class="admin-label" for="cpVENom">Nom</label><input class="admin-input" id="cpVENom" name="nom" type="text" maxlength="120"></div>
+      <div class="admin-field"><label class="admin-label" for="cpVEPart">Participants prévus</label><input class="admin-input" id="cpVEPart" name="participants" type="number" min="0" step="1"></div>
+      <p class="gf-modal-err" id="cpVersionError" role="alert"></p>
+      <div class="gf-modal-actions"><button type="button" class="btn btn-secondary" data-cp-close>Annuler</button><button type="submit" class="btn btn-primary" id="cpVESave">Enregistrer</button></div>
+    </form>
+  </div>
+</div>
+<script src="/vendor/chartjs/chart.umd.js?v={{buildId}}"></script>
 <script src="/javascripts/compta.js?v={{buildId}}"></script>
+<script src="/javascripts/compta-gestion.js?v={{buildId}}"></script>

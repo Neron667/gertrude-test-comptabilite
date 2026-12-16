@@ -141,11 +141,21 @@ async function campaignsToApprove(user) {
   }));
 }
 
+// Alertes urgentes de la comptabilité (retards, trésorerie négative, échéances dépassées)
+async function comptaAlerts() {
+  try {
+    const list = await require('./comptaGestion').alertes(db());
+    return list.filter(a => a.danger).slice(0, 5).map(a => ({ type: 'compta', title: a.titre, detail: a.detail, url: a.url }));
+  } catch {
+    return []; // module comptable pas encore migré : pas d'alerte plutôt qu'une erreur dans la cloche
+  }
+}
+
 async function forUser(user) {
   if (!user || !user.email) return [];
   const sources = [signaturesToSign(user)];
   if (user.is_admin) sources.push(signaturesBlocked(), sponsorFollowUps(user), mailsAssigned(user), campaignsToApprove(user), require('./mailDiffere').forNotifications(user.id));
-  if (user.is_admin || user.is_treasurer) sources.push(expensesToReimburse(user), paymentsToMake(user), paymentsToConfirm(user));
+  if (user.is_admin || user.is_treasurer) sources.push(expensesToReimburse(user), paymentsToMake(user), paymentsToConfirm(user), comptaAlerts());
   return (await Promise.all(sources)).flat();
 }
 

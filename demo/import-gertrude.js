@@ -292,6 +292,12 @@ const SPONSORS_A_VERIFIER = {
 };
 
 async function correctifs(client) {
+  // Édition 2027 en préparation : créée sans être rendue courante (la billetterie reste sur 2026).
+  await client.query(
+    `INSERT INTO editions (nom, annee, lieu, courante)
+     SELECT 'Gertrude Festival 2027', 2027, 'Rhode-Saint-Genèse', false
+     WHERE NOT EXISTS (SELECT 1 FROM editions WHERE annee = 2027)`
+  );
   await client.query(
     `UPDATE compta_ecritures SET libelle = 'Prestation son et lumière de Paul (équipe Tuidara)', tiers = 'Paul (équipe Tuidara)'
       WHERE source = 'import' AND libelle = 'Équipe Tuidara'`

@@ -1,0 +1,83 @@
+{{> admin_theme}}
+<link rel="stylesheet" href="/stylesheets/admin.css?v={{buildId}}">
+<link rel="stylesheet" href="/stylesheets/depenses.css?v={{buildId}}">
+<link rel="stylesheet" href="/stylesheets/compta.css?v={{buildId}}">
+
+<div class="admin-layout">
+{{> admin_sidebar active="comptabilite"}}
+<main class="admin-main admin-main--page" id="adminMain" tabindex="-1">
+<div class="jourj-page" id="cpSubsides">
+  {{> compta_tabs}}
+
+  <div class="kpi-grid cp-kpi-3">
+    <div class="kpi kpi--main"><span class="kpi-label">Accordé</span><span class="kpi-value">{{totalAccordeFmt}}</span></div>
+    <div class="kpi"><span class="kpi-label">Reçu</span><span class="kpi-value">{{totalRecuFmt}}</span><span class="kpi-note">Recettes « Subsides » portant l'étiquette du subside</span></div>
+    <div class="kpi"><span class="kpi-label">Reste à recevoir</span><span class="kpi-value">{{totalResteFmt}}</span></div>
+  </div>
+
+  <div class="page-actions cp-actions"><button type="button" class="btn btn-primary" id="cpSubNew"><svg class="ic" aria-hidden="true"><use href="#i-plus"/></svg> Nouveau subside</button></div>
+
+  {{#if subsides.length}}
+  <div class="admin-table-card">
+    <table class="admin-table admin-table--cards">
+      <thead><tr><th scope="col">Subside</th><th scope="col">Statut</th><th scope="col" class="cp-num">Demandé</th><th scope="col" class="cp-num">Accordé</th><th scope="col" class="cp-num">Reçu</th><th scope="col">Justification</th><th scope="col"><span class="visually-hidden">Actions</span></th></tr></thead>
+      <tbody>
+        {{#each subsides}}
+        <tr>
+          <td data-label="Subside"><strong>{{this.organisme}}</strong><br><span class="text-muted">{{this.objet}}{{#if this.edition_nom}} · {{this.edition_nom}}{{/if}}</span></td>
+          <td data-label="Statut"><span class="badge {{this.badge}}">{{this.statutLabel}}</span></td>
+          <td data-label="Demandé" class="cp-num nowrap">{{this.demandeFmt}}</td>
+          <td data-label="Accordé" class="cp-num nowrap">{{this.accordeFmt}}</td>
+          <td data-label="Reçu" class="cp-num nowrap">{{this.recuFmt}}{{#if this.resteFmt}}<br><span class="text-muted">reste {{this.resteFmt}}</span>{{/if}}</td>
+          <td data-label="Justification">{{#if this.etiquette}}Étiquette « {{this.etiquette}} »<br><span class="text-muted">{{this.justifieFmt}} de dépenses{{#if this.sans_piece}}, {{this.sans_piece}} sans pièce{{/if}}</span>{{else}}<span class="text-muted">Aucune étiquette</span>{{/if}}{{#if this.echeanceFmt}}<br><span{{#if this.echeanceProche}} class="fin-negative"{{/if}}>À justifier avant le {{this.echeanceFmt}}</span>{{/if}}</td>
+          <td class="py-actions">
+            {{#if this.etiquette}}<a class="btn btn-sm btn-secondary" href="/admin/comptabilite/subsides/{{this.id}}/justification">Dossier Excel</a>{{/if}}
+            <button type="button" class="btn btn-sm btn-secondary" data-subside="{{safeJson this.json}}">Modifier</button>
+          </td>
+        </tr>
+        {{/each}}
+      </tbody>
+    </table>
+  </div>
+  {{else}}
+    <div class="empty-state"><p>Aucun subside suivi pour l'instant.</p></div>
+  {{/if}}
+  <p class="page-sub fin-note">Donner une étiquette au subside (ex. « Subside Province 2026 ») et la reporter sur les écritures concernées : la recette du subside et les dépenses qu'il finance. Le dossier Excel liste alors toutes ces pièces, avec les justificatifs manquants. L'échéance de justification apparaît dans les Échéances et les alertes.</p>
+</div>
+</main>
+</div>
+
+<div id="cpSubModal" class="gf-modal-backdrop">
+  <div class="gf-modal cp-modal">
+    <button type="button" class="gf-modal-close" data-cp-close aria-label="Fermer"><svg class="ic" aria-hidden="true"><use href="#i-x"/></svg></button>
+    <h3 id="cpSubTitle">Subside</h3>
+    <form id="cpSubForm" class="gf-modal-fields" novalidate>
+      <input type="hidden" name="id" id="cpSubId">
+      <div class="dp-grid">
+        <div class="admin-field"><label class="admin-label" for="cpSubOrg">Organisme</label><input class="admin-input" id="cpSubOrg" name="organisme" type="text" maxlength="160" placeholder="Province du Brabant wallon" required></div>
+        <div class="admin-field">
+          <label class="admin-label" for="cpSubStatut">Statut</label>
+          <select class="admin-input admin-input--select" id="cpSubStatut" name="statut">{{#each statuts}}<option value="{{this.k}}">{{this.label}}</option>{{/each}}</select>
+        </div>
+      </div>
+      <div class="admin-field"><label class="admin-label" for="cpSubObjet">Objet</label><input class="admin-input" id="cpSubObjet" name="objet" type="text" maxlength="1000" placeholder="Événement culturel interactif" required></div>
+      <div class="dp-grid">
+        <div class="admin-field">
+          <label class="admin-label" for="cpSubEdition">Édition</label>
+          <select class="admin-input admin-input--select" id="cpSubEdition" name="edition_id"><option value="">Aucune</option>{{#each editionsOptions}}<option value="{{this.id}}">{{this.nom}}</option>{{/each}}</select>
+        </div>
+        <div class="admin-field"><label class="admin-label" for="cpSubEtiquette">Étiquette des pièces</label><input class="admin-input" id="cpSubEtiquette" name="etiquette" type="text" maxlength="120" placeholder="Subside Province 2027"></div>
+        <div class="admin-field"><label class="admin-label" for="cpSubMD">Montant demandé (€)</label><input class="admin-input" id="cpSubMD" name="montant_demande" type="text" inputmode="decimal"></div>
+        <div class="admin-field"><label class="admin-label" for="cpSubDD">Demandé le</label><input class="admin-input" id="cpSubDD" name="date_demande" type="date"></div>
+        <div class="admin-field"><label class="admin-label" for="cpSubMA">Montant accordé (€)</label><input class="admin-input" id="cpSubMA" name="montant_accorde" type="text" inputmode="decimal"></div>
+        <div class="admin-field"><label class="admin-label" for="cpSubDDec">Décision le</label><input class="admin-input" id="cpSubDDec" name="date_decision" type="date"></div>
+        <div class="admin-field"><label class="admin-label" for="cpSubEch">À justifier avant le</label><input class="admin-input" id="cpSubEch" name="echeance_justification" type="date"></div>
+      </div>
+      <div class="admin-field"><label class="admin-label" for="cpSubNote">Note</label><textarea class="admin-input" id="cpSubNote" name="note" rows="2" maxlength="2000"></textarea></div>
+      <p class="gf-modal-err" id="cpSubError" role="alert"></p>
+      <div class="gf-modal-actions"><button type="button" class="btn btn-secondary" data-cp-close>Annuler</button><button type="submit" class="btn btn-primary" id="cpSubSave">Enregistrer</button></div>
+    </form>
+  </div>
+</div>
+<script src="/javascripts/compta.js?v={{buildId}}"></script>
+<script src="/javascripts/compta-gestion.js?v={{buildId}}"></script>

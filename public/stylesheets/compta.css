@@ -68,3 +68,42 @@
 .cp-etat-list dt a { color: inherit; text-decoration: underline; }
 .kpi-grid.cp-kpi-3 { grid-template-columns: repeat(3, minmax(0, 1fr)); }
 @media (max-width: 900px) { .kpi-grid.cp-kpi-3 { grid-template-columns: 1fr; } }
+
+/* Onglets : passent à la ligne plutôt que de déborder */
+.cp-tabs { flex-wrap: wrap; }
+
+/* Banque */
+.cp-bank-row.cp-in .cp-num { color: var(--success-tx); }
+.cp-bank-meta { font-size: 12.5px; color: var(--text-muted); overflow-wrap: anywhere; }
+.cp-sugg { display: flex; flex-direction: column; gap: 4px; margin-top: 6px; }
+.cp-sugg-item { display: flex; align-items: center; gap: 8px; flex-wrap: wrap; font-size: 12.5px; }
+.cp-sugg-item .badge { font-size: 11px; }
+.cp-inline-actions { display: flex; flex-wrap: wrap; gap: 6px; justify-content: flex-end; }
+.cp-solde-cmp { display: grid; grid-template-columns: repeat(3, minmax(0, 1fr)); gap: 12px; }
+.cp-pick-list { max-height: 260px; overflow-y: auto; border: 1px solid var(--card-border); border-radius: var(--radius-sm); padding: 6px 10px; }
+.cp-pick-list label { display: flex; gap: 8px; align-items: baseline; padding: 4px 0; font-size: 13px; cursor: pointer; }
+.cp-pick-sum { font-size: 13px; margin: 6px 0 0; }
+
+/* Alertes */
+.cp-alertes { display: flex; flex-direction: column; gap: 6px; margin: 0 0 14px; padding: 0; list-style: none; }
+.cp-alertes li { padding: 9px 12px; border-radius: var(--radius-sm); border: 1px solid var(--card-border); background: var(--card-bg); font-size: 13.5px; }
+.cp-alertes li.cp-alerte-danger { border-color: var(--danger-tx); }
+.cp-alertes li strong { color: var(--text-heading); }
+.cp-alertes li.cp-alerte-danger strong { color: var(--danger-tx); }
+.cp-alertes a { color: inherit; }
+
+/* Graphiques */
+.cp-chart { position: relative; height: 260px; padding: 12px; background: var(--card-bg); border: 1px solid var(--card-border); border-radius: var(--radius); }
+.cp-charts { display: grid; grid-template-columns: repeat(2, minmax(0, 1fr)); gap: 16px; }
+
+/* Petits formulaires en ligne */
+.cp-row-form { display: flex; flex-wrap: wrap; gap: 8px; align-items: flex-end; }
+.cp-row-form .admin-field { margin: 0; }
+.cp-row-form .admin-input { min-width: 120px; }
+.cp-muted-row td { color: var(--text-muted); }
+@media (max-width: 900px) { .cp-charts, .cp-solde-cmp { grid-template-columns: 1fr; } }
+.cp-head--sub { margin: 18px 0 10px; align-items: center; }
+.cp-head--sub .segmented { margin: 0; }
+.cp-caisse { margin-bottom: 16px; }
+.cp-caisse .cp-head { margin-bottom: 6px; }
+.cp-caisse .cp-row-form { margin-top: 12px; }

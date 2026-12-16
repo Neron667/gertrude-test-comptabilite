@@ -1,0 +1,91 @@
+{{> admin_theme}}
+<link rel="stylesheet" href="/stylesheets/admin.css?v={{buildId}}">
+<link rel="stylesheet" href="/stylesheets/depenses.css?v={{buildId}}">
+<link rel="stylesheet" href="/stylesheets/compta.css?v={{buildId}}">
+
+<div class="admin-layout">
+{{> admin_sidebar active="comptabilite"}}
+<main class="admin-main admin-main--page" id="adminMain" tabindex="-1">
+<div class="jourj-page" id="cpMembres">
+  {{> compta_tabs}}
+
+  <div class="kpi-grid cp-kpi-3">
+    <div class="kpi kpi--main"><span class="kpi-label">Cotisations {{periode}}</span><span class="kpi-value">{{nbPayees}} / {{nbActifs}}</span><span class="kpi-note">membres actifs en ordre · cotisation de {{montantCoti}} €</span></div>
+    <div class="kpi"><span class="kpi-label">Avances à rembourser</span><span class="kpi-value">{{totalDuFmt}}</span><span class="kpi-note">Ce que l'ASBL doit à ses membres</span></div>
+    <div class="kpi"><span class="kpi-label">Période affichée</span>
+      <form method="GET" class="cp-row-form"><select class="admin-input admin-input--select" name="periode" data-autosubmit aria-label="Période de cotisation">
+        {{#each periodes}}<option value="{{this.p}}"{{#if this.selected}} selected{{/if}}>{{this.p}}</option>{{/each}}
+      </select></form>
+    </div>
+  </div>
+
+  <div class="page-actions cp-actions"><button type="button" class="btn btn-primary" id="cpMembreNew"><svg class="ic" aria-hidden="true"><use href="#i-plus"/></svg> Ajouter un membre</button></div>
+
+  {{#if membres.length}}
+  <div class="admin-table-card">
+    <table class="admin-table admin-table--cards">
+      <thead><tr><th scope="col">Membre</th><th scope="col">Cotisation {{periode}}</th><th scope="col">Compte courant</th><th scope="col"><span class="visually-hidden">Actions</span></th></tr></thead>
+      <tbody>
+        {{#each membres}}
+        <tr{{#unless this.actif}} class="cp-muted-row"{{/unless}}>
+          <td data-label="Membre"><strong>{{this.nom}}</strong>{{#unless this.effectif}} <span class="badge badge-neutral">Adhérent</span>{{/unless}}{{#unless this.actif}} <span class="badge badge-neutral">Inactif</span>{{/unless}}{{#if this.email}}<br><span class="text-muted">{{this.email}}</span>{{/if}}{{#if this.historique}}<br><span class="text-muted">Cotisations : {{this.historique}}</span>{{/if}}</td>
+          <td data-label="Cotisation">{{#if this.cotiFmt}}<span class="badge badge-success">Payée</span><br><span class="text-muted">{{this.cotiFmt}}</span>{{else}}{{#if this.actif}}<span class="badge badge-pending">À payer</span>{{else}}—{{/if}}{{/if}}</td>
+          <td data-label="Compte courant">{{#if this.doit}}<strong class="cp-neg">L'ASBL lui doit {{this.duFmt}}</strong>{{else}}{{#if this.creance}}<strong>Il doit {{this.duFmt}} à l'ASBL</strong>{{else}}<span class="text-muted">Soldé</span>{{/if}}{{/if}}<br><span class="text-muted">avancé {{this.avanceFmt}} · rendu {{this.renduFmt}}</span></td>
+          <td class="py-actions">
+            <button type="button" class="btn btn-sm btn-secondary" data-operation="cotisation" data-membre="{{this.id}}" data-nom="{{this.nom}}">Cotisation</button>
+            {{#if this.doit}}<button type="button" class="btn btn-sm btn-secondary" data-operation="remboursement" data-membre="{{this.id}}" data-nom="{{this.nom}}" data-du="{{this.du}}">Rembourser</button>{{/if}}
+            <button type="button" class="btn btn-sm btn-secondary" data-membre-edit="{{safeJson this}}">Modifier</button>
+          </td>
+        </tr>
+        {{/each}}
+      </tbody>
+    </table>
+  </div>
+  {{else}}
+    <div class="empty-state"><p>Aucun membre. Les ajouter pour suivre les cotisations et les avances.</p></div>
+  {{/if}}
+  <p class="page-sub fin-note">Une dépense payée de sa poche par un membre se saisit sur son « Compte de … » : l'ASBL lui doit alors ce montant. Le remboursement est un virement de la banque vers ce compte. Un prêt d'un membre se saisit comme un virement de son compte vers la banque. Les cotisations se reconnaissent aussi depuis l'onglet Banque.</p>
+</div>
+</main>
+</div>
+
+<div id="cpMembreModal" class="gf-modal-backdrop">
+  <div class="gf-modal">
+    <button type="button" class="gf-modal-close" data-cp-close aria-label="Fermer"><svg class="ic" aria-hidden="true"><use href="#i-x"/></svg></button>
+    <h3 id="cpMembreTitle">Membre</h3>
+    <form id="cpMembreForm" class="gf-modal-fields" novalidate>
+      <div class="admin-field"><label class="admin-label" for="cpMNom">Nom</label><input class="admin-input" id="cpMNom" name="nom" type="text" maxlength="160" required></div>
+      <div class="admin-field"><label class="admin-label" for="cpMEmail">Email <span class="admin-label-opt">(optionnel)</span></label><input class="admin-input" id="cpMEmail" name="email" type="email" maxlength="255"></div>
+      <label class="dp-save-iban"><input type="checkbox" id="cpMEffectif" name="effectif" checked> Membre effectif (droit de vote à l'AG)</label>
+      <label class="dp-save-iban" id="cpMActifRow"><input type="checkbox" id="cpMActif" name="actif" checked> Membre actif</label>
+      <div class="admin-field" id="cpMNoteRow"><label class="admin-label" for="cpMNote">Note</label><textarea class="admin-input" id="cpMNote" name="note" rows="2" maxlength="1000"></textarea></div>
+      <p class="gf-modal-err" id="cpMembreError" role="alert"></p>
+      <div class="gf-modal-actions"><button type="button" class="btn btn-secondary" data-cp-close>Annuler</button><button type="submit" class="btn btn-primary" id="cpMembreSave">Enregistrer</button></div>
+    </form>
+  </div>
+</div>
+
+<div id="cpOpModal" class="gf-modal-backdrop">
+  <div class="gf-modal">
+    <button type="button" class="gf-modal-close" data-cp-close aria-label="Fermer"><svg class="ic" aria-hidden="true"><use href="#i-x"/></svg></button>
+    <h3 id="cpOpTitle">Opération</h3>
+    <form id="cpOpForm" class="gf-modal-fields" novalidate>
+      <input type="hidden" name="type" id="cpOpType">
+      <div class="dp-grid">
+        <div class="admin-field"><label class="admin-label" for="cpOpMontant">Montant (€)</label><input class="admin-input" id="cpOpMontant" name="montant" type="text" inputmode="decimal" required></div>
+        <div class="admin-field"><label class="admin-label" for="cpOpDate">Date</label><input class="admin-input" id="cpOpDate" name="date" type="date" max="{{today}}" value="{{today}}" required></div>
+        <div class="admin-field">
+          <label class="admin-label" for="cpOpCompte">Compte</label>
+          <select class="admin-input admin-input--select" id="cpOpCompte" name="compte_id">{{#each comptesBanque}}<option value="{{this.id}}">{{this.nom}}</option>{{/each}}</select>
+        </div>
+        <div class="admin-field" id="cpOpPeriodeRow"><label class="admin-label" for="cpOpPeriode">Période</label><input class="admin-input" id="cpOpPeriode" name="periode" type="text" maxlength="20" value="{{periode}}"></div>
+      </div>
+      <p class="page-sub">Si le mouvement figure déjà dans un extrait bancaire importé, l'associer plutôt depuis l'onglet Banque, pour ne pas le compter deux fois.</p>
+      <p class="gf-modal-err" id="cpOpError" role="alert"></p>
+      <div class="gf-modal-actions"><button type="button" class="btn btn-secondary" data-cp-close>Annuler</button><button type="submit" class="btn btn-primary" id="cpOpSave">Enregistrer</button></div>
+    </form>
+  </div>
+</div>
+<script>window.cpMontantCotisation = {{{safeJson montantCoti}}};</script>
+<script src="/javascripts/compta.js?v={{buildId}}"></script>
+<script src="/javascripts/compta-gestion.js?v={{buildId}}"></script>

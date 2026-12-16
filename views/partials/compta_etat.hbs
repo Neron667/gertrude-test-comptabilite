@@ -12,6 +12,7 @@
     <h2 class="section-subtitle">Reste à payer <span class="cp-etat-total">{{resteAPayerFmt}}</span></h2>
     <dl class="page-info cp-etat-list">
       <dt>Factures à payer (journal)</dt><dd>{{dettes}}</dd>
+      {{#if dettesMembresFmt}}<dt><a href="/admin/comptabilite/membres">Avances de membres à rembourser</a><br><span class="text-muted">Comptes courants des membres{{#if editionView}}, toutes éditions confondues{{/if}}</span></dt><dd>{{dettesMembresFmt}}</dd>{{/if}}
       {{#if suivi.disponible.notes}}<dt><a href="/admin/depenses">Notes de frais à rembourser</a><br><span class="text-muted">{{suivi.notes.aRembourser.length}} note{{#if (gt suivi.notes.aRembourser.length 1)}}s{{/if}} · déjà remboursé : {{suivi.notes.totalRembourseFmt}}</span></dt><dd>{{suivi.notes.totalARembourserFmt}}</dd>{{/if}}
     </dl>
   </section>

@@ -211,7 +211,7 @@
     });
   }
   if ($('cpBudgetForm')) budgetForm($('cpBudgetForm'), '/admin/comptabilite/budget', { exercice_id: $('cpBudgetForm').dataset.exercice });
-  if ($('cpEditionBudget')) budgetForm($('cpEditionBudget'), '/admin/comptabilite/edition/budget', { edition_id: $('cpEditionBudget').dataset.edition });
+  if ($('cpEditionBudget')) budgetForm($('cpEditionBudget'), '/admin/comptabilite/edition/budget', { edition_id: $('cpEditionBudget').dataset.edition, version_id: $('cpEditionBudget').dataset.version || null });
 
   // Montants hors journal d'une édition
   const horsJournal = $('cpHorsJournal');

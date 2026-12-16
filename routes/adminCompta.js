@@ -18,6 +18,7 @@ const editions = require('../utils/editions');
 const { sendCsv } = require('../utils/csvSafe');
 const { normalizeIban, isValidIban, formatIban } = require('../utils/iban');
 const C = require('../utils/compta');
+const G = require('../utils/comptaGestion');
 const { buildComptaWorkbook, buildEditionWorkbook } = require('../utils/comptaWorkbook');
 
 // Hors de /files : une pièce justificative n'est lisible que par la route protégée.
@@ -75,7 +76,7 @@ const userError = (res, err, label) => {
 // ── Données communes ──
 
 async function loadPostes() {
-  const { rows } = await db.query('SELECT id, code, libelle, sens, rubrique, actif, ordre FROM compta_postes ORDER BY sens DESC, ordre, libelle');
+  const { rows } = await db.query('SELECT id, code, libelle, sens, rubrique, actif, ordre, variable FROM compta_postes ORDER BY sens DESC, ordre, libelle');
   return rows;
 }
 
@@ -221,7 +222,11 @@ router.get('/', isFinance, async (req, res, next) => {
     if (!ctx.exercice) {
       return res.render('comptabilite.hbs', { hideNav: true, noIndex: true, pageTitle: 'Comptabilité', tab: 'apercu', vide: true });
     }
-    const [r, modules, repartition] = await Promise.all([C.rapport(db, ctx.exercice), C.suiviModules(db, null), C.repartitionEditions(db, ctx.exercice)]);
+    const [r, modules, repartition, alertes, reprendre, graph, echeancesList] = await Promise.all([
+      C.rapport(db, ctx.exercice), C.suiviModules(db, null), C.repartitionEditions(db, ctx.exercice),
+      G.alertes(db), G.aReprendre(db), G.graphiques(db, ctx.exercice), G.echeances(db, { aVenir: true }),
+    ]);
+    const nbReprendre = reprendre.notes.length + reprendre.sponsors.length + reprendre.demandes.length;
     const used = r.postes.filter(p => p.actif || p.realise || p.budget || p.non_regle);
     const suivi = presentSuivi(modules);
     res.render('comptabilite.hbs', {
@@ -240,7 +245,7 @@ router.get('/', isFinance, async (req, res, next) => {
       resultat: { realiseFmt: C.euro(r.resultat.realise), budgetFmt: C.euro(r.resultat.budget), negatif: r.resultat.realise < 0, budgetNegatif: r.resultat.budget < 0 },
       rubriquesRecettes: r.rubriques.filter(x => x.sens === 'recette').map(x => ({ ...x, montantFmt: C.euro(x.montant) })),
       rubriquesDepenses: r.rubriques.filter(x => x.sens === 'depense').map(x => ({ ...x, montantFmt: C.euro(x.montant) })),
-      comptes: r.comptes.filter(c => c.actif || c.solde || c.ouverture).map(c => ({
+      comptes: r.comptes.filter(c => c.type !== 'membre' && (c.actif || c.solde || c.ouverture)).map(c => ({
         ...c, typeLabel: C.TYPES_COMPTE[c.type], ouvertureFmt: C.euro(c.ouverture), entreesFmt: C.euro(c.entrees), sortiesFmt: C.euro(c.sorties), soldeFmt: C.euro(c.solde), negatif: c.solde < 0,
       })),
       tresorerieFmt: C.euro(r.patrimoine.tresorerie),
@@ -249,6 +254,7 @@ router.get('/', isFinance, async (req, res, next) => {
         tresorerieFmt: C.euro(r.patrimoine.tresorerie),
         creancesFmt: C.euro(r.patrimoine.totalCreances),
         dettesFmt: C.euro(r.patrimoine.totalDettes),
+        dettesMembresFmt: C.euro(r.patrimoine.dettesMembres),
         avoirsFmt: C.euro(r.patrimoine.avoirs),
         netFmt: C.euro(r.patrimoine.net),
         netNegatif: r.patrimoine.net < 0,
@@ -260,8 +266,18 @@ router.get('/', isFinance, async (req, res, next) => {
       suivi,
       repartition: repartition.map(x => ({ ...x, recettesFmt: C.euro(x.recettes), depensesFmt: C.euro(x.depenses), resultatFmt: C.euro(x.resultat), negatif: x.resultat < 0 })),
       plusieursEditions: repartition.filter(x => x.edition_id).length > 1,
+      alertes,
+      nbReprendre,
+      reprendreDetail: [
+        reprendre.notes.length && `${reprendre.notes.length} note${reprendre.notes.length > 1 ? 's' : ''} de frais remboursée${reprendre.notes.length > 1 ? 's' : ''}`,
+        reprendre.sponsors.length && `${reprendre.sponsors.length} sponsor${reprendre.sponsors.length > 1 ? 's' : ''}`,
+        reprendre.demandes.length && `${reprendre.demandes.length} demande${reprendre.demandes.length > 1 ? 's' : ''} de paiement`,
+      ].filter(Boolean).join(', '),
+      echeances: echeancesList.slice(0, 5).map(e => ({ ...e, dateFmt: C.frDate(e.date_iso) })),
+      chartData: graph,
       resteARecevoirFmt: C.euro(r.patrimoine.totalCreances + modules.sponsors.accord + modules.demandes.totalARecevoir),
-      resteAPayerFmt: C.euro(r.patrimoine.totalDettes + modules.notes.totalARembourser),
+      resteAPayerFmt: C.euro(r.patrimoine.totalDettes + r.patrimoine.dettesMembres + modules.notes.totalARembourser),
+      dettesMembresFmt: r.patrimoine.dettesMembres ? C.euro(r.patrimoine.dettesMembres) : null,
     });
   } catch (err) { next(err); }
 });
@@ -638,9 +654,24 @@ router.get('/edition', isFinance, async (req, res, next) => {
     if (!edition) {
       return res.render('compta-edition.hbs', { hideNav: true, noIndex: true, pageTitle: 'Comptes par édition', tab: 'edition', editionView: true, vide: true });
     }
-    const [r, modules] = await Promise.all([C.rapportEdition(db, edition.id, previous && previous.id), C.suiviModules(db, edition.id)]);
+    const versionsList = await G.versions(db, edition.id);
+    const reference = versionsList.find(v => v.reference) || null;
+    const version = versionsList.find(v => v.id === parseInt(req.query.version, 10)) || reference;
+    const [r, modules, freq, caissesList, lignesBudget] = await Promise.all([
+      C.rapportEdition(db, edition.id, previous && previous.id, version && version.id),
+      C.suiviModules(db, edition.id),
+      G.frequentation(db, edition.id),
+      G.caisses(db, edition.id),
+      version ? G.lignesVersion(db, version.id) : {},
+    ]);
     const withPrevious = !!previous;
     const suivi = presentSuivi(modules);
+    // Seuil de rentabilité prévu (version de budget) et constaté (comptes et fréquentation de l'édition)
+    const seuilPrevu = version ? G.seuil({ lignes: lignesBudget, postes: ctx.postes.map(p => ({ ...p, variable: (r.lignes.find(l => l.id === p.id) || {}).variable })), participants: version.participants }) : null;
+    const seuilReel = G.seuil({ lignes: Object.fromEntries(r.lignes.map(l => [l.id, l.total])), postes: r.lignes, participants: freq.payants });
+    const parPersonne = (montant, n) => (n ? C.euro(montant / n) : '—');
+    const fmtSeuil = s => s && { ...s, recetteParPersonneFmt: C.euro(s.recetteParPersonne), coutParPersonneFmt: C.euro(s.coutParPersonne),
+      margeParPersonneFmt: C.euro(s.margeParPersonne), aCouvrirFmt: C.euro(s.aCouvrir), fixesRFmt: C.euro(s.fixesR), fixesDFmt: C.euro(s.fixesD) };
     const posteTotal = code => (r.lignes.find(l => l.code === code) || { total: 0 }).total;
     const sponsoringCompta = posteTotal('R-SPON');
     const billetterieCompta = posteTotal('R-BILL');
@@ -681,6 +712,24 @@ router.get('/edition', isFinance, async (req, res, next) => {
       sponsoringComptaFmt: C.euro(sponsoringCompta),
       ecartSponsoring: modules.sponsors.paye !== sponsoringCompta ? C.euro(C.round(modules.sponsors.paye - sponsoringCompta)) : null,
       billetterieComptaFmt: C.euro(billetterieCompta),
+      versions: versionsList.map(v => ({ ...v, selected: version && v.id === version.id, recettesFmt: C.euro(v.recettes), depensesFmt: C.euro(v.depenses),
+        resultatFmt: C.euro(v.resultat), negatif: v.resultat < 0 })),
+      version,
+      versionNonReference: version && !version.reference,
+      frequentation: { ...freq, lignes: freq.lignes },
+      ratios: {
+        entrees: parPersonne((r.lignes.find(l => l.code === 'R-BILL') || { total: 0 }).total, freq.payants),
+        bar: parPersonne((r.lignes.find(l => l.code === 'R-BAR') || { total: 0 }).total, freq.total),
+        depenses: parPersonne(r.depenses.total, freq.total),
+        resultat: parPersonne(r.resultat.total, freq.total),
+      },
+      seuilPrevu: fmtSeuil(seuilPrevu),
+      seuilReel: freq.payants ? fmtSeuil(seuilReel) : null,
+      caisses: caissesList.map(k => ({ ...k, ventesFmt: k.ventes === null ? '—' : C.euro(k.ventes), cloturee: k.statut === 'cloturee' })),
+      chartData: {
+        postes: r.lignes.filter(l => l.total || l.budget).map(l => ({ libelle: l.libelle, sens: l.sens, budget: l.budget, reel: l.total, precedent: l.precedent })),
+        precedentNom: previous ? previous.nom : null,
+      },
     });
   } catch (err) { next(err); }
 });
@@ -701,11 +750,19 @@ router.post('/edition/budget', isFinance, async (req, res) => {
       lines.push([poste.id, value]);
     }
     await client.query('BEGIN');
+    // Version modifiée : celle choisie dans la page, sinon la version de référence (créée au besoin)
+    let versionId = parseInt(req.body.version_id, 10) || null;
+    if (versionId) {
+      const ok = await client.query('SELECT 1 FROM compta_budget_versions WHERE id = $1 AND edition_id = $2', [versionId, edition.id]);
+      if (!ok.rows.length) throw new Error('Version de budget introuvable.');
+    } else {
+      versionId = await G.referenceId(client, edition.id, { creer: true });
+    }
     for (const [posteId, value] of lines) {
       await client.query(
-        `INSERT INTO compta_budgets_edition (edition_id, poste_id, montant) VALUES ($1, $2, $3)
-         ON CONFLICT (edition_id, poste_id) DO UPDATE SET montant = EXCLUDED.montant`,
-        [edition.id, posteId, value]
+        `INSERT INTO compta_budget_lignes (version_id, poste_id, montant) VALUES ($1, $2, $3)
+         ON CONFLICT (version_id, poste_id) DO UPDATE SET montant = EXCLUDED.montant`,
+        [versionId, posteId, value]
       );
     }
     await client.query('COMMIT');
@@ -892,6 +949,12 @@ router.get('/parametres', isFinance, async (req, res, next) => {
       soldes,
       precedent,
       soldesModifiables: ctx.exercice && ctx.exercice.statut === 'ouvert',
+      gestion: {
+        seuil_tresorerie: await G.parametre(db, 'seuil_tresorerie', '200'),
+        cotisation_montant: await G.parametre(db, 'cotisation_montant', '12'),
+        alerte_sponsor_jours: await G.parametre(db, 'alerte_sponsor_jours', '30'),
+      },
+      postesVariables: ctx.postes.filter(p => p.actif || p.variable),
     });
   } catch (err) { next(err); }
 });

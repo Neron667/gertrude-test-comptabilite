@@ -43,7 +43,7 @@ async function ensureAdmin() {
   }
   for (let attempt = 0; attempt < 60; attempt++) {
     const ready = await withClient(c => c.query(
-      `SELECT to_regclass('compta_edition_hors_journal') IS NOT NULL AND to_regclass('settings') IS NOT NULL AS compta,
+      `SELECT to_regclass('compta_echeances') IS NOT NULL AND to_regclass('settings') IS NOT NULL AS compta,
               EXISTS (SELECT 1 FROM information_schema.columns WHERE table_name = 'users' AND column_name = 'email_verified') AS verified`
     )).then(r => r.rows[0]).catch(() => ({}));
     if (ready.compta && ready.verified) break;
@@ -66,8 +66,19 @@ async function importDonnees() {
   const { importGertrude, correctifs } = require('./import-gertrude');
   const imported = await withClient(client => importGertrude(client));
   await withClient(client => correctifs(client));
+  // v2 : comptes 2026-2027 reconstruits depuis l'extrait ING (remplace la partie 2026 de la v1)
+  const { Pool } = require('pg');
+  const pool = new Pool(connection());
+  try {
+    const { importGertrudeV2 } = require('./import-gertrude-v2');
+    if (await importGertrudeV2(pool, require(path.join(root, 'utils/comptaGestion')))) {
+      console.log('🧪 Démo : comptes 2026-2027 reconstruits depuis l\'extrait ING (solde 1 124,32 €)');
+    }
+  } finally {
+    await pool.end();
+  }
+  await require(path.join(root, 'utils/editions')).refresh();
   if (imported) {
-    await require(path.join(root, 'utils/editions')).refresh();
     console.log('🧪 Démo : comptes du festival importés (bilan 2025-2026, éditions 2025 et 2026)');
   }
 }

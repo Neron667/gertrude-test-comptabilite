@@ -7,7 +7,15 @@ Différences avec le vrai site :
 - `npm start` lance `demo/start.js`, qui crée les tables de départ sur une base vide, démarre le site, puis crée le compte administrateur de test
 - les photos du festival ont été retirées (images manquantes sur les pages publiques, sans importance pour le test)
 - aucune clé réelle : pas de paiement Stripe, pas d'email, pas de messagerie
-- au premier démarrage, `demo/import-gertrude.js` importe une seule fois les comptes réels : bilan 2025-2026 (exercice clôturé), édition 2025 hors journal, édition 2026 avec son budget, ses sponsors et les avances à rembourser. Pour ne pas importer : variable `DEMO_IMPORT=false`
+- au premier démarrage, `demo/import-gertrude.js` puis `demo/import-gertrude-v2.js` importent une seule fois les comptes réels : bilan 2025-2026 (exercice clôturé), édition 2025 hors journal, mouvements ING 2026 (sans numéros de compte), membres et leurs avances, caisses, fréquentation, sponsors et les trois budgets 2026 ; l'édition 2027 est créée. Pour ne pas importer : variable `DEMO_IMPORT=false`
+- le dépôt GitHub de test doit rester privé : il contient des noms de membres et de sponsors et des communications bancaires
+
+Après le premier démarrage, onglet Banque :
+
+1. importer les deux extraits CSV d'ING (ils ne sont pas dans le dépôt, exprès) ;
+2. cliquer « Rapprocher automatiquement » : 110 lignes environ se rapprochent seules ;
+3. traiter à la main les 3 restantes : le versement SumUp de 2 841,54 € (« Autre ou plusieurs » : entrées 858 + bar 1 990,59 − commissions 7,05) et les deux régularisations de l'exercice précédent (−47,77 € OVH et +0,18 € SumUp) ;
+4. saisir le solde indiqué par ING : 1 124,32 €. L'écart doit être nul.
 
 Variables Railway du service du site :
 

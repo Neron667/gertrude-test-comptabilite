@@ -1,0 +1,82 @@
+{{> admin_theme}}
+<link rel="stylesheet" href="/stylesheets/admin.css?v={{buildId}}">
+<link rel="stylesheet" href="/stylesheets/depenses.css?v={{buildId}}">
+<link rel="stylesheet" href="/stylesheets/compta.css?v={{buildId}}">
+
+<div class="admin-layout">
+{{> admin_sidebar active="comptabilite"}}
+<main class="admin-main admin-main--page" id="adminMain" tabindex="-1">
+<div class="jourj-page" id="cpCaisses" data-edition="{{edition.id}}">
+  <a class="page-back" href="/admin/comptabilite/edition?edition={{edition.id}}"><svg class="ic" aria-hidden="true"><use href="#i-arrow-left"/></svg>Comptes de l'édition</a>
+  {{> compta_tabs}}
+
+  <p class="page-sub">Une caisse par point d'encaissement (entrées, bar…). Le fond de caisse sort d'un compte et y revient : ce n'est ni une recette ni une dépense. Les ventes en espèces se calculent : comptage final − fond de caisse + paiements faits avec la caisse. À la clôture, les écritures sont créées au journal.</p>
+  <div class="page-actions cp-actions"><button type="button" class="btn btn-primary" id="cpCaisseNew"><svg class="ic" aria-hidden="true"><use href="#i-plus"/></svg> Nouvelle caisse</button></div>
+
+  {{#each caisses}}
+  <section class="cp-card cp-caisse">
+    <div class="cp-head">
+      <div><h2 class="section-subtitle">{{this.nom}}</h2><p class="page-sub">{{this.dateFmt}} · {{this.compte_nom}}{{#if this.poste_ventes}} · ventes en « {{this.poste_ventes}} »{{/if}}</p></div>
+      {{#if this.cloturee}}<span class="badge badge-success">Clôturée</span>{{else}}<span class="badge badge-pending">Ouverte</span>{{/if}}
+    </div>
+    <dl class="page-info">
+      <dt>Fond de caisse</dt><dd>{{this.fondFmt}}{{#if this.fond_compte_nom}} <span class="text-muted">· venu de {{this.fond_compte_nom}}</span>{{/if}}</dd>
+      <dt>Paiements en liquide</dt><dd>{{this.payeFmt}}</dd>
+      <dt>Comptage final</dt><dd>{{this.comptageFmt}}</dd>
+      <dt>Ventes en espèces</dt><dd><strong>{{this.ventesFmt}}</strong>{{#if this.ecartFmt}} <span class="{{#if this.ecartNeg}}cp-neg{{else}}text-muted{{/if}}">· écart avec la recette attendue {{this.ecartFmt}}</span>{{/if}}</dd>
+      {{#if this.depot_compte_nom}}<dt>Dépôt</dt><dd>{{this.depot_compte_nom}}{{#if this.depot_iso}} le {{this.depot_iso}}{{/if}}</dd>{{/if}}
+      {{#if this.note}}<dt>Note</dt><dd class="dp-pre">{{this.note}}</dd>{{/if}}
+    </dl>
+    {{#if this.paiements.length}}
+    <table class="admin-table fin-table">
+      <thead><tr><th scope="col">Payé avec la caisse</th><th scope="col">Poste</th><th scope="col">Montant</th>{{#unless this.cloturee}}<th scope="col"><span class="visually-hidden">Retirer</span></th>{{/unless}}</tr></thead>
+      <tbody>{{#each this.paiements}}<tr><td>{{this.libelle}}{{#if this.tiers}} · {{this.tiers}}{{/if}}</td><td>{{this.poste}}</td><td>{{this.montantFmt}}</td>{{#unless ../cloturee}}<td><button type="button" class="btn btn-sm btn-secondary" data-paiement-suppr="{{this.id}}" data-caisse="{{../id}}">Retirer</button></td>{{/unless}}</tr>{{/each}}</tbody>
+    </table>
+    {{/if}}
+    {{#unless this.cloturee}}
+    <form class="cp-row-form" data-paiement-form="{{this.id}}" novalidate>
+      <div class="admin-field"><label class="admin-label">Paiement fait avec la caisse</label><input class="admin-input" name="libelle" type="text" maxlength="300" placeholder="Cachet Juliette"></div>
+      <div class="admin-field"><label class="admin-label">Tiers</label><input class="admin-input" name="tiers" type="text" maxlength="200"></div>
+      <div class="admin-field"><label class="admin-label">Poste</label><select class="admin-input admin-input--select" name="poste_id">{{#each ../postesDepenses}}<option value="{{this.id}}">{{this.libelle}}</option>{{/each}}</select></div>
+      <div class="admin-field"><label class="admin-label">Montant</label><input class="admin-input" name="montant" type="text" inputmode="decimal"></div>
+      <button type="submit" class="btn btn-secondary">Ajouter</button>
+    </form>
+    <div class="dp-actions">
+      <button type="button" class="btn btn-secondary" data-caisse-edit="{{safeJson this.json}}">Modifier</button>
+      <button type="button" class="btn btn-primary" data-caisse-cloturer="{{this.id}}" data-nom="{{this.nom}}">Clôturer et passer au journal</button>
+    </div>
+    {{/unless}}
+  </section>
+  {{else}}
+    <div class="empty-state"><p>Aucune caisse pour cette édition.</p></div>
+  {{/each}}
+</div>
+</main>
+</div>
+
+<div id="cpCaisseModal" class="gf-modal-backdrop">
+  <div class="gf-modal cp-modal">
+    <button type="button" class="gf-modal-close" data-cp-close aria-label="Fermer"><svg class="ic" aria-hidden="true"><use href="#i-x"/></svg></button>
+    <h3 id="cpCaisseTitle">Caisse</h3>
+    <form id="cpCaisseForm" class="gf-modal-fields" novalidate>
+      <input type="hidden" name="id" id="cpKId"><input type="hidden" name="edition_id" value="{{edition.id}}">
+      <div class="dp-grid">
+        <div class="admin-field"><label class="admin-label" for="cpKNom">Nom</label><input class="admin-input" id="cpKNom" name="nom" type="text" maxlength="120" placeholder="Caisse du bar" required></div>
+        <div class="admin-field"><label class="admin-label" for="cpKDate">Date</label><input class="admin-input" id="cpKDate" name="date_caisse" type="date" value="{{today}}" required></div>
+        <div class="admin-field"><label class="admin-label" for="cpKCompte">Compte de caisse</label><select class="admin-input admin-input--select" id="cpKCompte" name="compte_id">{{#each comptesCaisse}}<option value="{{this.id}}">{{this.nom}}</option>{{/each}}</select></div>
+        <div class="admin-field"><label class="admin-label" for="cpKPoste">Poste des ventes</label><select class="admin-input admin-input--select" id="cpKPoste" name="poste_ventes_id"><option value="">Choisir</option>{{#each postesRecettes}}<option value="{{this.id}}">{{this.libelle}}</option>{{/each}}</select></div>
+        <div class="admin-field"><label class="admin-label" for="cpKFond">Fond de caisse (€)</label><input class="admin-input" id="cpKFond" name="fond_initial" type="text" inputmode="decimal" value="0"></div>
+        <div class="admin-field"><label class="admin-label" for="cpKFondCompte">Fond venu de</label><select class="admin-input admin-input--select" id="cpKFondCompte" name="fond_compte_id"><option value="">Déjà dans la caisse</option>{{#each comptesFond}}<option value="{{this.id}}">{{this.nom}}</option>{{/each}}</select></div>
+        <div class="admin-field"><label class="admin-label" for="cpKComptage">Comptage final (€)</label><input class="admin-input" id="cpKComptage" name="comptage_final" type="text" inputmode="decimal"></div>
+        <div class="admin-field"><label class="admin-label" for="cpKAttendue">Recette attendue (€) <span class="admin-label-opt">(tickets vendus, optionnel)</span></label><input class="admin-input" id="cpKAttendue" name="recette_attendue" type="text" inputmode="decimal"></div>
+        <div class="admin-field"><label class="admin-label" for="cpKDepot">Déposé sur</label><select class="admin-input admin-input--select" id="cpKDepot" name="depot_compte_id"><option value="">Pas encore déposé</option>{{#each comptesFond}}<option value="{{this.id}}">{{this.nom}}</option>{{/each}}</select></div>
+        <div class="admin-field"><label class="admin-label" for="cpKDateDepot">Date du dépôt</label><input class="admin-input" id="cpKDateDepot" name="date_depot" type="date"></div>
+      </div>
+      <div class="admin-field"><label class="admin-label" for="cpKNote">Note</label><textarea class="admin-input" id="cpKNote" name="note" rows="2" maxlength="2000"></textarea></div>
+      <p class="gf-modal-err" id="cpCaisseError" role="alert"></p>
+      <div class="gf-modal-actions"><button type="button" class="btn btn-secondary" data-cp-close>Annuler</button><button type="submit" class="btn btn-primary" id="cpCaisseSave">Enregistrer</button></div>
+    </form>
+  </div>
+</div>
+<script src="/javascripts/compta.js?v={{buildId}}"></script>
+<script src="/javascripts/compta-gestion.js?v={{buildId}}"></script>
