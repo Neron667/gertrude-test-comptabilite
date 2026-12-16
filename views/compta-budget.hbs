@@ -27,9 +27,9 @@
           <td data-label="Résultat"{{#if this.negatif}} class="fin-negative"{{/if}}><strong>{{this.resultatFmt}}</strong></td>
           <td class="py-actions">
             {{#unless this.selected}}<a class="btn btn-sm btn-secondary" href="?edition={{../edition.id}}&version={{this.id}}">Afficher</a>{{/unless}}
-            {{#unless this.reference}}<button type="button" class="btn btn-sm btn-secondary" data-version="{{this.id}}" data-action="reference">Référence</button>{{/unless}}
+            {{#unless this.reference}}<button type="button" class="btn btn-sm btn-secondary" data-version-action="reference" data-version-id="{{this.id}}">Référence</button>{{/unless}}
             <button type="button" class="btn btn-sm btn-secondary" data-version-edit="{{safeJson this}}">Renommer</button>
-            {{#unless this.reference}}<button type="button" class="btn btn-sm btn-secondary" data-version="{{this.id}}" data-action="supprimer">Supprimer</button>{{/unless}}
+            {{#unless this.reference}}<button type="button" class="btn btn-sm btn-secondary" data-version-action="supprimer" data-version-id="{{this.id}}">Supprimer</button>{{/unless}}
           </td>
         </tr>
         {{else}}

@@ -579,11 +579,13 @@ router.post('/edition/versions/:id(\\d+)', isFinance, async (req, res) => {
     } else if (req.body.action === 'supprimer') {
       if (v.reference) throw new Error('La version de référence ne se supprime pas : en choisir une autre d\'abord.');
       await db.query('DELETE FROM compta_budget_versions WHERE id = $1', [v.id]);
-    } else {
+    } else if (req.body.action === undefined && req.body.nom !== undefined) {
       const nom = C.text(req.body.nom, 120) || v.nom;
       const participants = String(req.body.participants ?? '').trim() ? parseInt(req.body.participants, 10) : null;
       if (participants !== null && (!Number.isInteger(participants) || participants < 0)) throw new Error('Nombre de participants invalide.');
       await db.query('UPDATE compta_budget_versions SET nom = $2, participants = $3 WHERE id = $1', [v.id, nom, participants]);
+    } else {
+      throw new Error('Action inconnue.');
     }
     audit(req, 'compta_budget_version', `Version #${v.id} : ${req.body.action || 'modifiée'}`);
     res.json({ ok: true });

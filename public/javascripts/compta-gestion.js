@@ -277,10 +277,12 @@
         } catch (err) { gfToast(err.message, 'error'); }
       });
     });
-    document.querySelectorAll('[data-version]').forEach(b => b.addEventListener('click', () => confirmThen(
-      { title: b.dataset.action === 'reference' ? 'Faire de cette version la référence ?' : 'Supprimer cette version ?',
-        message: b.dataset.action === 'reference' ? 'Les comparaisons et les alertes utiliseront ce budget.' : 'Ses montants seront perdus.', confirmLabel: 'Confirmer', danger: b.dataset.action === 'supprimer' },
-      async () => { await post(`/admin/comptabilite/edition/versions/${b.dataset.version}`, { action: b.dataset.action }); reload('saved', { edition: vf.dataset.edition }); }
+    // Boutons « Référence » et « Supprimer » de la liste des versions (attribut propre : le formulaire du
+    // budget porte aussi un data-version, qui ne doit pas déclencher de confirmation)
+    document.querySelectorAll('button[data-version-action]').forEach(b => b.addEventListener('click', () => confirmThen(
+      { title: b.dataset.versionAction === 'reference' ? 'Faire de cette version la référence ?' : 'Supprimer cette version ?',
+        message: b.dataset.versionAction === 'reference' ? 'Les comparaisons et les alertes utiliseront ce budget.' : 'Ses montants seront perdus.', confirmLabel: 'Confirmer', danger: b.dataset.versionAction === 'supprimer' },
+      async () => { await post(`/admin/comptabilite/edition/versions/${b.dataset.versionId}`, { action: b.dataset.versionAction }); reload('saved', { edition: vf.dataset.edition }); }
     )));
     let versionId = null;
     document.querySelectorAll('[data-version-edit]').forEach(b => b.addEventListener('click', () => {
