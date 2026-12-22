@@ -174,7 +174,7 @@ function checkDates(list, fields, { today: now = today() } = {}) {
 
 // Champs gardés dans l'historique : ce qui sert à reconstituer l'écriture, sans fichier.
 const SNAPSHOT_KEYS = ['sens', 'poste_id', 'compte_id', 'compte_dest_id', 'montant', 'libelle', 'tiers', 'date_piece', 'date_reglement',
-  'date_echeance', 'reference', 'etiquette', 'edition_id', 'note', 'justificatif_nom', 'annulee', 'motif_annulation'];
+  'date_echeance', 'reference', 'etiquette', 'edition_id', 'note', 'justificatif_nom', 'annulee', 'motif_annulation', 'periode_cotisation'];
 
 function snapshot(row) {
   const out = {};

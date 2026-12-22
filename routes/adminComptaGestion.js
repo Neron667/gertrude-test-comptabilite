@@ -68,7 +68,7 @@ router.get('/banque', isFinance, async (req, res, next) => {
     const compte = comptes.find(c => c.id === int(req.query.compte)) || comptes.find(c => c.type === 'banque') || comptes[0];
     if (!compte) return res.render('compta-banque.hbs', { ...base, pageTitle: 'Banque', tab: 'banque', vide: true });
     const filtre = ['a_traiter', 'rapproche', 'ignore', 'tout'].includes(req.query.statut) ? req.query.statut : 'a_traiter';
-    const [lignesRes, etat, soldeBanque, imports, postes, tousComptes, membresList, horsExtrait, propositions] = await Promise.all([
+    const [lignesRes, etat, soldeBanque, imports, postes, tousComptes, membresList, horsExtrait, propositions, controle] = await Promise.all([
       db.query(
         `SELECT l.*, to_char(l.date_operation, 'YYYY-MM-DD') AS date_iso,
                 (SELECT json_agg(json_build_object('id', e.id, 'libelle', e.libelle, 'montant', e.montant, 'sens', e.sens, 'piece', x.code || '/' || lpad(e.numero::text, 4, '0')))
@@ -87,6 +87,7 @@ router.get('/banque', isFinance, async (req, res, next) => {
       G.membres(db, null),
       B.horsExtrait(db, compte.id),
       B.propositionsHorsExtrait(db, compte.id),
+      B.controleSolde(db, compte.id),
     ]);
     const lignes = [];
     for (const l of lignesRes.rows) {
@@ -132,6 +133,10 @@ router.get('/banque', isFinance, async (req, res, next) => {
       comparaison,
       horsExtrait: horsExtrait.filter(e => !e.apres).map(e => ({ ...e, dateFmt: C.frDate(e.date_iso), effetFmt: C.euro(e.effet) })),
       horsExtraitTotalFmt: C.euro(horsExtrait.filter(e => !e.apres).reduce((t, e) => t + e.effet, 0)),
+      controle: controle && {
+        ...controle, debutFmt: C.frDate(controle.debut), finFmt: C.frDate(controle.fin), banqueFmt: C.euro(controle.banque), journalFmt: C.euro(controle.journal),
+        ecartFmt: C.euro(controle.ecart), absentesFmt: C.euro(controle.absentes.total), aTraiterFmt: C.euro(controle.aTraiter.total), ignoresFmt: C.euro(controle.ignores.total),
+      },
       propositions: propositions.map(p => ({
         ligneId: p.ligne.id, ignoree: p.ligne.statut === 'ignore', dateFmt: C.frDate(p.ligne.date_iso), montantFmt: C.euro(p.ligne.montant),
         mouvement: p.ligne.contrepartie_nom || p.ligne.communication || p.ligne.libelle,
@@ -285,7 +290,15 @@ router.get('/membres', isFinance, async (req, res, next) => {
     const periode = periodes.includes(req.query.periode) ? req.query.periode : periodes[0] || null;
     const [list, montantCoti, comptes] = await Promise.all([G.membres(db, periode), G.parametre(db, 'cotisation_montant', '12'), loadComptes()]);
     const actifs = list.filter(m => m.actif);
+    // Hausse envisagée : la cotisation posée dans la simulation de la prochaine édition
+    const eds = editions.list();
+    const courante = eds.find(e => e.courante);
+    const prochaine = courante && eds.filter(e => e.annee > courante.annee).sort((a, b) => a.annee - b.annee)[0];
+    const sim = prochaine ? await G.simulateur(db, prochaine.id) : null;
+    const envisagee = sim && sim.hyp && typeof sim.hyp.cotisation === 'number' && sim.hyp.cotisation !== Number(montantCoti)
+      ? { montantFmt: C.euro(sim.hyp.cotisation), edition: prochaine.nom, editionId: prochaine.id } : null;
     res.render('compta-membres.hbs', {
+      cotisationEnvisagee: envisagee,
       ...base,
       pageTitle: 'Membres',
       tab: 'membres',
@@ -294,6 +307,7 @@ router.get('/membres', isFinance, async (req, res, next) => {
       montantCoti,
       membres: list.map(m => ({
         ...m, duFmt: C.euro(Math.abs(m.du)), doit: m.du > 0.005, creance: m.du < -0.005, avanceFmt: C.euro(m.avance), renduFmt: C.euro(m.rendu),
+        depensesFmt: C.euro(m.depenses), pretsFmt: m.prets ? C.euro(m.prets) : null,
         cotiFmt: m.cotisationPayee ? `${C.euro(m.cotisationPayee.montant)} le ${C.frDate(m.cotisationPayee.date)}` : null,
         historique: (m.cotisations || []).map(c => `${c.periode || '?'} : ${C.euro(c.montant)}`).join(' · '),
       })),

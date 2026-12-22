@@ -10,7 +10,7 @@
   {{> compta_tabs}}
 
   <div class="kpi-grid cp-kpi-3">
-    <div class="kpi kpi--main"><span class="kpi-label">Cotisations {{periode}}</span><span class="kpi-value">{{nbPayees}} / {{nbActifs}}</span><span class="kpi-note">membres actifs en ordre · cotisation de {{montantCoti}} €</span></div>
+    <div class="kpi kpi--main"><span class="kpi-label">Cotisations {{periode}}</span><span class="kpi-value">{{nbPayees}} / {{nbActifs}}</span><span class="kpi-note">membres actifs en ordre · cotisation de {{montantCoti}} €{{#if cotisationEnvisagee}} · <a class="dp-link" href="/admin/comptabilite/simulateur?edition={{cotisationEnvisagee.editionId}}">{{cotisationEnvisagee.montantFmt}} envisagée pour {{cotisationEnvisagee.edition}}</a>{{/if}}</span></div>
     <div class="kpi"><span class="kpi-label">Avances à rembourser</span><span class="kpi-value">{{totalDuFmt}}</span><span class="kpi-note">Ce que l'ASBL doit à ses membres</span></div>
     <div class="kpi"><span class="kpi-label">Période affichée</span>
       <form method="GET" class="cp-row-form"><select class="admin-input admin-input--select" name="periode" data-autosubmit aria-label="Période de cotisation">
@@ -30,7 +30,7 @@
         <tr{{#unless this.actif}} class="cp-muted-row"{{/unless}}>
           <td data-label="Membre"><strong>{{this.nom}}</strong>{{#unless this.effectif}} <span class="badge badge-neutral">Adhérent</span>{{/unless}}{{#unless this.actif}} <span class="badge badge-neutral">Inactif</span>{{/unless}}{{#if this.email}}<br><span class="text-muted">{{this.email}}</span>{{/if}}{{#if this.historique}}<br><span class="text-muted">Cotisations : {{this.historique}}</span>{{/if}}</td>
           <td data-label="Cotisation">{{#if this.cotiFmt}}<span class="badge badge-success">Payée</span><br><span class="text-muted">{{this.cotiFmt}}</span>{{else}}{{#if this.actif}}<span class="badge badge-pending">À payer</span>{{else}}—{{/if}}{{/if}}</td>
-          <td data-label="Compte courant">{{#if this.doit}}<strong class="cp-neg">L'ASBL lui doit {{this.duFmt}}</strong>{{else}}{{#if this.creance}}<strong>Il doit {{this.duFmt}} à l'ASBL</strong>{{else}}<span class="text-muted">Soldé</span>{{/if}}{{/if}}<br><span class="text-muted">avancé {{this.avanceFmt}} · rendu {{this.renduFmt}}</span></td>
+          <td data-label="Compte courant">{{#if this.doit}}<strong class="cp-neg">L'ASBL lui doit {{this.duFmt}}</strong>{{else}}{{#if this.creance}}<strong>Il doit {{this.duFmt}} à l'ASBL</strong>{{else}}<span class="text-muted">Soldé</span>{{/if}}{{/if}}<br><span class="text-muted">a payé {{this.depensesFmt}} pour l'ASBL{{#if this.pretsFmt}} · a prêté {{this.pretsFmt}}{{/if}} · a reçu {{this.renduFmt}}</span></td>
           <td class="py-actions">
             <button type="button" class="btn btn-sm btn-secondary" data-operation="cotisation" data-membre="{{this.id}}" data-nom="{{this.nom}}">Cotisation</button>
             {{#if this.doit}}<button type="button" class="btn btn-sm btn-secondary" data-operation="remboursement" data-membre="{{this.id}}" data-nom="{{this.nom}}" data-du="{{this.du}}">Rembourser</button>{{/if}}

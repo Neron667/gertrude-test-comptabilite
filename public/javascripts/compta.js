@@ -155,6 +155,19 @@
     const base = `/admin/comptabilite/ecritures/${page.dataset.id}`;
     const version = page.dataset.version;
 
+    const periodeForm = $('cpPeriodeForm');
+    if (periodeForm) {
+      periodeForm.addEventListener('submit', event => {
+        event.preventDefault();
+        gfApi.busy($('cpPeriodeSave'), async () => {
+          try {
+            await gfApi(`${base}/periode`, { method: 'POST', json: { periode: $('cpPeriode').value, version } });
+            reloadWith('updated');
+          } catch (err) { gfToast(err.message, 'error'); }
+        });
+      });
+    }
+
     const payForm = $('cpPayForm');
     if (payForm) {
       payForm.addEventListener('submit', event => {

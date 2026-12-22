@@ -162,7 +162,7 @@
   {{#if suivi.disponible.sponsors}}
   <h2 class="section-subtitle">Sponsors de l'édition</h2>
   <div class="kpi-grid cp-kpi-3">
-    <div class="kpi"><span class="kpi-label">Payés</span><span class="kpi-value">{{suivi.sponsors.payeFmt}}</span><span class="kpi-note">{{suivi.sponsors.nbPayes}} sponsor{{#if (gt suivi.sponsors.nbPayes 1)}}s{{/if}}</span></div>
+    <div class="kpi"><span class="kpi-label">Payés</span><span class="kpi-value">{{suivi.sponsors.payeFmt}}</span><span class="kpi-note">{{suivi.sponsors.nbPayes}} sponsor{{#if (gt suivi.sponsors.nbPayes 1)}}s{{/if}}{{#if retroFmt}} · dont {{retroFmt}} de cashback à rendre, soit {{sponsoringNetFmt}} de sponsoring net{{/if}}</span></div>
     <div class="kpi"><span class="kpi-label">En accord, à encaisser</span><span class="kpi-value">{{suivi.sponsors.accordFmt}}</span><span class="kpi-note">{{suivi.sponsors.nbAccords}} sponsor{{#if (gt suivi.sponsors.nbAccords 1)}}s{{/if}}</span></div>
     <div class="kpi"><span class="kpi-label">En discussion</span><span class="kpi-value">{{suivi.sponsors.pipelineFmt}}</span><span class="kpi-note">Non compté dans les totaux</span></div>
   </div>

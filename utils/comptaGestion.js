@@ -184,6 +184,8 @@ async function membres(db, periode) {
             COALESCE((SELECT SUM(CASE WHEN e.sens = 'depense' AND e.compte_id = m.compte_id THEN e.montant
                                       WHEN e.sens = 'virement' AND e.compte_id = m.compte_id THEN e.montant ELSE 0 END)
                         FROM compta_ecritures e WHERE NOT e.annulee AND e.date_reglement IS NOT NULL), 0)::float AS avance,
+            COALESCE((SELECT SUM(e.montant) FROM compta_ecritures e
+                       WHERE NOT e.annulee AND e.date_reglement IS NOT NULL AND e.sens = 'virement' AND e.compte_id = m.compte_id), 0)::float AS prets,
             COALESCE((SELECT SUM(CASE WHEN e.sens = 'recette' AND e.compte_id = m.compte_id THEN e.montant
                                       WHEN e.sens = 'virement' AND e.compte_dest_id = m.compte_id THEN e.montant ELSE 0 END)
                         FROM compta_ecritures e WHERE NOT e.annulee AND e.date_reglement IS NOT NULL), 0)::float AS rendu,
@@ -200,6 +202,8 @@ async function membres(db, periode) {
     return {
       ...m,
       avance: C.round(m.avance), rendu: C.round(m.rendu),
+      // Le détail : dépenses payées pour l'ASBL, argent prêté à l'ASBL (virement de son compte), argent reçu
+      depenses: C.round(m.avance - m.prets), prets: C.round(m.prets),
       // Ce que l'ASBL doit au membre : avancé moins rendu (comptes « membre » seulement)
       du: C.round(m.avance - m.rendu - m.ouverture),
       cotisations,
@@ -546,6 +550,14 @@ async function alertes(db) {
                            WHERE l.statut = 'a_traiter' GROUP BY c.nom`)) {
     add('attention', `Mouvements bancaires à rapprocher : ${b.nom}`, `${b.n} mouvement${b.n > 1 ? 's' : ''} à associer au journal.`, '/admin/comptabilite/banque');
   }
+  // Journal et extraits bancaires en désaccord sur la période importée
+  const Bq = require('./comptaBanque');
+  for (const c of await q(`SELECT DISTINCT c.id, c.nom FROM compta_comptes c JOIN compta_banque_lignes l ON l.compte_id = c.id`)) {
+    const k = await Bq.controleSolde(db, c.id).catch(() => null);
+    if (k && Math.abs(k.ecart) > 0.004) {
+      add('danger', `Trésorerie : écart avec les extraits de ${c.nom}`, `Du ${C.frDate(k.debut)} au ${C.frDate(k.fin)}, la banque a bougé de ${C.euro(k.banque)} et le journal de ${C.euro(k.journal)} (écart ${C.euro(k.ecart)}).`, '/admin/comptabilite/banque');
+    }
+  }
   // Écritures réglées sur une banque pendant la période de l'extrait, sans mouvement associé
   for (const b of await q(`SELECT c.nom, COUNT(*)::int AS n FROM compta_ecritures e
                              JOIN compta_comptes c ON c.id IN (e.compte_id, e.compte_dest_id)
@@ -587,8 +599,12 @@ async function simulateurBase(db, editionId) {
   for (const [k, code] of Object.entries(SIM_VARIABLES)) ref[k] = total(code);
   const codesVariables = Object.values(SIM_VARIABLES);
   const postes = r.lignes
-    .filter(l => !codesVariables.includes(l.code) && (l.actif || l.total))
+    .filter(l => !codesVariables.includes(l.code) && !['R-COTI', 'D-RETR'].includes(l.code) && (l.actif || l.total))
     .map(l => ({ code: l.code, nom: l.libelle, sens: l.sens, ref: C.round(l.total) }));
+  // Sponsoring net : l'argent rendu à un sponsor (cashback) vient en déduction du sponsoring reçu
+  const retro = total('D-RETR');
+  const spon = postes.find(l => l.code === 'R-SPON');
+  if (spon && retro) Object.assign(spon, { nom: `${spon.nom} (net : ${C.euro(spon.ref)} reçus − ${C.euro(retro)} de cashback rendu)`, ref: C.round(spon.ref - retro), recu: spon.ref, retro });
 
   // Dettes du jour : avances des membres, pièces à payer (un sinistre est budgété en dépense, pas en dette)
   const today = C.today();
@@ -611,12 +627,19 @@ async function simulateurBase(db, editionId) {
       .map(c => ({ nom: c.nom, solde: c.solde }));
     tresorerie = C.round(detail.reduce((t, c) => t + c.solde, 0));
   }
+  // Cotisations : hors des comptes d'une édition ; montant actuel, membres actifs, reçu pour la période en cours
+  const montantCoti = Number(await parametre(db, 'cotisation_montant', '12')) || 0;
+  const periodeCoti = exercice ? exercice.code : null;
+  const membresActifs = (await db.query('SELECT COUNT(*)::int AS n FROM compta_membres WHERE actif')).rows[0].n;
+  const recuCoti = periodeCoti ? C.round((await db.query(
+    `SELECT COALESCE(SUM(montant), 0)::float AS t FROM compta_ecritures WHERE NOT annulee AND periode_cotisation = $1 AND sens = 'recette'`, [periodeCoti])).rows[0].t) : 0;
+  const cotisations = { montant: montantCoti, membres: membresActifs, periode: periodeCoti, recu: recuCoti };
   const n = ref.payants;
   const p = ref.presents;
   const defaut = {
     v: 2,
     hyp: {
-      payants: n || 200, invites: ref.invitations, reserve: 0, reprises27: 0,
+      payants: n || 200, invites: ref.invitations, reserve: 0, reprises27: 0, membres: membresActifs, cotisation: montantCoti,
       presence: n ? Math.round((n - ref.absents) / n * 1000) / 10 : 100,
       prix: n ? C.round(ref.bill / n) : 0,
       bar: p ? C.round(ref.bar / p) : 0,
@@ -630,7 +653,7 @@ async function simulateurBase(db, editionId) {
     dettesExtra: [],
   };
   return {
-    edition: ed, precedent: prev, arret: today, ref, postes, dettes, tresorerie, tresorerieDetail: detail, defaut,
+    edition: ed, precedent: prev, arret: today, ref, postes, dettes, tresorerie, tresorerieDetail: detail, cotisations, defaut,
   };
 }
 
@@ -661,6 +684,8 @@ function simulateurValide(etat) {
       presence: h.presence === undefined ? 100 : Math.min(100, Math.max(0, num(h.presence))),
       prix: num(h.prix), bar: num(h.bar), coutBar: num(h.coutBar), resto: num(h.resto), coutResto: num(h.coutResto),
       reprises27: num(h.reprises27), reserve: num(h.reserve),
+      membres: h.membres === undefined ? undefined : Math.max(0, Math.round(num(h.membres))),
+      cotisation: h.cotisation === undefined ? undefined : Math.max(0, num(h.cotisation)),
     },
     postes: cles(etat.postes, num),
     extras: {

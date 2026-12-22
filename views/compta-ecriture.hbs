@@ -41,6 +41,11 @@
         <dt>Date de la pièce</dt><dd>{{e.pieceFmt}}</dd>
         <dt>{{#if e.estRecette}}Encaissée{{else}}Payée{{/if}}</dt><dd>{{#if e.regle}}le {{e.reglementFmt}} sur {{e.compte_nom}}{{else}}Non{{#if e.echeanceFmt}} · échéance {{e.echeanceFmt}}{{/if}}{{/if}}</dd>
         {{#if e.edition_nom}}<dt>Édition</dt><dd>{{e.edition_nom}}</dd>{{/if}}
+        {{#if (eq e.poste_code "R-COTI")}}<dt>Cotisation pour</dt><dd>
+          {{#if e.modifiable}}<form id="cpPeriodeForm" class="cp-row-form" novalidate>
+            <input class="admin-input" id="cpPeriode" name="periode" type="text" maxlength="20" value="{{e.periode_cotisation}}" placeholder="2026-27" aria-label="Période de la cotisation" style="max-width:120px">
+            <button type="submit" class="btn btn-sm btn-secondary" id="cpPeriodeSave">Changer la période</button>
+          </form>{{else}}{{#if e.periode_cotisation}}{{e.periode_cotisation}}{{else}}—{{/if}}{{/if}}</dd>{{/if}}
         {{/if}}
         {{#if e.reference}}<dt>Référence</dt><dd>{{e.reference}}</dd>{{/if}}
         {{#if e.etiquette}}<dt>Étiquette</dt><dd>{{e.etiquette}}</dd>{{/if}}

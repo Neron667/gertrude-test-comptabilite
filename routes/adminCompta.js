@@ -482,7 +482,7 @@ router.get('/ecritures/:id(\\d+)', isFinance, async (req, res, next) => {
     const LABELS = {
       sens: 'Type', poste_id: 'Poste', compte_id: 'Compte', compte_dest_id: 'Vers le compte', montant: 'Montant', libelle: 'Libellé', tiers: 'Tiers',
       date_piece: 'Date de la pièce', date_reglement: 'Réglée le', date_echeance: 'Échéance', reference: 'Référence', etiquette: 'Étiquette',
-      edition_id: 'Édition', note: 'Note', justificatif_nom: 'Justificatif', annulee: 'Annulée', motif_annulation: 'Motif d\'annulation',
+      edition_id: 'Édition', note: 'Note', justificatif_nom: 'Justificatif', annulee: 'Annulée', motif_annulation: 'Motif d\'annulation', periode_cotisation: 'Cotisation pour',
     };
     const show = (key, value) => {
       if (value === null || value === undefined || value === '') return '—';
@@ -603,6 +603,31 @@ router.post('/ecritures/:id(\\d+)', isFinance, uploadJustificatif, async (req, r
     await client.query('ROLLBACK').catch(() => {});
     if (stored) removeFile(stored);
     userError(res, err, 'Modification écriture');
+  } finally {
+    client.release();
+  }
+});
+
+// Période d'une cotisation (ex. une cotisation payée en retard, rattachée à la mauvaise année)
+router.post('/ecritures/:id(\\d+)/periode', isFinance, async (req, res) => {
+  const client = await db.connect();
+  try {
+    await client.query('BEGIN');
+    const before = await loadWritable(client, req.params.id, req.body.version);
+    const periode = C.text(req.body.periode, 20);
+    if (!periode || !/^\d{4}-\d{2}$/.test(periode)) throw new Error('Période attendue sous la forme 2026-27.');
+    const { rows } = await client.query(
+      `UPDATE compta_ecritures SET periode_cotisation = $2::varchar, libelle = CASE WHEN libelle ~ '^Cotisation [0-9]{4}-[0-9]{2}' THEN regexp_replace(libelle, '^Cotisation [0-9]{4}-[0-9]{2}', 'Cotisation ' || $2::varchar) ELSE libelle END,
+              version = version + 1, modifie_par_nom = $3, updated_at = now() WHERE id = $1 RETURNING *`,
+      [before.id, periode, displayName(req.user)]
+    );
+    await insertHistorique(client, before.id, 'modification', displayName(req.user), C.snapshot(before), C.snapshot(rows[0]));
+    await client.query('COMMIT');
+    audit(req, 'compta_ecriture_modif', `Écriture #${before.id} : cotisation pour ${periode}`);
+    flash(res, 'updated');
+  } catch (err) {
+    await client.query('ROLLBACK').catch(() => {});
+    userError(res, err, 'Période de cotisation');
   } finally {
     client.release();
   }
@@ -781,6 +806,8 @@ router.get('/edition', isFinance, async (req, res, next) => {
       creancesComptaFmt: C.euro(r.recettes.a_regler),
       dettesComptaFmt: C.euro(r.depenses.a_regler),
       sponsoringComptaFmt: C.euro(sponsoringCompta),
+      retroFmt: posteTotal('D-RETR') ? C.euro(posteTotal('D-RETR')) : null,
+      sponsoringNetFmt: C.euro(C.round(sponsoringCompta - posteTotal('D-RETR'))),
       ecartSponsoring: modules.sponsors.paye !== sponsoringCompta ? C.euro(C.round(modules.sponsors.paye - sponsoringCompta)) : null,
       billetterieComptaFmt: C.euro(billetterieCompta),
       versions: versionsList.map(v => ({ ...v, selected: version && v.id === version.id, recettesFmt: C.euro(v.recettes), depensesFmt: C.euro(v.depenses),
@@ -998,7 +1025,7 @@ router.get('/simulateur', isFinance, async (req, res, next) => {
         annee: edition.annee,
         precedent: base2.precedent ? { id: base2.precedent.id, nom: base2.precedent.nom, annee: base2.precedent.annee } : null,
         ref: base2.ref, postes: base2.postes, dettes: base2.dettes,
-        tresorerie: base2.tresorerie, tresorerieDetail: base2.tresorerieDetail,
+        tresorerie: base2.tresorerie, tresorerieDetail: base2.tresorerieDetail, cotisations: base2.cotisations,
         etat: etat || base2.defaut, defaut: base2.defaut, enregistre: !!etat,
       },
     });

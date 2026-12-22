@@ -39,6 +39,8 @@
         <label class="sim-row"><span>Achats des boissons (% des ventes, invendus repris déduits)<span class="sim-h" id="hCout"></span></span><input class="admin-input sim-in" type="text" inputmode="decimal" data-k="coutBar"></label>
         <label class="sim-row"><span>Nourriture vendue (€ par personne présente)<span class="sim-h" id="hResto"></span></span><input class="admin-input sim-in" type="text" inputmode="decimal" data-k="resto"></label>
         <label class="sim-row"><span>Achats de la nourriture (% des ventes)<span class="sim-h" id="hCoutResto"></span></span><input class="admin-input sim-in" type="text" inputmode="decimal" data-k="coutResto"></label>
+        <label class="sim-row"><span>Membres cotisants<span class="sim-h" id="hMembres"></span></span><input class="admin-input sim-in" type="text" inputmode="decimal" data-k="membres"></label>
+        <label class="sim-row"><span>Cotisation par membre (€)<span class="sim-h" id="hCoti"></span></span><input class="admin-input sim-in" type="text" inputmode="decimal" data-k="cotisation"></label>
         <p class="page-sub fin-note" id="margeNote"></p>
         <p><button type="button" class="btn btn-sm btn-secondary" id="simRatios">Reprendre les moyennes de {{anneePrec}}</button></p>
       </section>
@@ -66,6 +68,7 @@
             <tr><td>Nourriture <span class="text-muted">(présents × ventes)</span></td><td class="cp-num" id="ref_resto"></td><td class="cp-num" id="rResto"></td></tr>
             <tr><td>Reprise de boissons invendues <span class="text-muted">(déjà déduite du % d'achats)</span></td><td class="cp-num" id="ref_reprises"></td><td class="cp-num"><input class="admin-input sim-in" type="text" inputmode="decimal" data-k="reprises27" aria-label="Reprise des invendus {{edition.annee}}"></td></tr>
           </tbody>
+          <tbody><tr><td>Cotisations des membres <span class="text-muted">(membres × cotisation)</span></td><td class="cp-num" id="ref_coti"></td><td class="cp-num" id="rCoti"></td></tr></tbody>
           <tbody id="recettesFixes"></tbody>
           <tbody><tr class="fin-total"><td>Total des recettes</td><td class="cp-num" id="rTot26"></td><td class="cp-num" id="rTot"></td></tr></tbody>
         </table>

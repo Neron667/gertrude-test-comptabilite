@@ -59,9 +59,10 @@
     const h = H.hyp, payants = Math.max(0, p), personnes = payants * (h.presence ?? 100) / 100 + h.invites;
     const rBill = payants * h.prix, rBar = personnes * h.bar, dBar = rBar * h.coutBar / 100;
     const rResto = personnes * h.resto, dResto = rResto * h.coutResto / 100;
-    const rFix = fixes('recette') + h.reprises27, dFix = fixes('depense');
+    const rCoti = (h.membres ?? 0) * (h.cotisation ?? 0);
+    const rFix = fixes('recette') + h.reprises27 + rCoti, dFix = fixes('depense');
     const R = rBill + rBar + rResto + rFix, Dp = dBar + dResto + dFix;
-    return { rBill, rBar, dBar, rResto, dResto, rFix, dFix, R, D: Dp, res: R - Dp };
+    return { rBill, rBar, dBar, rResto, dResto, rCoti, rFix, dFix, R, D: Dp, res: R - Dp };
   }
   const totalDettes = () => D.dettes.filter(detteOn).reduce((t, d) => t + d.v, 0) + H.dettesExtra.filter(d => d.on).reduce((t, d) => t + d.v, 0);
   const objectif = () => Math.max(0, totalDettes() - Math.max(0, D.tresorerie - H.hyp.reserve));
@@ -127,7 +128,12 @@
   function render() {
     const h = H.hyp, c = compute(h.payants), obj = objectif(), n26 = REF.payants || 0;
     ['bill', 'bar', 'resto', 'reprises', 'achats', 'achatsResto'].forEach(k => { $(`ref_${k}`).textContent = eur(REF[k]); });
-    $('rTot26').textContent = eur(REF.bill + REF.bar + REF.resto + REF.reprises + lignesPostes('recette').reduce((t, p) => t + p.ref, 0));
+    const CO = D.cotisations || { montant: 0, membres: 0, recu: 0, periode: '' };
+    $('ref_coti').textContent = eur(CO.recu);
+    $('rCoti').textContent = eur(c.rCoti);
+    $('hMembres').textContent = `Aujourd'hui : ${CO.membres} membres actifs`;
+    $('hCoti').textContent = `Actuelle : ${eur(CO.montant)}${CO.periode ? ` · ${CO.periode} : ${eur(CO.recu)} reçus` : ''}${(h.cotisation ?? 0) !== CO.montant ? ` · hausse envisagée : ${(h.cotisation ?? 0) > CO.montant ? '+' : ''}${eur((h.cotisation ?? 0) - CO.montant)}` : ''}`;
+    $('rTot26').textContent = eur(REF.bill + REF.bar + REF.resto + REF.reprises + CO.recu + lignesPostes('recette').reduce((t, p) => t + p.ref, 0));
     $('dTot26').textContent = eur(REF.achats + REF.achatsResto + lignesPostes('depense').reduce((t, p) => t + p.ref, 0));
     const p26 = REF.presents || 0;
     $('hPay').textContent = `${PREV} : ${n26} billets payés (fréquentation encodée)`;
@@ -202,7 +208,7 @@
   document.querySelectorAll('#cpSim [data-k]').forEach(el => el.addEventListener('input', () => {
     const k = el.dataset.k;
     H.hyp[k] = parse(el.value);
-    if (k === 'payants' || k === 'invites') H.hyp[k] = Math.max(0, Math.round(H.hyp[k]));
+    if (k === 'payants' || k === 'invites' || k === 'membres') H.hyp[k] = Math.max(0, Math.round(H.hyp[k]));
     if (k === 'presence') H.hyp[k] = Math.min(100, Math.max(0, H.hyp[k]));
     if (k === 'payants') $('slPayants').value = H.hyp.payants;
     save(); render();

@@ -477,4 +477,30 @@ async function propositionsHorsExtrait(db, compteId) {
   return out;
 }
 
-module.exports = { horsExtrait, liberer, propositionsHorsExtrait, parseCsv, parseMontant, parseDate, readExtrait, importer, suggestions, rapprocher, defaire, rapprochementAuto, etat, ressemblance };
+// Contrôle du solde : sur la période couverte par les extraits importés, ce que le journal fait entrer et
+// sortir du compte doit égaler la somme des mouvements de la banque. Un écart vient d'écritures sans
+// mouvement, de mouvements encore à traiter ou ignorés à tort.
+async function controleSolde(db, compteId) {
+  const p = (await db.query(
+    `SELECT to_char(MIN(date_operation), 'YYYY-MM-DD') AS debut, to_char(MAX(date_operation), 'YYYY-MM-DD') AS fin,
+            COALESCE(SUM(montant), 0)::float AS banque,
+            COUNT(*) FILTER (WHERE statut = 'a_traiter')::int AS n_traiter, COALESCE(SUM(montant) FILTER (WHERE statut = 'a_traiter'), 0)::float AS traiter,
+            COUNT(*) FILTER (WHERE statut = 'ignore' AND montant <> 0)::int AS n_ignores, COALESCE(SUM(montant) FILTER (WHERE statut = 'ignore'), 0)::float AS ignores
+       FROM compta_banque_lignes WHERE compte_id = $1`, [compteId])).rows[0];
+  if (!p.debut) return null;
+  const j = (await db.query(
+    `SELECT COALESCE(SUM(CASE WHEN e.sens = 'recette' THEN e.montant WHEN e.sens = 'depense' THEN -e.montant
+                              WHEN e.compte_dest_id = $1 THEN e.montant ELSE -e.montant END), 0)::float AS net
+       FROM compta_ecritures e
+      WHERE NOT e.annulee AND e.date_reglement BETWEEN $2 AND $3 AND (e.compte_id = $1 OR e.compte_dest_id = $1)
+        AND NOT (e.sens = 'virement' AND e.compte_id = $1 AND e.compte_dest_id = $1)`, [compteId, p.debut, p.fin])).rows[0].net;
+  const absentes = (await horsExtrait(db, compteId)).filter(e => !e.apres);
+  const r = v => Math.round(v * 100) / 100;
+  return {
+    debut: p.debut, fin: p.fin, banque: r(p.banque), journal: r(j), ecart: r(j - p.banque),
+    aTraiter: { n: p.n_traiter, total: r(p.traiter) }, ignores: { n: p.n_ignores, total: r(p.ignores) },
+    absentes: { n: absentes.length, total: r(absentes.reduce((t, e) => t + e.effet, 0)) },
+  };
+}
+
+module.exports = { horsExtrait, liberer, propositionsHorsExtrait, controleSolde, parseCsv, parseMontant, parseDate, readExtrait, importer, suggestions, rapprocher, defaire, rapprochementAuto, etat, ressemblance };

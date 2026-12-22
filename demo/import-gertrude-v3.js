@@ -369,4 +369,57 @@ async function importGertrudeV7(db) {
   return journal;
 }
 
-module.exports = { importGertrudeV3, importGertrudeV4, importGertrudeV5, importGertrudeV6, importGertrudeV7 };
+// 23/12/2026 : la cotisation de Tanguy Kamp (12 €, 03/12/2026) portait « 2025-2026 » ; il est en ordre pour 2026-27
+async function importGertrudeV8(db) {
+  const MARK = 'demo_import_gertrude_v8';
+  const done = await db.query('SELECT 1 FROM settings WHERE key = $1', [MARK]).catch(() => ({ rows: [] }));
+  if (done.rows.length) return null;
+  const journal = [];
+  const { rows } = await db.query(`SELECT * FROM compta_ecritures WHERE NOT annulee AND tiers = 'Tanguy Kamp' AND periode_cotisation = '2025-26'`);
+  const C = require('../utils/compta');
+  for (const e of rows) {
+    const { rows: r2 } = await db.query(
+      `UPDATE compta_ecritures SET periode_cotisation = '2026-27', libelle = 'Cotisation 2026-27', version = version + 1, modifie_par_nom = 'Corrections du 23/12/2026', updated_at = now()
+        WHERE id = $1 RETURNING *`, [e.id]);
+    await db.query('INSERT INTO compta_historique (ecriture_id, action, auteur_nom, avant, apres) VALUES ($1, $2, $3, $4, $5)',
+      [e.id, 'modification', 'Corrections du 23/12/2026', JSON.stringify(C.snapshot(e)), JSON.stringify(C.snapshot(r2[0]))]);
+    journal.push('Cotisation de Tanguy Kamp (12 €) : comptée pour 2026-27');
+  }
+  await db.query('INSERT INTO settings (key, value) VALUES ($1, $2)', [MARK, new Date().toISOString()]);
+  return journal;
+}
+
+// 23/12/2026 : sponsoring 2027 simulé net du cashback (2 600 € comme en 2026, et non 3 300 € bruts) ;
+// contrôle du compte de Bernard (1 190,29 € indiqués par lui) et de la trésorerie, détaillé dans les journaux
+async function importGertrudeV9(db, G) {
+  const MARK = 'demo_import_gertrude_v9';
+  const done = await db.query('SELECT 1 FROM settings WHERE key = $1', [MARK]).catch(() => ({ rows: [] }));
+  if (done.rows.length) return null;
+  const C = require('../utils/compta');
+  const B = require('../utils/comptaBanque');
+  const journal = [];
+  const ed = Object.fromEntries((await db.query('SELECT id, annee FROM editions')).rows.map(r => [r.annee, r.id]));
+  if (ed[2027]) {
+    const cle = `simulateur_${ed[2027]}`;
+    const row = (await db.query('SELECT valeur FROM compta_parametres WHERE cle = $1', [cle])).rows[0];
+    let etat = null;
+    try { etat = row ? JSON.parse(row.valeur) : null; } catch { etat = null; }
+    if (etat && etat.v === 2 && etat.postes && etat.postes['R-SPON'] === 3300) {
+      etat.postes['R-SPON'] = 2600;
+      delete etat.postes['D-RETR'];
+      await db.query('UPDATE compta_parametres SET valeur = $2 WHERE cle = $1', [cle, JSON.stringify(etat)]);
+      journal.push('Simulation 2027 : sponsoring net 2 600 € (3 300 € reçus en 2026 − 700 € de cashback à Wonka)');
+    }
+  }
+  const bernard = (await G.membres(db, null)).find(m => m.nom === 'Bernard Kamp');
+  if (bernard) journal.push(`Compte de Bernard : l'ASBL lui doit ${C.euro(bernard.du)} (il a indiqué 1 190,29 €)${Math.abs(bernard.du - 1190.29) > 0.004 ? ' — ÉCART à vérifier sur la page Membres' : ''}`);
+  const ING = (await db.query("SELECT id FROM compta_comptes WHERE nom = 'Compte courant ING'")).rows[0];
+  if (ING) {
+    const k = await B.controleSolde(db, ING.id);
+    if (k) journal.push(`Trésorerie ING : la banque a bougé de ${C.euro(k.banque)}, le journal de ${C.euro(k.journal)} (écart ${C.euro(k.ecart)})`);
+  }
+  await db.query('INSERT INTO settings (key, value) VALUES ($1, $2)', [MARK, new Date().toISOString()]);
+  return journal;
+}
+
+module.exports = { importGertrudeV3, importGertrudeV4, importGertrudeV5, importGertrudeV6, importGertrudeV7, importGertrudeV8, importGertrudeV9 };

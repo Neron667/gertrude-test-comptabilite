@@ -53,6 +53,11 @@
         <div class="admin-field"><label class="admin-label" for="cpSoldeMontant">Solde (€)</label><input class="admin-input" id="cpSoldeMontant" name="montant" type="text" inputmode="decimal" value="{{soldeBanque.montant}}"></div>
         <button type="submit" class="btn btn-secondary" id="cpSoldeSave">Comparer</button>
       </form>
+      {{#if controle}}
+      <div class="{{#if controle.ecart}}dp-notice cp-alert{{else}}page-sub fin-note{{/if}}">
+        <strong>Contrôle avec les extraits importés ({{controle.debutFmt}} → {{controle.finFmt}})</strong> : la banque a bougé de {{controle.banqueFmt}}, le journal de {{controle.journalFmt}}{{#if controle.ecart}}, soit un écart de <strong>{{controle.ecartFmt}}</strong>. Causes possibles : {{#if controle.absentes.n}}{{controle.absentes.n}} écriture(s) sans mouvement ({{controle.absentesFmt}}, liste ci-dessous) ; {{/if}}{{#if controle.aTraiter.n}}{{controle.aTraiter.n}} mouvement(s) à traiter ({{controle.aTraiterFmt}}) ; {{/if}}{{#if controle.ignores.n}}{{controle.ignores.n}} mouvement(s) ignoré(s) non nuls ({{controle.ignoresFmt}}) ; {{/if}}ou une écriture rapprochée du mauvais mouvement.{{else}} : ils concordent.{{/if}}
+      </div>
+      {{/if}}
       <p class="page-sub fin-note">{{etat.a_traiter}} mouvement{{#if (gt etat.a_traiter 1)}}s{{/if}} à traiter · {{etat.rapproche}} rapproché{{#if (gt etat.rapproche 1)}}s{{/if}} · {{etat.ignore}} ignoré{{#if (gt etat.ignore 1)}}s{{/if}}. Un écart nul signifie que le journal et la banque concordent.</p>
     </section>
   </div>

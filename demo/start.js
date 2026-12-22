@@ -78,7 +78,7 @@ async function importDonnees() {
       console.log('🧪 Démo : comptes 2026-2027 reconstruits depuis l\'extrait ING (solde 1 124,32 €)');
     }
     // Corrections du 22/12/2026 (une fois)
-    const { importGertrudeV3, importGertrudeV4, importGertrudeV5, importGertrudeV6, importGertrudeV7 } = require('./import-gertrude-v3');
+    const { importGertrudeV3, importGertrudeV4, importGertrudeV5, importGertrudeV6, importGertrudeV7, importGertrudeV8, importGertrudeV9 } = require('./import-gertrude-v3');
     const journal = process.env.DEMO_CORRECTIONS === 'false' ? null : await importGertrudeV3(pool, require(path.join(root, 'utils/comptaGestion')));
     if (journal) {
       console.log('🧪 Démo : corrections du 22/12/2026 appliquées');
@@ -103,6 +103,16 @@ async function importDonnees() {
     if (journal7 && journal7.length) {
       console.log('🧪 Démo : rapprochement bancaire');
       for (const ligne of journal7) console.log(`   · ${ligne}`);
+    }
+    const journal8 = process.env.DEMO_CORRECTIONS === 'false' ? null : await importGertrudeV8(pool);
+    if (journal8 && journal8.length) {
+      console.log('🧪 Démo : cotisations');
+      for (const ligne of journal8) console.log(`   · ${ligne}`);
+    }
+    const journal9 = process.env.DEMO_CORRECTIONS === 'false' ? null : await importGertrudeV9(pool, require(path.join(root, 'utils/comptaGestion')));
+    if (journal9 && journal9.length) {
+      console.log('🧪 Démo : sponsoring, compte de Bernard et trésorerie');
+      for (const ligne of journal9) console.log(`   · ${ligne}`);
     }
     // Hypothèses du budget 2027 : posées si aucune simulation au format lié au journal n'existe encore
     const ed2027 = (await pool.query('SELECT id FROM editions WHERE annee = 2027 ORDER BY id LIMIT 1')).rows[0];
