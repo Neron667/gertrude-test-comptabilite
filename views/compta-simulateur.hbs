@@ -23,19 +23,21 @@
       <div class="kpi kpi--main"><span class="kpi-label">Résultat prévu</span><span class="kpi-value" id="kResultat"></span><span class="kpi-note" id="kResultatN"></span></div>
       <div class="kpi"><span class="kpi-label">Dette à rattraper</span><span class="kpi-value" id="kObjectif"></span><span class="kpi-note">Résultat à atteindre</span></div>
       <div class="kpi"><span class="kpi-label">Écart à l'objectif</span><span class="kpi-value" id="kEcart"></span><span class="kpi-note" id="kEcartN"></span></div>
-      <div class="kpi"><span class="kpi-label">Payants nécessaires</span><span class="kpi-value" id="kSeuil"></span><span class="kpi-note" id="kSeuilN"></span></div>
+      <div class="kpi"><span class="kpi-label">Billets payés nécessaires</span><span class="kpi-value" id="kSeuil"></span><span class="kpi-note" id="kSeuilN"></span></div>
     </div>
 
     <div class="cp-columns">
       <section class="cp-card">
         <h2 class="section-subtitle">Affluence et prix en {{edition.annee}}</h2>
-        <label class="sim-row"><span>Entrées payantes<span class="sim-h" id="hPay"></span></span><input class="admin-input sim-in" type="text" inputmode="decimal" data-k="payants"></label>
-        <input type="range" class="sim-slider" min="50" max="600" step="5" id="slPayants" aria-label="Entrées payantes">
-        <label class="sim-row"><span>Invités et bénévoles qui consomment<span class="sim-h">Pas d'entrée payée, mais du bar</span></span><input class="admin-input sim-in" type="text" inputmode="decimal" data-k="invites"></label>
+        <label class="sim-row"><span>Billets payés<span class="sim-h" id="hPay"></span></span><input class="admin-input sim-in" type="text" inputmode="decimal" data-k="payants"></label>
+        <input type="range" class="sim-slider" min="50" max="600" step="5" id="slPayants" aria-label="Billets payés">
+        <label class="sim-row"><span>Taux de présence (% des billets payés utilisés)<span class="sim-h" id="hPresence"></span></span><input class="admin-input sim-in" type="text" inputmode="decimal" data-k="presence"></label>
+        <label class="sim-row"><span>Invités et bénévoles qui consomment<span class="sim-h" id="hInvites">Pas d'entrée payée, mais du bar</span></span><input class="admin-input sim-in" type="text" inputmode="decimal" data-k="invites"></label>
+        <p class="page-sub fin-note" id="presentsNote"></p>
         <label class="sim-row"><span>Prix moyen d'entrée (€ par payant)<span class="sim-h" id="hPrix"></span></span><input class="admin-input sim-in" type="text" inputmode="decimal" data-k="prix"></label>
-        <label class="sim-row"><span>Boissons vendues (€ par personne)<span class="sim-h" id="hBar"></span></span><input class="admin-input sim-in" type="text" inputmode="decimal" data-k="bar"></label>
+        <label class="sim-row"><span>Boissons vendues (€ par personne présente)<span class="sim-h" id="hBar"></span></span><input class="admin-input sim-in" type="text" inputmode="decimal" data-k="bar"></label>
         <label class="sim-row"><span>Achats des boissons (% des ventes, invendus repris déduits)<span class="sim-h" id="hCout"></span></span><input class="admin-input sim-in" type="text" inputmode="decimal" data-k="coutBar"></label>
-        <label class="sim-row"><span>Nourriture vendue (€ par personne)<span class="sim-h" id="hResto"></span></span><input class="admin-input sim-in" type="text" inputmode="decimal" data-k="resto"></label>
+        <label class="sim-row"><span>Nourriture vendue (€ par personne présente)<span class="sim-h" id="hResto"></span></span><input class="admin-input sim-in" type="text" inputmode="decimal" data-k="resto"></label>
         <label class="sim-row"><span>Achats de la nourriture (% des ventes)<span class="sim-h" id="hCoutResto"></span></span><input class="admin-input sim-in" type="text" inputmode="decimal" data-k="coutResto"></label>
         <p class="page-sub fin-note" id="margeNote"></p>
         <p><button type="button" class="btn btn-sm btn-secondary" id="simRatios">Reprendre les moyennes de {{anneePrec}}</button></p>
@@ -60,8 +62,8 @@
         <table class="admin-table fin-table sim-table"><thead><tr><th scope="col">Poste</th><th scope="col" class="cp-num">{{anneePrec}} (journal)</th><th scope="col" class="cp-num">{{edition.annee}}</th></tr></thead>
           <tbody>
             <tr><td>Billetterie <span class="text-muted">(payants × prix)</span></td><td class="cp-num" id="ref_bill"></td><td class="cp-num" id="rBill"></td></tr>
-            <tr><td>Bar, boissons <span class="text-muted">(personnes × ventes)</span></td><td class="cp-num" id="ref_bar"></td><td class="cp-num" id="rBar"></td></tr>
-            <tr><td>Nourriture <span class="text-muted">(personnes × ventes)</span></td><td class="cp-num" id="ref_resto"></td><td class="cp-num" id="rResto"></td></tr>
+            <tr><td>Bar, boissons <span class="text-muted">(présents × ventes)</span></td><td class="cp-num" id="ref_bar"></td><td class="cp-num" id="rBar"></td></tr>
+            <tr><td>Nourriture <span class="text-muted">(présents × ventes)</span></td><td class="cp-num" id="ref_resto"></td><td class="cp-num" id="rResto"></td></tr>
             <tr><td>Reprise de boissons invendues <span class="text-muted">(déjà déduite du % d'achats)</span></td><td class="cp-num" id="ref_reprises"></td><td class="cp-num"><input class="admin-input sim-in" type="text" inputmode="decimal" data-k="reprises27" aria-label="Reprise des invendus {{edition.annee}}"></td></tr>
           </tbody>
           <tbody id="recettesFixes"></tbody>
@@ -98,8 +100,8 @@
 
     <section class="cp-card">
       <h2 class="section-subtitle">Selon l'affluence</h2>
-      <table class="admin-table fin-table sim-table"><thead><tr><th scope="col">Entrées payantes</th><th scope="col" class="cp-num">Recettes</th><th scope="col" class="cp-num">Dépenses</th><th scope="col" class="cp-num">Résultat</th><th scope="col" class="cp-num">Après dette</th></tr></thead><tbody id="scen"></tbody></table>
-      <p class="page-sub fin-note">Seules la billetterie, les boissons, la nourriture et leurs achats suivent le nombre de personnes.</p>
+      <table class="admin-table fin-table sim-table"><thead><tr><th scope="col">Billets payés</th><th scope="col" class="cp-num">Recettes</th><th scope="col" class="cp-num">Dépenses</th><th scope="col" class="cp-num">Résultat</th><th scope="col" class="cp-num">Après dette</th></tr></thead><tbody id="scen"></tbody></table>
+      <p class="page-sub fin-note">La billetterie suit les billets payés ; les boissons, la nourriture et leurs achats suivent les personnes présentes (billets payés × taux de présence + invités).</p>
     </section>
   </div>
   <script type="application/json" id="cpSimData">{{{safeJson simData}}}</script>

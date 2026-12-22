@@ -45,7 +45,8 @@ async function ensureAdmin() {
     const ready = await withClient(c => c.query(
       `SELECT to_regclass('compta_echeances') IS NOT NULL AND to_regclass('settings') IS NOT NULL
               AND EXISTS (SELECT 1 FROM information_schema.columns WHERE table_name = 'compta_budget_lignes' AND column_name = 'par_personne')
-              AND EXISTS (SELECT 1 FROM compta_postes WHERE code = 'D-SINI') AS compta,
+              AND EXISTS (SELECT 1 FROM compta_postes WHERE code = 'D-RETR')
+              AND EXISTS (SELECT 1 FROM pg_constraint WHERE conname = 'compta_frequentation_canal_check' AND pg_get_constraintdef(oid) LIKE '%absents%') AS compta,
               EXISTS (SELECT 1 FROM information_schema.columns WHERE table_name = 'users' AND column_name = 'email_verified') AS verified`
     )).then(r => r.rows[0]).catch(() => ({}));
     if (ready.compta && ready.verified) break;
@@ -77,11 +78,31 @@ async function importDonnees() {
       console.log('🧪 Démo : comptes 2026-2027 reconstruits depuis l\'extrait ING (solde 1 124,32 €)');
     }
     // Corrections du 22/12/2026 (une fois)
-    const { importGertrudeV3 } = require('./import-gertrude-v3');
+    const { importGertrudeV3, importGertrudeV4, importGertrudeV5, importGertrudeV6, importGertrudeV7 } = require('./import-gertrude-v3');
     const journal = process.env.DEMO_CORRECTIONS === 'false' ? null : await importGertrudeV3(pool, require(path.join(root, 'utils/comptaGestion')));
     if (journal) {
       console.log('🧪 Démo : corrections du 22/12/2026 appliquées');
       for (const ligne of journal) console.log(`   · ${ligne}`);
+    }
+    const journal4 = process.env.DEMO_CORRECTIONS === 'false' ? null : await importGertrudeV4(pool);
+    if (journal4 && journal4.length) {
+      console.log('🧪 Démo : billets payés et personnes présentes');
+      for (const ligne of journal4) console.log(`   · ${ligne}`);
+    }
+    const journal5 = process.env.DEMO_CORRECTIONS === 'false' ? null : await importGertrudeV5(pool, require(path.join(root, 'utils/comptaGestion')));
+    if (journal5 && journal5.length) {
+      console.log('🧪 Démo : corrections du 23/12/2026');
+      for (const ligne of journal5) console.log(`   · ${ligne}`);
+    }
+    const journal6 = process.env.DEMO_CORRECTIONS === 'false' ? null : await importGertrudeV6(pool);
+    if (journal6 && journal6.length) {
+      console.log('🧪 Démo : entrées en liquide et sponsors');
+      for (const ligne of journal6) console.log(`   · ${ligne}`);
+    }
+    const journal7 = process.env.DEMO_CORRECTIONS === 'false' ? null : await importGertrudeV7(pool);
+    if (journal7 && journal7.length) {
+      console.log('🧪 Démo : rapprochement bancaire');
+      for (const ligne of journal7) console.log(`   · ${ligne}`);
     }
     // Hypothèses du budget 2027 : posées si aucune simulation au format lié au journal n'existe encore
     const ed2027 = (await pool.query('SELECT id FROM editions WHERE annee = 2027 ORDER BY id LIMIT 1')).rows[0];

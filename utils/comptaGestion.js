@@ -277,6 +277,7 @@ async function cloturerCaisse(db, caisseId, { auteur }) {
 const CANAUX = {
   en_ligne: 'Billets en ligne', terminal: 'Entrées payées par carte (terminal)', especes: 'Entrées payées en espèces',
   virement: 'Entrées payées par virement', invitations: 'Invitations', autre: 'Autres',
+  absents: 'Billets payés mais non utilisés (absents)',
 };
 
 async function frequentation(db, editionId) {
@@ -284,20 +285,26 @@ async function frequentation(db, editionId) {
     db.query('SELECT canal, nombre FROM compta_frequentation WHERE edition_id = $1', [editionId]),
     db.query(
       `SELECT COUNT(*) FILTER (WHERE be.stripe_session_id IS NOT NULL AND be.stripe_session_id NOT LIKE 'free\\_%' AND be.rembourse_at IS NULL)::int AS payants,
-              COUNT(*) FILTER (WHERE (be.stripe_session_id IS NULL OR be.stripe_session_id LIKE 'free\\_%') AND be.rembourse_at IS NULL)::int AS offerts
+              COUNT(*) FILTER (WHERE (be.stripe_session_id IS NULL OR be.stripe_session_id LIKE 'free\\_%') AND be.rembourse_at IS NULL)::int AS offerts,
+              COUNT(*) FILTER (WHERE be.stripe_session_id IS NOT NULL AND be.stripe_session_id NOT LIKE 'free\\_%' AND be.rembourse_at IS NULL AND NOT COALESCE(be.utilise, false))::int AS absents
          FROM billets_emis be JOIN billets b ON b.id = be.billet_id WHERE b.edition_id = $1`, [editionId]
-    ).catch(() => ({ rows: [{ payants: 0, offerts: 0 }] })),
+    ).catch(() => ({ rows: [{ payants: 0, offerts: 0, absents: 0 }] })),
   ]);
   const saisis = Object.fromEntries(saisie.rows.map(r => [r.canal, r.nombre]));
-  const auto = { en_ligne: site.rows[0].payants, invitations: site.rows[0].offerts };
+  // Billets du site : payés, offerts, et payés mais jamais scannés à l'entrée (absents)
+  const auto = { en_ligne: site.rows[0].payants, invitations: site.rows[0].offerts, absents: site.rows[0].absents || 0 };
   const lignes = Object.entries(CANAUX).map(([canal, label]) => {
     const manuel = saisis[canal];
     const valeur = manuel !== undefined ? manuel : auto[canal] || 0;
     return { canal, label, nombre: valeur, auto: manuel === undefined && auto[canal] !== undefined, siteNombre: auto[canal] };
   });
-  const total = lignes.reduce((t, l) => t + l.nombre, 0);
-  const payants = lignes.filter(l => l.canal !== 'invitations').reduce((t, l) => t + l.nombre, 0);
-  return { lignes, total, payants };
+  // Payants : tous les billets payés (la billetterie) ; présents : ceux qui sont venus, invités compris
+  // (le bar, la nourriture, les coûts par personne). « total » = les présents.
+  const n = canal => (lignes.find(l => l.canal === canal) || { nombre: 0 }).nombre;
+  const payants = lignes.filter(l => !['invitations', 'absents'].includes(l.canal)).reduce((t, l) => t + l.nombre, 0);
+  const absents = Math.min(n('absents'), payants);
+  const presents = payants - absents + n('invitations');
+  return { lignes, total: presents, presents, payants, absents, invitations: n('invitations') };
 }
 
 // ── Subsides ──
@@ -549,7 +556,9 @@ async function alertes(db) {
     add('danger', `Absentes de l'extrait : ${b.nom}`, `${b.n} écriture${b.n > 1 ? 's' : ''} réglée${b.n > 1 ? 's' : ''} sur ce compte sans mouvement bancaire : le solde comptable s'écarte de la banque.`, '/admin/comptabilite/banque');
   }
   // Dépenses payées sans justificatif
-  const sj = (await q(`SELECT COUNT(*)::int AS n FROM compta_ecritures e WHERE NOT e.annulee AND e.sens = 'depense' AND e.date_reglement IS NOT NULL AND e.justificatif_fichier IS NULL AND e.source <> 'import'`))[0];
+  // Même compte que les contrôles de la vue d'ensemble : l'exercice en cours, toutes origines
+  const sj = courant ? (await q(`SELECT COUNT(*)::int AS n FROM compta_ecritures e WHERE NOT e.annulee AND e.sens = 'depense' AND e.date_reglement IS NOT NULL
+                                    AND e.justificatif_fichier IS NULL AND (e.date_piece BETWEEN $1 AND $2 OR e.date_reglement BETWEEN $1 AND $2)`, [courant.debut, courant.fin]))[0] : null;
   if (sj && sj.n) add('attention', 'Justificatifs manquants', `${sj.n} dépense${sj.n > 1 ? 's' : ''} payée${sj.n > 1 ? 's' : ''} sans pièce justificative.`, '/admin/comptabilite/journal?filtre=sans_justificatif');
   // Dettes envers des membres
   for (const m of (await membres(db, null)).filter(x => x.du > 0.005)) {
@@ -572,9 +581,9 @@ async function simulateurBase(db, editionId) {
   if (!ed) throw new Error('Édition introuvable.');
   const prev = (await db.query('SELECT id, nom, annee FROM editions WHERE annee < $1 ORDER BY annee DESC, id DESC LIMIT 1', [ed.annee])).rows[0] || null;
   const r = prev ? await C.rapportEdition(db, prev.id, null) : { lignes: (await db.query('SELECT id, code, libelle, sens, actif FROM compta_postes ORDER BY sens DESC, ordre')).rows.map(l => ({ ...l, total: 0 })) };
-  const freq = prev ? await frequentation(db, prev.id) : { payants: 0 };
+  const freq = prev ? await frequentation(db, prev.id) : { payants: 0, presents: 0, absents: 0, invitations: 0 };
   const total = code => C.round((r.lignes.find(l => l.code === code) || { total: 0 }).total);
-  const ref = { payants: freq.payants || 0 };
+  const ref = { payants: freq.payants || 0, presents: freq.presents || 0, absents: freq.absents || 0, invitations: freq.invitations || 0 };
   for (const [k, code] of Object.entries(SIM_VARIABLES)) ref[k] = total(code);
   const codesVariables = Object.values(SIM_VARIABLES);
   const postes = r.lignes
@@ -603,14 +612,16 @@ async function simulateurBase(db, editionId) {
     tresorerie = C.round(detail.reduce((t, c) => t + c.solde, 0));
   }
   const n = ref.payants;
+  const p = ref.presents;
   const defaut = {
     v: 2,
     hyp: {
-      payants: n || 200, invites: 0, reserve: 0, reprises27: 0,
+      payants: n || 200, invites: ref.invitations, reserve: 0, reprises27: 0,
+      presence: n ? Math.round((n - ref.absents) / n * 1000) / 10 : 100,
       prix: n ? C.round(ref.bill / n) : 0,
-      bar: n ? C.round(ref.bar / n) : 0,
+      bar: p ? C.round(ref.bar / p) : 0,
       coutBar: ref.bar ? Math.round((ref.achats - ref.reprises) / ref.bar * 1000) / 10 : 0,
-      resto: n ? C.round(ref.resto / n) : 0,
+      resto: p ? C.round(ref.resto / p) : 0,
       coutResto: ref.resto ? Math.round(ref.achatsResto / ref.resto * 1000) / 10 : 0,
     },
     postes: Object.fromEntries(postes.map(l => [l.code, l.ref])),
@@ -647,6 +658,7 @@ function simulateurValide(etat) {
     v: 2,
     hyp: {
       payants: Math.max(0, Math.round(num(h.payants))), invites: Math.max(0, Math.round(num(h.invites))),
+      presence: h.presence === undefined ? 100 : Math.min(100, Math.max(0, num(h.presence))),
       prix: num(h.prix), bar: num(h.bar), coutBar: num(h.coutBar), resto: num(h.resto), coutResto: num(h.coutResto),
       reprises27: num(h.reprises27), reserve: num(h.reserve),
     },

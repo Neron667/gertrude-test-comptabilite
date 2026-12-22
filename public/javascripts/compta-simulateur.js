@@ -55,7 +55,8 @@
   const fixes = sens => lignesPostes(sens).reduce((t, p) => t + (H.postes[p.code] ?? p.ref), 0)
     + H.extras[sens === 'recette' ? 'recettes' : 'depenses'].reduce((t, l) => t + l.v, 0);
   function compute(p) {
-    const h = H.hyp, payants = Math.max(0, p), personnes = payants + h.invites;
+    // Billetterie sur les billets payés ; bar et nourriture sur les personnes présentes
+    const h = H.hyp, payants = Math.max(0, p), personnes = payants * (h.presence ?? 100) / 100 + h.invites;
     const rBill = payants * h.prix, rBar = personnes * h.bar, dBar = rBar * h.coutBar / 100;
     const rResto = personnes * h.resto, dResto = rResto * h.coutResto / 100;
     const rFix = fixes('recette') + h.reprises27, dFix = fixes('depense');
@@ -128,11 +129,15 @@
     ['bill', 'bar', 'resto', 'reprises', 'achats', 'achatsResto'].forEach(k => { $(`ref_${k}`).textContent = eur(REF[k]); });
     $('rTot26').textContent = eur(REF.bill + REF.bar + REF.resto + REF.reprises + lignesPostes('recette').reduce((t, p) => t + p.ref, 0));
     $('dTot26').textContent = eur(REF.achats + REF.achatsResto + lignesPostes('depense').reduce((t, p) => t + p.ref, 0));
-    $('hPay').textContent = `${PREV} : ${n26} (fréquentation encodée)`;
+    const p26 = REF.presents || 0;
+    $('hPay').textContent = `${PREV} : ${n26} billets payés (fréquentation encodée)`;
+    $('hPresence').textContent = n26 ? `${PREV} : ${n26 - (REF.absents || 0)} billets utilisés sur ${n26} (${fmtIn(Math.round((n26 - (REF.absents || 0)) / n26 * 1000) / 10)} %)` : `${PREV} : —`;
+    $('hInvites').textContent = `Pas d'entrée payée, mais du bar. ${PREV} : ${REF.invitations || 0}`;
+    $('presentsNote').textContent = `Personnes présentes en ${D.annee} : ${Math.round(h.payants * (h.presence ?? 100) / 100 + h.invites)} (${PREV} : ${p26}).`;
     $('hPrix').textContent = n26 ? `${PREV} : ${eur(REF.bill / n26)} (${eur(REF.bill)} ÷ ${n26})` : `${PREV} : —`;
-    $('hBar').textContent = n26 ? `${PREV} : ${eur(REF.bar / n26)} (${eur(REF.bar)} ÷ ${n26})` : `${PREV} : —`;
+    $('hBar').textContent = p26 ? `${PREV} : ${eur(REF.bar / p26)} (${eur(REF.bar)} ÷ ${p26} présents)` : `${PREV} : —`;
     $('hCout').textContent = REF.bar ? `${PREV} : ${fmtIn(Math.round((REF.achats - REF.reprises) / REF.bar * 1000) / 10)} % ((${eur(REF.achats)} − ${eur(REF.reprises)} repris) ÷ ${eur(REF.bar)})` : `${PREV} : —`;
-    $('hResto').textContent = n26 && REF.resto ? `${PREV} : ${eur(REF.resto / n26)} (${eur(REF.resto)} ÷ ${n26})` : `${PREV} : —`;
+    $('hResto').textContent = p26 && REF.resto ? `${PREV} : ${eur(REF.resto / p26)} (${eur(REF.resto)} ÷ ${p26} présents)` : `${PREV} : —`;
     $('hCoutResto').textContent = REF.resto ? `${PREV} : ${fmtIn(Math.round(REF.achatsResto / REF.resto * 1000) / 10)} % (${eur(REF.achatsResto)} ÷ ${eur(REF.resto)})` : `${PREV} : —`;
     $('tresorerie').textContent = eur(D.tresorerie);
     $('hTreso').textContent = D.tresorerieDetail.map(x => `${x.nom} ${eur(x.solde)}`).join(' · ');
@@ -153,8 +158,8 @@
 
     // Ce que rapporte une entrée payante : l'entrée, plus la marge sur ce que la personne boit et mange
     const margeBoissons = h.bar * (1 - h.coutBar / 100), margeResto = h.resto * (1 - h.coutResto / 100);
-    const margeBar = margeBoissons + margeResto, margePayant = h.prix + margeBar;
-    $('margeNote').textContent = `Chaque entrée payante rapporte ${eur(margePayant)} net : entrée ${eur(h.prix)} + marge des boissons ${eur(margeBoissons)} + marge de la nourriture ${eur(margeResto)}.`;
+    const margeBar = margeBoissons + margeResto, presence = (h.presence ?? 100) / 100, margePayant = h.prix + margeBar * presence;
+    $('margeNote').textContent = `Chaque billet payé rapporte ${eur(margePayant)} net : entrée ${eur(h.prix)} + marge du bar et de la nourriture ${eur(margeBar)} par présent × ${fmtIn(Math.round(presence * 1000) / 10)} % de présence.`;
     const aCouvrir = c.dFix - c.rFix - h.invites * margeBar;
     const besoin = margePayant > 0 ? Math.ceil(Math.max(0, aCouvrir + obj) / margePayant) : null;
     const equilibre = margePayant > 0 ? Math.ceil(Math.max(0, aCouvrir) / margePayant) : null;
@@ -164,10 +169,10 @@
     const v = $('verdict');
     v.className = `sim-verdict ${reste >= 0 ? 'ok' : 'ko'}`;
     v.textContent = reste >= 0
-      ? `Avec ${h.payants} entrées payantes, l'édition rembourse la dette et laisse ${eur(reste)} de marge.`
-      : `Avec ${h.payants} entrées payantes, il manque ${eur(-reste)} pour rattraper la dette.`;
+      ? `Avec ${h.payants} billets payés, l'édition rembourse la dette et laisse ${eur(reste)} de marge.`
+      : `Avec ${h.payants} billets payés, il manque ${eur(-reste)} pour rattraper la dette.`;
     $('leviers').textContent = reste < 0 && h.payants > 0
-      ? `Pour combler l'écart, au choix : ${besoin === null ? '' : `${besoin} entrées payantes au lieu de ${h.payants} ; `}un prix moyen d'entrée de ${eur(h.prix + (-reste) / h.payants)} au lieu de ${eur(h.prix)} ; ${eur(-reste)} de sponsoring en plus ; ou autant d'économies sur les dépenses.`
+      ? `Pour combler l'écart, au choix : ${besoin === null ? '' : `${besoin} billets payés au lieu de ${h.payants} ; `}un prix moyen d'entrée de ${eur(h.prix + (-reste) / h.payants)} au lieu de ${eur(h.prix)} ; ${eur(-reste)} de sponsoring en plus ; ou autant d'économies sur les dépenses.`
       : '';
 
     const tb = $('scen'); tb.textContent = '';
@@ -198,6 +203,7 @@
     const k = el.dataset.k;
     H.hyp[k] = parse(el.value);
     if (k === 'payants' || k === 'invites') H.hyp[k] = Math.max(0, Math.round(H.hyp[k]));
+    if (k === 'presence') H.hyp[k] = Math.min(100, Math.max(0, H.hyp[k]));
     if (k === 'payants') $('slPayants').value = H.hyp.payants;
     save(); render();
   }));
@@ -208,7 +214,7 @@
   });
   $('simRatios').addEventListener('click', () => {
     const d = D.defaut.hyp;
-    Object.assign(H.hyp, { prix: d.prix, bar: d.bar, coutBar: d.coutBar, resto: d.resto, coutResto: d.coutResto });
+    Object.assign(H.hyp, { prix: d.prix, presence: d.presence, bar: d.bar, coutBar: d.coutBar, resto: d.resto, coutResto: d.coutResto });
     save(); build();
   });
   $('simAddR').addEventListener('click', () => { H.extras.recettes.push({ nom: 'Nouvelle recette', v: 0 }); save(); build(); });

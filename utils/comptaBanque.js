@@ -335,7 +335,8 @@ async function rapprochementAuto(db, { compteId, auteur, exercices }) {
 // 1. une écriture déjà réglée sur ce compte, sans mouvement, seule de ce montant dans les 45 jours, face à
 //    un mouvement seul de ce montant (ex. régularisation passée au début de l'exercice suivant) ;
 // 2. un versement unique qui couvre plusieurs écritures réglées sur ce compte le même jour (ex. versement
-//    SumUp = entrées + bar − commissions), quand une seule combinaison de 2 à 4 écritures donne le montant.
+//    SumUp = entrées + boissons + cautions + nourriture − commissions) : toutes celles du jour, ou la seule
+//    combinaison de 2 à 6 écritures qui donne le montant.
 async function rapprochementComplement(db, { compteId, auteur, exercices }) {
   let faits = 0;
   const lignesLibres = async () => (await db.query(
@@ -367,12 +368,19 @@ async function rapprochementComplement(db, { compteId, auteur, exercices }) {
   ecritures = await ecrituresLibres();
   for (const ligne of lignes) {
     const jour = ecritures.filter(e => ecart(e.date_iso, ligne.date_iso) <= 1);
-    if (jour.length < 2 || jour.length > 12) continue;
+    if (jour.length < 2) continue;
+    // Toutes les écritures du jour ensemble (un versement qui regroupe toute une journée)
+    if (cents(jour.reduce((t, e) => t + e.effet, 0)) === cents(ligne.montant)) {
+      await essayer(ligne, jour.map(e => e.id));
+      ecritures = await ecrituresLibres();
+      continue;
+    }
+    if (jour.length > 14) continue;
     const trouvees = [];
     const n = jour.length;
     for (let masque = 1; masque < (1 << n) && trouvees.length < 2; masque++) {
       const taille = masque.toString(2).replace(/0/g, '').length;
-      if (taille < 2 || taille > 4) continue;
+      if (taille < 2 || taille > 6) continue;
       const choix = jour.filter((_, i) => masque & (1 << i));
       if (cents(choix.reduce((t, e) => t + e.effet, 0)) === cents(ligne.montant)) trouvees.push(choix);
     }
@@ -432,4 +440,41 @@ async function liberer(client, ecritureId, auteur) {
   return rows.length;
 }
 
-module.exports = { horsExtrait, liberer, parseCsv, parseMontant, parseDate, readExtrait, importer, suggestions, rapprocher, defaire, rapprochementAuto, etat, ressemblance };
+// Propositions pour les écritures absentes de l'extrait : le mouvement (à traiter, ou ignoré) qui les
+// couvre. Une écriture seule de même montant (45 jours au plus), ou un groupe d'écritures du même jour
+// dont la somme est celle du mouvement (tout le jour, sinon une seule combinaison de 2 à 6).
+async function propositionsHorsExtrait(db, compteId) {
+  const hors = (await horsExtrait(db, compteId)).filter(e => !e.apres);
+  if (!hors.length) return [];
+  const { rows: lignes } = await db.query(
+    `SELECT id, montant::float AS montant, statut, contrepartie_nom, communication, libelle, to_char(date_operation, 'YYYY-MM-DD') AS date_iso
+       FROM compta_banque_lignes WHERE compte_id = $1 AND statut IN ('a_traiter', 'ignore') AND montant <> 0 ORDER BY date_operation`, [compteId]);
+  const cents = v => Math.round(v * 100);
+  const ecart = (a, b) => Math.abs(new Date(`${a}T12:00:00Z`) - new Date(`${b}T12:00:00Z`)) / 86400000;
+  const prises = new Set();
+  const out = [];
+  for (const ligne of lignes) {
+    const libres = hors.filter(e => !prises.has(e.id));
+    let choix = null;
+    const seule = libres.filter(e => cents(e.effet) === cents(ligne.montant) && ecart(e.date_iso, ligne.date_iso) <= 45);
+    if (seule.length === 1) choix = seule;
+    if (!choix) {
+      const jour = libres.filter(e => ecart(e.date_iso, ligne.date_iso) <= 3);
+      if (jour.length >= 2 && cents(jour.reduce((t, e) => t + e.effet, 0)) === cents(ligne.montant)) choix = jour;
+      else if (jour.length >= 2 && jour.length <= 14) {
+        const trouvees = [];
+        for (let m = 1; m < (1 << jour.length) && trouvees.length < 2; m++) {
+          const c = jour.filter((_, i) => m & (1 << i));
+          if (c.length >= 2 && c.length <= 6 && cents(c.reduce((t, e) => t + e.effet, 0)) === cents(ligne.montant)) trouvees.push(c);
+        }
+        if (trouvees.length === 1) choix = trouvees[0];
+      }
+    }
+    if (!choix) continue;
+    choix.forEach(e => prises.add(e.id));
+    out.push({ ligne, ecritures: choix });
+  }
+  return out;
+}
+
+module.exports = { horsExtrait, liberer, propositionsHorsExtrait, parseCsv, parseMontant, parseDate, readExtrait, importer, suggestions, rapprocher, defaire, rapprochementAuto, etat, ressemblance };

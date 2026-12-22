@@ -77,6 +77,12 @@
         setTimeout(() => location.reload(), 900);
       } catch (err) { gfToast(err.message, 'error'); }
     }));
+    banque.querySelectorAll('[data-associer-groupe]').forEach(btn => btn.addEventListener('click', () => gfApi.busy(btn, async () => {
+      try {
+        await post(`/admin/comptabilite/banque/lignes/${btn.dataset.associerGroupe}/rapprocher`, { ecritures: btn.dataset.ecritures.split(',').map(Number) });
+        reload('saved');
+      } catch (err) { gfToast(err.message, 'error'); }
+    })));
     banque.querySelectorAll('[data-associer]').forEach(btn => btn.addEventListener('click', () => gfApi.busy(btn, async () => {
       try { await post(`/admin/comptabilite/banque/lignes/${btn.dataset.associer}/rapprocher`, { ecritures: [btn.dataset.ecriture] }); location.reload(); } catch (err) { gfToast(err.message, 'error'); }
     })));

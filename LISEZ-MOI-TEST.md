@@ -17,7 +17,7 @@ Après le premier démarrage, onglet Banque :
 3. vérifier que la page Banque n'affiche aucune « écriture absente de l'extrait » ;
 4. saisir le solde indiqué par ING : 1 124,32 €. L'écart doit être nul.
 
-Au démarrage suivant, `demo/import-gertrude-v3.js` applique une fois les corrections du 22/12/2026 (doublons, sponsors jamais reçus, caisse, SumUp, Stripe, Théotime, Colruyt, sinistres, fréquentation) et remet à payer les dettes marquées payées sur ING sans virement. Le détail s'affiche dans les journaux de Railway (lignes « · »). Les hypothèses du budget 2027 sont posées dans le simulateur, lié au journal. Pour ne pas appliquer les corrections : variable `DEMO_CORRECTIONS=false`.
+Au démarrage suivant, `demo/import-gertrude-v3.js` applique une fois les corrections du 22/12/2026 (doublons, sponsors jamais reçus, caisse, SumUp, Stripe, Théotime, Colruyt, sinistres, fréquentation) et remet à payer les dettes marquées payées sur ING sans virement. Le détail s'affiche dans les journaux de Railway (lignes « · »). Les hypothèses du budget 2027 sont posées dans le simulateur, lié au journal. Les étapes du 23/12/2026 ajoutent les billets non utilisés (28), retirent les petites dépenses réglées hors de l'ASBL, ajoutent le cashback de 700 € dû à Wonka, ramènent les entrées en liquide à 13 (comptées dans SumUp) passent les sponsors jamais reçus en « refusé » et relient le versement SumUp du 29/06 et la régularisation de 0,18 € à leurs mouvements bancaires. Pour ne pas appliquer les corrections : variable `DEMO_CORRECTIONS=false`.
 
 Variables Railway du service du site :
 

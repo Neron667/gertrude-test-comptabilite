@@ -61,6 +61,21 @@
   <h2 class="section-subtitle">Écritures du journal absentes de l'extrait</h2>
   <p class="dp-notice cp-alert">{{horsExtrait.length}} écriture{{#if (gt horsExtrait.length 1)}}s{{/if}} réglée{{#if (gt horsExtrait.length 1)}}s{{/if}} sur « {{compte.nom}} » pendant la période de l'extrait n'{{#if (gt horsExtrait.length 1)}}ont{{else}}a{{/if}} aucun mouvement bancaire associé (effet sur le solde : {{horsExtraitTotalFmt}}). Soit le mouvement est encore « à traiter » ci-dessous et il suffit de l'associer, soit la pièce a été payée autrement : la modifier pour choisir le bon compte (un membre, la caisse) ou l'annuler si c'est un doublon.</p>
   {{> compta_hors_extrait lignes=horsExtrait}}
+  {{#if propositions.length}}
+  <div class="admin-table-card cp-card">
+    <table class="admin-table admin-table--cards fin-table">
+      <thead><tr><th scope="col">Mouvement de l'extrait qui correspond</th><th scope="col">Écritures</th><th scope="col"><span class="visually-hidden">Action</span></th></tr></thead>
+      <tbody>
+        {{#each propositions}}
+        <tr><td data-label="Mouvement">{{this.dateFmt}} · {{this.mouvement}} · <strong>{{this.montantFmt}}</strong>{{#if this.ignoree}} <span class="badge badge-neutral">ignoré</span>{{/if}}</td>
+          <td data-label="Écritures">{{this.nb}} écriture{{#if (gt this.nb 1)}}s{{/if}} : {{this.pieces}}</td>
+          <td class="py-actions"><button type="button" class="btn btn-sm btn-primary" data-associer-groupe="{{this.ligneId}}" data-ecritures="{{this.ids}}">Associer</button></td></tr>
+        {{/each}}
+      </tbody>
+    </table>
+  </div>
+  <p class="page-sub fin-note">Un seul virement peut régler plusieurs écritures (le versement SumUp couvre entrées, boissons, cautions, nourriture et commissions) : « Associer » les relie toutes à ce virement.</p>
+  {{/if}}
   {{/if}}
   {{#if apresExtrait.length}}
   <h2 class="section-subtitle">Réglées après le dernier extrait importé ({{finExtraitFmt}})</h2>

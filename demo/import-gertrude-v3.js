@@ -220,4 +220,153 @@ async function importGertrudeV3(db, G) {
   return journal;
 }
 
-module.exports = { importGertrudeV3 };
+// 23/12/2026 : billets payés et personnes présentes. 28 des 124 billets en ligne n'ont pas été scannés.
+// Les hypothèses 2027 posées le 22/12 (par payant) passent par personne présente, si l'équipe n'y a pas touché.
+async function importGertrudeV4(db) {
+  const MARK = 'demo_import_gertrude_v4';
+  const done = await db.query('SELECT 1 FROM settings WHERE key = $1', [MARK]).catch(() => ({ rows: [] }));
+  if (done.rows.length) return null;
+  const journal = [];
+  const ed = Object.fromEntries((await db.query('SELECT id, annee FROM editions')).rows.map(r => [r.annee, r.id]));
+  if (ed[2026]) {
+    const r = await db.query(`INSERT INTO compta_frequentation (edition_id, canal, nombre) VALUES ($1, 'absents', 28) ON CONFLICT (edition_id, canal) DO NOTHING`, [ed[2026]]);
+    if (r.rowCount) journal.push('Fréquentation 2026 : 28 billets en ligne payés mais non scannés');
+  }
+  if (ed[2027]) {
+    const cle = `simulateur_${ed[2027]}`;
+    const row = (await db.query('SELECT valeur FROM compta_parametres WHERE cle = $1', [cle])).rows[0];
+    let etat = null;
+    try { etat = row ? JSON.parse(row.valeur) : null; } catch { etat = null; }
+    if (etat && etat.v === 2 && etat.hyp && etat.hyp.presence === undefined && etat.hyp.bar === 10.76 && etat.hyp.resto === 3.05) {
+      Object.assign(etat.hyp, { presence: 87.2, bar: 10.36, resto: 2.94 });
+      await db.query('UPDATE compta_parametres SET valeur = $2 WHERE cle = $1', [cle, JSON.stringify(etat)]);
+      journal.push('Simulation 2027 : taux de présence 87,2 %, boissons 10,36 € et nourriture 2,94 € par personne présente');
+    }
+  }
+  await db.query('INSERT INTO settings (key, value) VALUES ($1, $2)', [MARK, new Date().toISOString()]);
+  return journal;
+}
+
+// 23/12/2026 : petites dépenses à payer retirées (réglées hors de l'ASBL, sans toucher aux avances de
+// personne ; les 1 190,29 € dus à Bernard restent tels qu'il les a indiqués) et cashback dû à Wonka (Wishelf) :
+// 1 100 € reçus = 400 € de sponsoring + 700 € à lui rendre.
+async function importGertrudeV5(db, G) {
+  const MARK = 'demo_import_gertrude_v5';
+  const done = await db.query('SELECT 1 FROM settings WHERE key = $1', [MARK]).catch(() => ({ rows: [] }));
+  if (done.rows.length) return null;
+  const C = require('../utils/compta');
+  const journal = [];
+  const client = await db.connect();
+  await client.query('BEGIN');
+  try {
+    const P = Object.fromEntries((await client.query('SELECT id, code FROM compta_postes')).rows.map(r => [r.code, r.id]));
+    if (!P['D-RETR']) throw new Error('poste D-RETR manquant (migration 052)');
+    const ed = Object.fromEntries((await client.query('SELECT id, annee FROM editions')).rows.map(r => [r.annee, r.id]));
+    const exercices = await C.listExercices(client);
+    // Petites dépenses encore « à payer » : réglées hors de l'ASBL
+    const petites = (await client.query(
+      `SELECT * FROM compta_ecritures WHERE NOT annulee AND date_reglement IS NULL AND sens = 'depense'
+          AND libelle IN ('Impression NB en A2 (Bureau Vallée)', 'Envoi des étiquettes à Cheers & Buddies')`)).rows;
+    for (const e of petites) {
+      const { rows } = await client.query(
+        `UPDATE compta_ecritures SET annulee = true, motif_annulation = $2, annulee_par_nom = $3, annulee_at = now(), version = version + 1, modifie_par_nom = $3, updated_at = now()
+          WHERE id = $1 RETURNING *`, [e.id, 'Réglée hors de l\'ASBL, sans avance à rembourser', 'Corrections du 23/12/2026']);
+      await client.query('INSERT INTO compta_historique (ecriture_id, action, auteur_nom, avant, apres) VALUES ($1, $2, $3, $4, $5)',
+        [e.id, 'annulation', 'Corrections du 23/12/2026', JSON.stringify(C.snapshot(e)), JSON.stringify(C.snapshot(rows[0]))]);
+      journal.push(`« ${e.libelle} » (${C.euro(e.montant)}) retirée des dettes : réglée hors de l'ASBL`);
+    }
+    // Cashback dû à Wonka (Wishelf)
+    const deja = (await client.query(`SELECT 1 FROM compta_ecritures WHERE NOT annulee AND poste_id = $1 AND tiers LIKE 'Wishelf%'`, [P['D-RETR']])).rows.length;
+    if (!deja && ed[2026]) {
+      await G.insererEcriture(client, {
+        source: 'correction', sens: 'depense', poste_id: P['D-RETR'], montant: 700, date_piece: '2026-06-27', edition_id: ed[2026],
+        libelle: 'Cashback dû à Wonka (sponsoring de 400 € sur les 1 100 € reçus)', tiers: 'Wishelf (Wonka)',
+        note: 'Wishelf (Wonka, Jaguarundi) a versé 1 100 € : 400 € de sponsoring et 700 € à lui rendre.',
+      }, { auteur: 'Corrections du 23/12/2026', exercices });
+      journal.push('Cashback de 700 € dû à Wonka (Wishelf) : dette ajoutée ; son sponsoring est de 400 €');
+    }
+    await client.query('INSERT INTO settings (key, value) VALUES ($1, $2)', [MARK, new Date().toISOString()]);
+    await client.query('COMMIT');
+  } catch (err) {
+    await client.query('ROLLBACK').catch(() => {});
+    throw err;
+  } finally {
+    client.release();
+  }
+  return journal;
+}
+
+// 23/12/2026 (suite) : les 48 entrées en liquide étaient une estimation du trésorier (770 € ÷ 16 €), fondée
+// sur des cachets mal comptés et sans le fond de caisse. Seules les 13 entrées en liquide notées dans SumUp
+// sont gardées : 184 billets payés, 156 présents. Les sponsors jamais reçus passent en « refusé ».
+async function importGertrudeV6(db) {
+  const MARK = 'demo_import_gertrude_v6';
+  const done = await db.query('SELECT 1 FROM settings WHERE key = $1', [MARK]).catch(() => ({ rows: [] }));
+  if (done.rows.length) return null;
+  const journal = [];
+  const ed = Object.fromEntries((await db.query('SELECT id, annee FROM editions')).rows.map(r => [r.annee, r.id]));
+  if (ed[2026]) {
+    await db.query(`INSERT INTO compta_frequentation (edition_id, canal, nombre) VALUES ($1, 'especes', 13)
+                    ON CONFLICT (edition_id, canal) DO UPDATE SET nombre = EXCLUDED.nombre`, [ed[2026]]);
+    journal.push('Fréquentation 2026 : 13 entrées en espèces (comptées dans SumUp) au lieu de l\'estimation de 48');
+    const r = await db.query(`UPDATE sponsor_editions se SET statut = 'refuse' FROM sponsor_fiches f
+                               WHERE f.id = se.fiche_id AND f.nom IN ('Du Pain Une Fois', 'Indie') AND se.edition_id = $1 AND se.statut = 'accord'`, [ed[2026]])
+      .catch(() => ({ rowCount: 0 }));
+    if (r.rowCount) journal.push(`Sponsors jamais reçus (Du Pain Une Fois, Indie) : statut « refusé » dans le suivi des sponsors`);
+    // Caisses mises en commun : les notes expliquent la répartition comptée au journal
+    await db.query(`UPDATE compta_caisses SET note = $2 WHERE edition_id = $1 AND nom = 'Caisse des entrées'`, [ed[2026],
+      'Les deux caisses ont été mises en commun pendant le festival. Fond de 320 € retiré au guichet le 15/06. Ventes en liquide notées dans SumUp : 527 € (13 entrées 204 €, boissons 237 €, cautions 23 €, frites et burgers 63 €). Cachets payés : Maëlle + DJ 200 €, Juliette 100 €. Cautions rendues 103,03 € et écart de caisse 103,97 € (au journal). Reste déposé le 16/08 : 340 € pour les deux caisses (ici 45 € en billets et 63 € en pièces).']);
+    await db.query(`UPDATE compta_caisses SET note = $2 WHERE edition_id = $1 AND nom = 'Caisse du bar'`, [ed[2026],
+      'Caisse mise en commun avec celle des entrées : voir sa note. Reste déposé le 16/08 : 225 € en billets et 7 € en pièces.']);
+    journal.push('Caisses 2026 : notes mises à jour (caisses mises en commun)');
+  }
+  if (ed[2025]) {
+    const r = await db.query(`UPDATE sponsor_editions se SET statut = 'refuse' FROM sponsor_fiches f
+                               WHERE f.id = se.fiche_id AND f.nom = 'Araucaria' AND se.edition_id = $1 AND se.statut = 'accord'`, [ed[2025]])
+      .catch(() => ({ rowCount: 0 }));
+    if (r.rowCount) journal.push('Araucaria 2025 (75 €), jamais reçu : statut « refusé »');
+  }
+  if (ed[2027]) {
+    const cle = `simulateur_${ed[2027]}`;
+    const row = (await db.query('SELECT valeur FROM compta_parametres WHERE cle = $1', [cle])).rows[0];
+    let etat = null;
+    try { etat = row ? JSON.parse(row.valeur) : null; } catch { etat = null; }
+    if (etat && etat.v === 2 && etat.hyp && etat.hyp.presence === 87.2 && etat.hyp.bar === 10.36 && etat.hyp.resto === 2.94) {
+      Object.assign(etat.hyp, { presence: 84.8, bar: 12.69, resto: 3.6 });
+      await db.query('UPDATE compta_parametres SET valeur = $2 WHERE cle = $1', [cle, JSON.stringify(etat)]);
+      journal.push('Simulation 2027 : présence 84,8 %, boissons 12,69 € et nourriture 3,60 € par personne présente (base 156 présents)');
+    }
+  }
+  await db.query('INSERT INTO settings (key, value) VALUES ($1, $2)', [MARK, new Date().toISOString()]);
+  return journal;
+}
+
+// 23/12/2026 (fin) : le versement SumUp du 29/06 et la régularisation de 0,18 € restaient sans mouvement
+// bancaire. Le rapprochement automatique sait maintenant relier un virement à toutes les écritures du jour.
+async function importGertrudeV7(db) {
+  const MARK = 'demo_import_gertrude_v7';
+  const done = await db.query('SELECT 1 FROM settings WHERE key = $1', [MARK]).catch(() => ({ rows: [] }));
+  if (done.rows.length) return null;
+  const C = require('../utils/compta');
+  const B = require('../utils/comptaBanque');
+  const journal = [];
+  const ING = (await db.query("SELECT id FROM compta_comptes WHERE nom = 'Compte courant ING'")).rows[0];
+  if (ING) {
+    const exercices = await C.listExercices(db);
+    const n = await B.rapprochementAuto(db, { compteId: ING.id, auteur: 'Corrections du 23/12/2026', exercices });
+    if (n) journal.push(`${n} mouvement(s) bancaire(s) rapproché(s) automatiquement`);
+    // Mouvements ignorés à tort : les propositions évidentes sont appliquées
+    for (const p of await B.propositionsHorsExtrait(db, ING.id)) {
+      try {
+        await B.rapprocher(db, { ligneId: p.ligne.id, ecritureIds: p.ecritures.map(e => e.id), auteur: 'Corrections du 23/12/2026', exercices });
+        journal.push(`Mouvement du ${C.frDate(p.ligne.date_iso)} (${C.euro(p.ligne.montant)}) relié à ${p.ecritures.length} écriture(s)`);
+      } catch (err) { journal.push(`Mouvement du ${C.frDate(p.ligne.date_iso)} non relié : ${err.message}`); }
+    }
+    const reste = await B.horsExtrait(db, ING.id);
+    journal.push(reste.length ? `${reste.length} écriture(s) encore sans mouvement bancaire (page Banque)` : 'Toutes les écritures ING ont leur mouvement bancaire');
+  }
+  await db.query('INSERT INTO settings (key, value) VALUES ($1, $2)', [MARK, new Date().toISOString()]);
+  return journal;
+}
+
+module.exports = { importGertrudeV3, importGertrudeV4, importGertrudeV5, importGertrudeV6, importGertrudeV7 };

@@ -68,7 +68,7 @@ router.get('/banque', isFinance, async (req, res, next) => {
     const compte = comptes.find(c => c.id === int(req.query.compte)) || comptes.find(c => c.type === 'banque') || comptes[0];
     if (!compte) return res.render('compta-banque.hbs', { ...base, pageTitle: 'Banque', tab: 'banque', vide: true });
     const filtre = ['a_traiter', 'rapproche', 'ignore', 'tout'].includes(req.query.statut) ? req.query.statut : 'a_traiter';
-    const [lignesRes, etat, soldeBanque, imports, postes, tousComptes, membresList, horsExtrait] = await Promise.all([
+    const [lignesRes, etat, soldeBanque, imports, postes, tousComptes, membresList, horsExtrait, propositions] = await Promise.all([
       db.query(
         `SELECT l.*, to_char(l.date_operation, 'YYYY-MM-DD') AS date_iso,
                 (SELECT json_agg(json_build_object('id', e.id, 'libelle', e.libelle, 'montant', e.montant, 'sens', e.sens, 'piece', x.code || '/' || lpad(e.numero::text, 4, '0')))
@@ -86,6 +86,7 @@ router.get('/banque', isFinance, async (req, res, next) => {
       loadComptes(),
       G.membres(db, null),
       B.horsExtrait(db, compte.id),
+      B.propositionsHorsExtrait(db, compte.id),
     ]);
     const lignes = [];
     for (const l of lignesRes.rows) {
@@ -131,6 +132,11 @@ router.get('/banque', isFinance, async (req, res, next) => {
       comparaison,
       horsExtrait: horsExtrait.filter(e => !e.apres).map(e => ({ ...e, dateFmt: C.frDate(e.date_iso), effetFmt: C.euro(e.effet) })),
       horsExtraitTotalFmt: C.euro(horsExtrait.filter(e => !e.apres).reduce((t, e) => t + e.effet, 0)),
+      propositions: propositions.map(p => ({
+        ligneId: p.ligne.id, ignoree: p.ligne.statut === 'ignore', dateFmt: C.frDate(p.ligne.date_iso), montantFmt: C.euro(p.ligne.montant),
+        mouvement: p.ligne.contrepartie_nom || p.ligne.communication || p.ligne.libelle,
+        ids: p.ecritures.map(e => e.id).join(','), nb: p.ecritures.length, pieces: p.ecritures.map(e => e.piece).join(', '),
+      })),
       apresExtrait: horsExtrait.filter(e => e.apres).map(e => ({ ...e, dateFmt: C.frDate(e.date_iso), effetFmt: C.euro(e.effet) })),
       apresExtraitTotalFmt: C.euro(horsExtrait.filter(e => e.apres).reduce((t, e) => t + e.effet, 0)),
       finExtraitFmt: etat.derniere ? C.frDate(etat.derniere) : '',

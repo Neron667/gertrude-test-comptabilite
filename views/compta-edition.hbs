@@ -102,19 +102,20 @@
           <thead><tr><th scope="col">Canal</th><th scope="col">Personnes</th></tr></thead>
           <tbody>
             {{#each frequentation.lignes}}
-            <tr><td><label for="cpFq{{this.canal}}">{{this.label}}</label>{{#if this.auto}}<br><span class="text-muted">billetterie du site</span>{{/if}}</td>
+            <tr><td><label for="cpFq{{this.canal}}">{{this.label}}</label>{{#if this.auto}}<br><span class="text-muted">{{#if (eq this.canal "absents")}}billets du site jamais scannés{{else}}billetterie du site{{/if}}</span>{{/if}}</td>
               <td><input class="admin-input cp-amount" id="cpFq{{this.canal}}" name="{{this.canal}}" type="number" min="0" step="1" value="{{#unless this.auto}}{{this.nombre}}{{/unless}}" placeholder="{{this.nombre}}"></td></tr>
             {{/each}}
-            <tr class="fin-total"><td>Total</td><td>{{frequentation.total}} ({{frequentation.payants}} payants)</td></tr>
+            <tr class="fin-total"><td>Billets payés</td><td>{{frequentation.payants}}</td></tr>
+            <tr class="fin-total"><td>Personnes présentes</td><td>{{frequentation.presents}}{{#if frequentation.absents}} <span class="text-muted">({{frequentation.absents}} billets non utilisés{{#if frequentation.invitations}}, {{frequentation.invitations}} invités{{/if}})</span>{{/if}}</td></tr>
           </tbody>
         </table>
         <div class="dp-actions"><button type="submit" class="btn btn-secondary" id="cpFreqSave">Enregistrer</button></div>
       </form>
       <dl class="page-info cp-card">
         <dt>Entrées par personne payante</dt><dd>{{ratios.entrees}}</dd>
-        <dt>Bar par personne</dt><dd>{{ratios.bar}}</dd>
-        <dt>Dépenses par personne</dt><dd>{{ratios.depenses}}</dd>
-        <dt>Résultat par personne</dt><dd>{{ratios.resultat}}</dd>
+        <dt>Bar par personne présente</dt><dd>{{ratios.bar}}</dd>
+        <dt>Dépenses par personne présente</dt><dd>{{ratios.depenses}}</dd>
+        <dt>Résultat par personne présente</dt><dd>{{ratios.resultat}}</dd>
       </dl>
     </section>
     <section>

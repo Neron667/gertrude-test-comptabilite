@@ -10,7 +10,8 @@ SELECT v.code, v.libelle, v.sens, v.rubrique, v.ordre FROM (VALUES
   ('R-VHF', 'Ventes de boissons hors festival', 'recette', 'autres_recettes', 28),
   ('D-REST', 'Achats de nourriture', 'depense', 'marchandises', 115),
   ('D-CAUT', 'Cautions rendues (cruches, gobelets)', 'depense', 'autres_depenses', 117),
-  ('D-SINI', 'Sinistres (franchise, matériel cassé)', 'depense', 'autres_depenses', 285)
+  ('D-SINI', 'Sinistres (franchise, matériel cassé)', 'depense', 'autres_depenses', 285),
+  ('D-RETR', 'Rétrocessions aux sponsors (cashback)', 'depense', 'autres_depenses', 287)
 ) AS v(code, libelle, sens, rubrique, ordre)
 WHERE NOT EXISTS (SELECT 1 FROM compta_postes p WHERE p.code = v.code);
 
