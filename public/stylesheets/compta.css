@@ -109,3 +109,20 @@
 .cp-pp .cp-pp-input { width: 84px; min-width: 0; padding-top: 4px; padding-bottom: 4px; }
 .cp-pp-src { flex-basis: 100%; }
 .cp-amount[readonly] { background: var(--surface-2, transparent); color: var(--text-muted); }
+
+/* Simulateur de budget */
+.cp-sim .cp-card { margin-bottom: 16px; }
+.sim-row { display: flex; align-items: center; justify-content: space-between; gap: 12px; padding: 6px 0; border-bottom: 1px solid var(--card-border); }
+.sim-row:last-of-type { border-bottom: 0; }
+.sim-h { display: block; color: var(--text-muted); font-size: .85em; }
+.sim-in { width: 112px; text-align: right; }
+.sim-in.sim-nom { width: 100%; text-align: left; }
+.sim-slider { width: 100%; margin: 4px 0 10px; accent-color: var(--accent); }
+.sim-table td { vertical-align: middle; }
+.sim-table .sim-del { border: 0; background: none; color: var(--text-muted); cursor: pointer; padding: 2px 6px; font-size: 1.1em; }
+.sim-table tr.sim-cur td { font-weight: 700; background: var(--accent-soft, rgba(0, 0, 124, .06)); }
+.sim-verdict { padding: 10px 12px; border-radius: var(--radius); font-weight: 600; margin: 12px 0 0; }
+.sim-verdict.ok { background: var(--success-bg, #ecfdf3); color: var(--success-tx); }
+.sim-verdict.ko { background: var(--danger-bg, #fef3f2); color: var(--danger-tx); }
+.sim-statut { color: var(--text-muted); font-size: .9em; }
+.cp-sim .cp-pos { color: var(--success-tx); }

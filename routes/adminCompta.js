@@ -967,6 +967,60 @@ router.get('/budget', isFinance, async (req, res, next) => {
   } catch (err) { next(err); }
 });
 
+// ── Simulateur de budget ──
+// Une simulation par édition, partagée par l'équipe : affluence, prix, recettes, dépenses et dettes
+// réglables, au départ des comptes de l'édition précédente. Enregistrée dans compta_parametres.
+
+router.get('/simulateur', isFinance, async (req, res, next) => {
+  try {
+    const ctx = await context(req);
+    const list = editions.list();
+    const courante = list.find(e => e.courante);
+    // Par défaut : la prochaine édition après la courante, sinon la courante
+    const suivante = courante && list.filter(e => e.annee > courante.annee).sort((a, b) => a.annee - b.annee)[0];
+    const wanted = parseInt(req.query.edition, 10) || req.session.comptaSimEditionId;
+    const edition = list.find(e => e.id === wanted) || suivante || courante || list[0] || null;
+    const base = { hideNav: true, noIndex: true, pageTitle: 'Simulateur de budget', tab: 'simulateur', editionView: true, pickerAction: '/admin/comptabilite/simulateur' };
+    if (!edition) return res.render('compta-simulateur.hbs', { ...base, vide: true });
+    req.session.comptaSimEditionId = edition.id;
+    const [defaut, etat] = await Promise.all([G.simulateurDefaut(db, edition.id), G.simulateur(db, edition.id)]);
+    res.render('compta-simulateur.hbs', {
+      ...base,
+      ...viewOptions(ctx),
+      editionsPicker: list.map(e => ({ id: e.id, nom: e.nom, selected: e.id === edition.id })),
+      edition: { ...edition, dateFmt: edition.date_event ? new Date(edition.date_event).toLocaleDateString('fr-BE', { day: 'numeric', month: 'long', year: 'numeric' }) : '' },
+      anneePrec: defaut.precedent ? defaut.precedent.annee : edition.annee - 1,
+      precedentNom: defaut.precedent ? defaut.precedent.nom : null,
+      simData: {
+        editionId: edition.id,
+        annee: edition.annee,
+        precedent: defaut.precedent ? { nom: defaut.precedent.nom, annee: defaut.precedent.annee } : null,
+        etat: etat || defaut.etat,
+        defaut: defaut.etat,
+        enregistre: !!etat,
+      },
+    });
+  } catch (err) { next(err); }
+});
+
+router.post('/simulateur', isFinance, async (req, res) => {
+  try {
+    const edition = editions.list().find(e => e.id === parseInt(req.body.edition_id, 10));
+    if (!edition) throw new Error('Édition introuvable.');
+    const cle = `simulateur_${edition.id}`;
+    if (req.body.reinitialiser) {
+      await db.query('DELETE FROM compta_parametres WHERE cle = $1', [cle]);
+      audit(req, 'compta_simulateur', `Simulation « ${edition.nom} » réinitialisée`);
+      return res.json({ ok: true });
+    }
+    const etat = G.simulateurValide(req.body.etat);
+    await G.setParametre(db, cle, JSON.stringify(etat));
+    res.json({ ok: true });
+  } catch (err) {
+    userError(res, err, 'Simulateur');
+  }
+});
+
 // ── Paramètres ──
 
 router.get('/parametres', isFinance, async (req, res, next) => {

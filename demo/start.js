@@ -75,6 +75,15 @@ async function importDonnees() {
     if (await importGertrudeV2(pool, require(path.join(root, 'utils/comptaGestion')))) {
       console.log('🧪 Démo : comptes 2026-2027 reconstruits depuis l\'extrait ING (solde 1 124,32 €)');
     }
+    // Simulation du budget 2027 établie avec le trésorier : posée une fois, si l'équipe n'en a pas encore
+    const ed2027 = (await pool.query('SELECT id FROM editions WHERE annee = 2027 ORDER BY id LIMIT 1')).rows[0];
+    if (ed2027) {
+      const r = await pool.query(
+        `INSERT INTO compta_parametres (cle, valeur) VALUES ($1, $2) ON CONFLICT (cle) DO NOTHING`,
+        [`simulateur_${ed2027.id}`, JSON.stringify(require('./simulation-2027'))]
+      );
+      if (r.rowCount) console.log('🧪 Démo : simulation du budget 2027 enregistrée');
+    }
   } finally {
     await pool.end();
   }

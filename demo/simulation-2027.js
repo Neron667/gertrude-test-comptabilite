@@ -1,0 +1,41 @@
+// Simulation du budget 2027 établie avec le trésorier (analyse des exports SumUp, Stripe et ING du 22/12/2026).
+// Base : édition 2026 corrigée (184 payants prouvés, sponsors jamais reçus retirés, doublons retirés,
+// ampli cassé et franchise à payer), dettes au 22/12/2026, 80 bières en stock.
+module.exports = {
+  payants: 200, invites: 0, prix: 12.2, bar: 10.2, coutBar: 66.8, resto: 3.05, coutResto: 49.9, reprises27: 0,
+  tresorerie: 1124.32, reserve: 0,
+  ref26: { payants: 184, bill: 2243.5, bar: 1875.97, achats: 2048.49, resto: 561, achatsResto: 279.82, reprises: 794.88 },
+  recettes: [
+    { nom: 'Sponsoring', ref: 3300, v: 3300 },
+    { nom: 'Stands et redevances', ref: 32, v: 32 },
+    { nom: 'Ventes de bières après le festival', ref: 284.6, v: 0 },
+    { nom: 'Vente du stock de bières (80 × 3,50 €)', ref: 0, v: 280 },
+    { nom: 'Subsides', ref: 0, v: 0 },
+    { nom: 'Dons', ref: 0, v: 0 },
+    { nom: 'Autres recettes (essais du terminal)', ref: 7, v: 0 },
+  ],
+  depenses: [
+    { nom: 'Artistes', ref: 3062, v: 3062 },
+    { nom: 'Son, lumière et technique', ref: 1675.34, v: 1675.34 },
+    { nom: 'Location de matériel et infrastructure', ref: 369, v: 369 },
+    { nom: 'Communication', ref: 428.54, v: 428.54 },
+    { nom: 'Logistique et transport', ref: 974.2, v: 974.2 },
+    { nom: 'Assurances', ref: 230.63, v: 230.63 },
+    { nom: "Franchise d'assurance (sinistre 2026)", ref: 500, v: 500 },
+    { nom: 'Remboursement de l\'ampli cassé (sinistre 2026)', ref: 755, v: 755 },
+    { nom: 'Bénévoles (nourriture)', ref: 80, v: 80 },
+    { nom: 'Frais administratifs et légaux', ref: 42.55, v: 42.55 },
+    { nom: 'Frais bancaires et de paiement', ref: 83.11, v: 83.11 },
+    { nom: 'Taxes et redevances', ref: 262.88, v: 262.88 },
+    { nom: 'Autres dépenses (part du matériel et des cruches de 2025)', ref: 239.6, v: 239.6 },
+    { nom: 'Écart de caisse', ref: 104, v: 0 },
+  ],
+  dettes: [
+    { nom: 'Avances de Bernard Kamp', v: 1190.29, on: true },
+    { nom: 'Paul (équipe Tuidara), son et lumière', v: 400, on: true },
+    { nom: 'Avances de Théotime Jans', v: 138.33, on: true },
+    { nom: 'Avances de Juliette Grégoire', v: 100, on: true },
+    { nom: "Franchise d'assurance (budgétée en dépense)", v: 500, on: false },
+    { nom: 'Ampli cassé (budgété en dépense)', v: 755, on: false },
+  ],
+};

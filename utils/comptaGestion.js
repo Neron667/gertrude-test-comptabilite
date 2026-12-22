@@ -562,8 +562,76 @@ async function alertes(db) {
   return out.sort((a, b) => (a.niveau === b.niveau ? 0 : a.niveau === 'danger' ? -1 : 1));
 }
 
+// ── Simulateur de budget ──
+// Point de départ d'une simulation pour une édition : les comptes complets de l'édition précédente
+// (billetterie, bar et achats du bar suivent les participants ; les autres postes sont repris tels quels),
+// les dettes de l'ASBL (avances des membres, pièces à payer) et la trésorerie du jour.
+async function simulateurDefaut(db, editionId) {
+  const ed = (await db.query('SELECT id, nom, annee FROM editions WHERE id = $1', [editionId])).rows[0];
+  if (!ed) throw new Error('Édition introuvable.');
+  const prev = (await db.query('SELECT id, nom, annee FROM editions WHERE annee < $1 ORDER BY annee DESC, id DESC LIMIT 1', [ed.annee])).rows[0] || null;
+  const r = prev ? await C.rapportEdition(db, prev.id, null) : { lignes: [] };
+  const freq = prev ? await frequentation(db, prev.id) : { payants: 0 };
+  const total = code => C.round((r.lignes.find(l => l.code === code) || { total: 0 }).total);
+  const ref26 = { payants: freq.payants || 0, bill: total('R-BILL'), bar: total('R-BAR'), achats: total('D-BAR'), resto: 0, achatsResto: 0, reprises: 0 };
+  const lignes = sens => r.lignes
+    .filter(l => l.sens === sens && !['R-BILL', 'R-BAR', 'D-BAR'].includes(l.code) && (l.total || l.actif))
+    .map(l => ({ nom: l.libelle, ref: C.round(l.total), v: C.round(l.total) }));
+  const n = ref26.payants;
+  const today = C.today();
+  const dettes = [
+    ...(await membres(db, null)).filter(m => m.du > 0.005).map(m => ({ nom: `Avances de ${m.nom}`, v: C.round(m.du), on: true })),
+    ...(await C.nonRegles(db, today)).filter(e => e.sens === 'depense')
+      .map(e => ({ nom: e.tiers ? `${e.libelle} (${e.tiers})` : e.libelle, v: C.round(e.montant), on: true })),
+  ];
+  let tresorerie = 0;
+  const exercice = C.containing(await C.listExercices(db), today);
+  if (exercice) {
+    tresorerie = C.round((await C.soldesComptes(db, exercice, today))
+      .filter(c => c.actif && ['banque', 'caisse'].includes(c.type)).reduce((t, c) => t + c.solde, 0));
+  }
+  return {
+    edition: ed, precedent: prev && { ...prev, payants: n },
+    etat: {
+      payants: n || 200, invites: 0,
+      prix: n ? C.round(ref26.bill / n) : 0,
+      bar: n ? C.round(ref26.bar / n) : 0,
+      coutBar: ref26.bar ? Math.round(ref26.achats / ref26.bar * 1000) / 10 : 0,
+      resto: 0, coutResto: 0, reprises27: 0,
+      tresorerie, reserve: 0, ref26,
+      recettes: lignes('recette'), depenses: lignes('depense'), dettes,
+    },
+  };
+}
+
+// État enregistré d'une simulation (JSON), ou null
+async function simulateur(db, editionId) {
+  const raw = await parametre(db, `simulateur_${editionId}`, null);
+  if (!raw) return null;
+  try { return JSON.parse(raw); } catch { return null; }
+}
+
+// Contrôle de forme avant enregistrement : nombres finis, textes courts, listes bornées
+function simulateurValide(etat) {
+  const num = v => (typeof v === 'number' && Number.isFinite(v) && Math.abs(v) < 1e8 ? Math.round(v * 100) / 100 : 0);
+  const txt = v => String(v ?? '').slice(0, 160);
+  const liste = (l, f) => (Array.isArray(l) ? l.slice(0, 100).map(f) : []);
+  if (!etat || typeof etat !== 'object') throw new Error('Simulation invalide.');
+  const ref = etat.ref26 || {};
+  return {
+    payants: Math.max(0, Math.round(num(etat.payants))), invites: Math.max(0, Math.round(num(etat.invites))),
+    prix: num(etat.prix), bar: num(etat.bar), coutBar: num(etat.coutBar), resto: num(etat.resto), coutResto: num(etat.coutResto),
+    reprises27: num(etat.reprises27), tresorerie: num(etat.tresorerie), reserve: num(etat.reserve),
+    ref26: Object.fromEntries(['payants', 'bill', 'bar', 'achats', 'resto', 'achatsResto', 'reprises'].map(k => [k, num(ref[k])])),
+    recettes: liste(etat.recettes, l => ({ nom: txt(l.nom), ref: num(l.ref), v: num(l.v) })),
+    depenses: liste(etat.depenses, l => ({ nom: txt(l.nom), ref: num(l.ref), v: num(l.v) })),
+    dettes: liste(etat.dettes, d => ({ nom: txt(d.nom), v: num(d.v), on: !!d.on })),
+  };
+}
+
 module.exports = {
   parametre, setParametre, posteIds, insererEcriture, transaction, aReprendre, reprendreModules, CATEGORIES_NOTES,
   creerMembre, membres, caisses, cloturerCaisse, CANAUX, frequentation, SUBSIDE_STATUTS, subsides,
   versions, referenceId, lignesVersion, creerScenario, tauxParPersonne, appliquerVariables, seuil, echeancesLegales, genererEcheances, echeances, alertes,
+  simulateurDefaut, simulateur, simulateurValide,
 };

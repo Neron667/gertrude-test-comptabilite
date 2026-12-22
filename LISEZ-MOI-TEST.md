@@ -17,6 +17,8 @@ Après le premier démarrage, onglet Banque :
 3. vérifier que la page Banque n'affiche aucune « écriture absente de l'extrait » ;
 4. saisir le solde indiqué par ING : 1 124,32 €. L'écart doit être nul.
 
+Au démarrage suivant, la simulation du budget 2027 préparée avec le trésorier est enregistrée une fois (onglet Comptabilité, Simulateur), si l'équipe n'en a pas encore.
+
 Variables Railway du service du site :
 
 | Variable | Valeur |
