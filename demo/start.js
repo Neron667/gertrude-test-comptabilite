@@ -44,7 +44,8 @@ async function ensureAdmin() {
   for (let attempt = 0; attempt < 60; attempt++) {
     const ready = await withClient(c => c.query(
       `SELECT to_regclass('compta_echeances') IS NOT NULL AND to_regclass('settings') IS NOT NULL
-              AND EXISTS (SELECT 1 FROM information_schema.columns WHERE table_name = 'compta_budget_lignes' AND column_name = 'par_personne') AS compta,
+              AND EXISTS (SELECT 1 FROM information_schema.columns WHERE table_name = 'compta_budget_lignes' AND column_name = 'par_personne')
+              AND EXISTS (SELECT 1 FROM compta_postes WHERE code = 'D-SINI') AS compta,
               EXISTS (SELECT 1 FROM information_schema.columns WHERE table_name = 'users' AND column_name = 'email_verified') AS verified`
     )).then(r => r.rows[0]).catch(() => ({}));
     if (ready.compta && ready.verified) break;
@@ -75,14 +76,28 @@ async function importDonnees() {
     if (await importGertrudeV2(pool, require(path.join(root, 'utils/comptaGestion')))) {
       console.log('🧪 Démo : comptes 2026-2027 reconstruits depuis l\'extrait ING (solde 1 124,32 €)');
     }
-    // Simulation du budget 2027 établie avec le trésorier : posée une fois, si l'équipe n'en a pas encore
+    // Corrections du 22/12/2026 (une fois)
+    const { importGertrudeV3 } = require('./import-gertrude-v3');
+    const journal = process.env.DEMO_CORRECTIONS === 'false' ? null : await importGertrudeV3(pool, require(path.join(root, 'utils/comptaGestion')));
+    if (journal) {
+      console.log('🧪 Démo : corrections du 22/12/2026 appliquées');
+      for (const ligne of journal) console.log(`   · ${ligne}`);
+    }
+    // Hypothèses du budget 2027 : posées si aucune simulation au format lié au journal n'existe encore
     const ed2027 = (await pool.query('SELECT id FROM editions WHERE annee = 2027 ORDER BY id LIMIT 1')).rows[0];
     if (ed2027) {
-      const r = await pool.query(
-        `INSERT INTO compta_parametres (cle, valeur) VALUES ($1, $2) ON CONFLICT (cle) DO NOTHING`,
-        [`simulateur_${ed2027.id}`, JSON.stringify(require('./simulation-2027'))]
-      );
-      if (r.rowCount) console.log('🧪 Démo : simulation du budget 2027 enregistrée');
+      const cle = `simulateur_${ed2027.id}`;
+      const actuel = (await pool.query('SELECT valeur FROM compta_parametres WHERE cle = $1', [cle])).rows[0];
+      let format2 = false;
+      try { format2 = !!actuel && JSON.parse(actuel.valeur).v === 2; } catch { format2 = false; }
+      if (!format2) {
+        if (actuel) {
+          await pool.query(`INSERT INTO compta_parametres (cle, valeur) VALUES ($1, $2) ON CONFLICT (cle) DO UPDATE SET valeur = EXCLUDED.valeur`, [`${cle}_ancien`, actuel.valeur]);
+        }
+        await pool.query(`INSERT INTO compta_parametres (cle, valeur) VALUES ($1, $2) ON CONFLICT (cle) DO UPDATE SET valeur = EXCLUDED.valeur`,
+          [cle, JSON.stringify(require('./simulation-2027'))]);
+        console.log('🧪 Démo : hypothèses du budget 2027 enregistrées (simulateur lié au journal)');
+      }
     }
   } finally {
     await pool.end();

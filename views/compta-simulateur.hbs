@@ -13,10 +13,9 @@
     <div class="empty-state"><p>Aucune édition du festival n'est encore créée sur le site.</p></div>
   {{else}}
   <div class="cp-sim" id="cpSim">
-    <p class="page-sub">Simulation du budget de {{edition.nom}} : chaque montant se modifie et tout se recalcule. Point de départ : les comptes de {{#if precedentNom}}{{precedentNom}}{{else}}l'édition précédente{{/if}}, les dettes de l'ASBL et la trésorerie du jour. La simulation est enregistrée automatiquement et partagée avec l'équipe ; elle ne modifie ni le journal ni les versions de budget. <span class="sim-statut" id="simStatut" aria-live="polite"></span></p>
+    <p class="page-sub">Simulation du budget de {{edition.nom}}. La colonne {{anneePrec}}, les dettes et l'argent disponible viennent du journal au {{arretFmt}} : une correction dans le journal ou la fréquentation{{#if precedentId}} (<a class="dp-link" href="/admin/comptabilite/edition?edition={{precedentId}}">comptes de {{precedentNom}}</a>){{/if}} se retrouve ici. Seules les hypothèses de {{edition.annee}} se règlent dans cette page ; elles sont enregistrées automatiquement et partagées avec l'équipe. <span class="sim-statut" id="simStatut" aria-live="polite"></span></p>
 
     <div class="page-actions cp-actions">
-      <button type="button" class="btn btn-secondary" id="simDettes">Reprendre les dettes et la banque des comptes</button>
       <button type="button" class="btn btn-secondary" id="simReset">Repartir des comptes de {{anneePrec}}</button>
     </div>
 
@@ -29,7 +28,7 @@
 
     <div class="cp-columns">
       <section class="cp-card">
-        <h2 class="section-subtitle">Affluence et prix</h2>
+        <h2 class="section-subtitle">Affluence et prix en {{edition.annee}}</h2>
         <label class="sim-row"><span>Entrées payantes<span class="sim-h" id="hPay"></span></span><input class="admin-input sim-in" type="text" inputmode="decimal" data-k="payants"></label>
         <input type="range" class="sim-slider" min="50" max="600" step="5" id="slPayants" aria-label="Entrées payantes">
         <label class="sim-row"><span>Invités et bénévoles qui consomment<span class="sim-h">Pas d'entrée payée, mais du bar</span></span><input class="admin-input sim-in" type="text" inputmode="decimal" data-k="invites"></label>
@@ -38,33 +37,32 @@
         <label class="sim-row"><span>Achats des boissons (% des ventes, invendus repris déduits)<span class="sim-h" id="hCout"></span></span><input class="admin-input sim-in" type="text" inputmode="decimal" data-k="coutBar"></label>
         <label class="sim-row"><span>Nourriture vendue (€ par personne)<span class="sim-h" id="hResto"></span></span><input class="admin-input sim-in" type="text" inputmode="decimal" data-k="resto"></label>
         <label class="sim-row"><span>Achats de la nourriture (% des ventes)<span class="sim-h" id="hCoutResto"></span></span><input class="admin-input sim-in" type="text" inputmode="decimal" data-k="coutResto"></label>
-        <label class="sim-row"><span>Entrées payantes en {{anneePrec}}<span class="sim-h">Sert aux moyennes de {{anneePrec}}</span></span><input class="admin-input sim-in" type="text" inputmode="decimal" data-r="payants"></label>
         <p class="page-sub fin-note" id="margeNote"></p>
         <p><button type="button" class="btn btn-sm btn-secondary" id="simRatios">Reprendre les moyennes de {{anneePrec}}</button></p>
       </section>
 
       <section class="cp-card">
         <h2 class="section-subtitle">Dette à rattraper</h2>
-        <table class="admin-table fin-table sim-table" id="simDettesTable"><thead><tr><th scope="col"><span class="visually-hidden">Comptée</span></th><th scope="col">Ce que l'ASBL doit</th><th scope="col" class="cp-num">Montant</th></tr></thead><tbody></tbody></table>
-        <p><button type="button" class="btn btn-sm btn-secondary" id="simAddDette">+ Ajouter une dette</button></p>
+        <table class="admin-table fin-table sim-table" id="simDettesTable"><thead><tr><th scope="col"><span class="visually-hidden">Comptée</span></th><th scope="col">Ce que l'ASBL doit au {{arretFmt}}</th><th scope="col" class="cp-num">Montant</th></tr></thead><tbody></tbody></table>
+        <p><button type="button" class="btn btn-sm btn-secondary" id="simAddDette">+ Ajouter une dette hors journal</button></p>
         <table class="admin-table fin-table sim-table">
-          <tr><td>Argent en banque et en caisse</td><td class="cp-num"><input class="admin-input sim-in" type="text" inputmode="decimal" data-k="tresorerie" aria-label="Argent en banque et en caisse"></td></tr>
+          <tr><td>Argent en banque et en caisse<span class="sim-h" id="hTreso"></span></td><td class="cp-num" id="tresorerie"></td></tr>
           <tr><td>Dont à garder en réserve</td><td class="cp-num"><input class="admin-input sim-in" type="text" inputmode="decimal" data-k="reserve" aria-label="Réserve"></td></tr>
           <tr class="fin-total"><td>Dette à rattraper avec {{edition.nom}}</td><td class="cp-num" id="objectif"></td></tr>
         </table>
-        <p class="page-sub fin-note">Dette à rattraper = dettes cochées − (argent disponible − réserve). Une dette budgétée en dépense (une franchise, par exemple) reste décochée ici pour ne pas la compter deux fois.</p>
+        <p class="page-sub fin-note">Dette à rattraper = dettes cochées − (argent disponible − réserve). Les dettes et l'argent viennent du journal ; un sinistre (franchise, matériel cassé) est décoché par défaut, car il est budgété en dépense.</p>
       </section>
     </div>
 
     <div class="cp-columns">
       <section class="cp-card">
         <h2 class="section-subtitle">Recettes</h2>
-        <table class="admin-table fin-table sim-table"><thead><tr><th scope="col">Poste</th><th scope="col" class="cp-num">{{anneePrec}}</th><th scope="col" class="cp-num">{{edition.annee}}</th></tr></thead>
+        <table class="admin-table fin-table sim-table"><thead><tr><th scope="col">Poste</th><th scope="col" class="cp-num">{{anneePrec}} (journal)</th><th scope="col" class="cp-num">{{edition.annee}}</th></tr></thead>
           <tbody>
-            <tr><td>Billetterie <span class="text-muted">(payants × prix)</span></td><td class="cp-num"><input class="admin-input sim-in" type="text" inputmode="decimal" data-r="bill" aria-label="Billetterie {{anneePrec}}"></td><td class="cp-num" id="rBill"></td></tr>
-            <tr><td>Boissons <span class="text-muted">(personnes × ventes)</span></td><td class="cp-num"><input class="admin-input sim-in" type="text" inputmode="decimal" data-r="bar" aria-label="Boissons {{anneePrec}}"></td><td class="cp-num" id="rBar"></td></tr>
-            <tr><td>Nourriture <span class="text-muted">(personnes × ventes)</span></td><td class="cp-num"><input class="admin-input sim-in" type="text" inputmode="decimal" data-r="resto" aria-label="Nourriture {{anneePrec}}"></td><td class="cp-num" id="rResto"></td></tr>
-            <tr><td>Reprise des boissons invendues <span class="text-muted">(déjà déduite du % d'achats)</span></td><td class="cp-num"><input class="admin-input sim-in" type="text" inputmode="decimal" data-r="reprises" aria-label="Reprise des invendus {{anneePrec}}"></td><td class="cp-num"><input class="admin-input sim-in" type="text" inputmode="decimal" data-k="reprises27" aria-label="Reprise des invendus {{edition.annee}}"></td></tr>
+            <tr><td>Billetterie <span class="text-muted">(payants × prix)</span></td><td class="cp-num" id="ref_bill"></td><td class="cp-num" id="rBill"></td></tr>
+            <tr><td>Bar, boissons <span class="text-muted">(personnes × ventes)</span></td><td class="cp-num" id="ref_bar"></td><td class="cp-num" id="rBar"></td></tr>
+            <tr><td>Nourriture <span class="text-muted">(personnes × ventes)</span></td><td class="cp-num" id="ref_resto"></td><td class="cp-num" id="rResto"></td></tr>
+            <tr><td>Reprise de boissons invendues <span class="text-muted">(déjà déduite du % d'achats)</span></td><td class="cp-num" id="ref_reprises"></td><td class="cp-num"><input class="admin-input sim-in" type="text" inputmode="decimal" data-k="reprises27" aria-label="Reprise des invendus {{edition.annee}}"></td></tr>
           </tbody>
           <tbody id="recettesFixes"></tbody>
           <tbody><tr class="fin-total"><td>Total des recettes</td><td class="cp-num" id="rTot26"></td><td class="cp-num" id="rTot"></td></tr></tbody>
@@ -73,10 +71,10 @@
       </section>
       <section class="cp-card">
         <h2 class="section-subtitle">Dépenses</h2>
-        <table class="admin-table fin-table sim-table"><thead><tr><th scope="col">Poste</th><th scope="col" class="cp-num">{{anneePrec}}</th><th scope="col" class="cp-num">{{edition.annee}}</th></tr></thead>
+        <table class="admin-table fin-table sim-table"><thead><tr><th scope="col">Poste</th><th scope="col" class="cp-num">{{anneePrec}} (journal)</th><th scope="col" class="cp-num">{{edition.annee}}</th></tr></thead>
           <tbody>
-            <tr><td>Achats des boissons <span class="text-muted">(% des ventes)</span></td><td class="cp-num"><input class="admin-input sim-in" type="text" inputmode="decimal" data-r="achats" aria-label="Achats des boissons {{anneePrec}}"></td><td class="cp-num" id="dBar"></td></tr>
-            <tr><td>Achats de la nourriture <span class="text-muted">(% des ventes)</span></td><td class="cp-num"><input class="admin-input sim-in" type="text" inputmode="decimal" data-r="achatsResto" aria-label="Achats de la nourriture {{anneePrec}}"></td><td class="cp-num" id="dResto"></td></tr>
+            <tr><td>Achats du bar <span class="text-muted">(% des ventes)</span></td><td class="cp-num" id="ref_achats"></td><td class="cp-num" id="dBar"></td></tr>
+            <tr><td>Achats de nourriture <span class="text-muted">(% des ventes)</span></td><td class="cp-num" id="ref_achatsResto"></td><td class="cp-num" id="dResto"></td></tr>
           </tbody>
           <tbody id="depensesFixes"></tbody>
           <tbody><tr class="fin-total"><td>Total des dépenses</td><td class="cp-num" id="dTot26"></td><td class="cp-num" id="dTot"></td></tr></tbody>

@@ -983,21 +983,23 @@ router.get('/simulateur', isFinance, async (req, res, next) => {
     const base = { hideNav: true, noIndex: true, pageTitle: 'Simulateur de budget', tab: 'simulateur', editionView: true, pickerAction: '/admin/comptabilite/simulateur' };
     if (!edition) return res.render('compta-simulateur.hbs', { ...base, vide: true });
     req.session.comptaSimEditionId = edition.id;
-    const [defaut, etat] = await Promise.all([G.simulateurDefaut(db, edition.id), G.simulateur(db, edition.id)]);
+    const [base2, etat] = await Promise.all([G.simulateurBase(db, edition.id), G.simulateur(db, edition.id)]);
     res.render('compta-simulateur.hbs', {
       ...base,
       ...viewOptions(ctx),
       editionsPicker: list.map(e => ({ id: e.id, nom: e.nom, selected: e.id === edition.id })),
       edition: { ...edition, dateFmt: edition.date_event ? new Date(edition.date_event).toLocaleDateString('fr-BE', { day: 'numeric', month: 'long', year: 'numeric' }) : '' },
-      anneePrec: defaut.precedent ? defaut.precedent.annee : edition.annee - 1,
-      precedentNom: defaut.precedent ? defaut.precedent.nom : null,
+      anneePrec: base2.precedent ? base2.precedent.annee : edition.annee - 1,
+      precedentNom: base2.precedent ? base2.precedent.nom : null,
+      precedentId: base2.precedent ? base2.precedent.id : null,
+      arretFmt: C.frDate(base2.arret),
       simData: {
         editionId: edition.id,
         annee: edition.annee,
-        precedent: defaut.precedent ? { nom: defaut.precedent.nom, annee: defaut.precedent.annee } : null,
-        etat: etat || defaut.etat,
-        defaut: defaut.etat,
-        enregistre: !!etat,
+        precedent: base2.precedent ? { id: base2.precedent.id, nom: base2.precedent.nom, annee: base2.precedent.annee } : null,
+        ref: base2.ref, postes: base2.postes, dettes: base2.dettes,
+        tresorerie: base2.tresorerie, tresorerieDetail: base2.tresorerieDetail,
+        etat: etat || base2.defaut, defaut: base2.defaut, enregistre: !!etat,
       },
     });
   } catch (err) { next(err); }

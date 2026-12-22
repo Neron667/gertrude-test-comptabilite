@@ -563,52 +563,74 @@ async function alertes(db) {
 }
 
 // ── Simulateur de budget ──
-// Point de départ d'une simulation pour une édition : les comptes complets de l'édition précédente
-// (billetterie, bar et achats du bar suivent les participants ; les autres postes sont repris tels quels),
-// les dettes de l'ASBL (avances des membres, pièces à payer) et la trésorerie du jour.
-async function simulateurDefaut(db, editionId) {
+// Le simulateur est lié au journal : la colonne de l'édition précédente, les dettes et la trésorerie sont
+// recalculées à chaque ouverture. Seules les hypothèses de l'édition simulée sont enregistrées.
+const SIM_VARIABLES = { bill: 'R-BILL', bar: 'R-BAR', resto: 'R-REST', reprises: 'R-INVD', achats: 'D-BAR', achatsResto: 'D-REST' };
+
+async function simulateurBase(db, editionId) {
   const ed = (await db.query('SELECT id, nom, annee FROM editions WHERE id = $1', [editionId])).rows[0];
   if (!ed) throw new Error('Édition introuvable.');
   const prev = (await db.query('SELECT id, nom, annee FROM editions WHERE annee < $1 ORDER BY annee DESC, id DESC LIMIT 1', [ed.annee])).rows[0] || null;
-  const r = prev ? await C.rapportEdition(db, prev.id, null) : { lignes: [] };
+  const r = prev ? await C.rapportEdition(db, prev.id, null) : { lignes: (await db.query('SELECT id, code, libelle, sens, actif FROM compta_postes ORDER BY sens DESC, ordre')).rows.map(l => ({ ...l, total: 0 })) };
   const freq = prev ? await frequentation(db, prev.id) : { payants: 0 };
   const total = code => C.round((r.lignes.find(l => l.code === code) || { total: 0 }).total);
-  const ref26 = { payants: freq.payants || 0, bill: total('R-BILL'), bar: total('R-BAR'), achats: total('D-BAR'), resto: 0, achatsResto: 0, reprises: 0 };
-  const lignes = sens => r.lignes
-    .filter(l => l.sens === sens && !['R-BILL', 'R-BAR', 'D-BAR'].includes(l.code) && (l.total || l.actif))
-    .map(l => ({ nom: l.libelle, ref: C.round(l.total), v: C.round(l.total) }));
-  const n = ref26.payants;
+  const ref = { payants: freq.payants || 0 };
+  for (const [k, code] of Object.entries(SIM_VARIABLES)) ref[k] = total(code);
+  const codesVariables = Object.values(SIM_VARIABLES);
+  const postes = r.lignes
+    .filter(l => !codesVariables.includes(l.code) && (l.actif || l.total))
+    .map(l => ({ code: l.code, nom: l.libelle, sens: l.sens, ref: C.round(l.total) }));
+
+  // Dettes du jour : avances des membres, pièces à payer (un sinistre est budgété en dépense, pas en dette)
   const today = C.today();
+  const sinistre = (await db.query("SELECT id FROM compta_postes WHERE code = 'D-SINI'")).rows[0];
+  const nonRegles = (await C.nonRegles(db, today)).filter(e => e.sens === 'depense');
+  const postesDettes = nonRegles.length
+    ? Object.fromEntries((await db.query('SELECT id, poste_id FROM compta_ecritures WHERE id = ANY($1)', [nonRegles.map(e => e.id)])).rows.map(x => [x.id, x.poste_id]))
+    : {};
   const dettes = [
-    ...(await membres(db, null)).filter(m => m.du > 0.005).map(m => ({ nom: `Avances de ${m.nom}`, v: C.round(m.du), on: true })),
-    ...(await C.nonRegles(db, today)).filter(e => e.sens === 'depense')
-      .map(e => ({ nom: e.tiers ? `${e.libelle} (${e.tiers})` : e.libelle, v: C.round(e.montant), on: true })),
+    ...(await membres(db, null)).filter(m => m.du > 0.005).map(m => ({ key: `m${m.id}`, nom: `Avances de ${m.nom}`, v: C.round(m.du), defautOn: true })),
+    ...nonRegles.map(e => ({ key: `e${e.id}`, nom: e.tiers && !e.libelle.includes(e.tiers) ? `${e.libelle} (${e.tiers})` : e.libelle, v: C.round(e.montant),
+      defautOn: !(sinistre && postesDettes[e.id] === sinistre.id) })),
   ];
+
   let tresorerie = 0;
+  let detail = [];
   const exercice = C.containing(await C.listExercices(db), today);
   if (exercice) {
-    tresorerie = C.round((await C.soldesComptes(db, exercice, today))
-      .filter(c => c.actif && ['banque', 'caisse'].includes(c.type)).reduce((t, c) => t + c.solde, 0));
+    detail = (await C.soldesComptes(db, exercice, today)).filter(c => c.actif && ['banque', 'caisse'].includes(c.type))
+      .map(c => ({ nom: c.nom, solde: c.solde }));
+    tresorerie = C.round(detail.reduce((t, c) => t + c.solde, 0));
   }
-  return {
-    edition: ed, precedent: prev && { ...prev, payants: n },
-    etat: {
-      payants: n || 200, invites: 0,
-      prix: n ? C.round(ref26.bill / n) : 0,
-      bar: n ? C.round(ref26.bar / n) : 0,
-      coutBar: ref26.bar ? Math.round(ref26.achats / ref26.bar * 1000) / 10 : 0,
-      resto: 0, coutResto: 0, reprises27: 0,
-      tresorerie, reserve: 0, ref26,
-      recettes: lignes('recette'), depenses: lignes('depense'), dettes,
+  const n = ref.payants;
+  const defaut = {
+    v: 2,
+    hyp: {
+      payants: n || 200, invites: 0, reserve: 0, reprises27: 0,
+      prix: n ? C.round(ref.bill / n) : 0,
+      bar: n ? C.round(ref.bar / n) : 0,
+      coutBar: ref.bar ? Math.round((ref.achats - ref.reprises) / ref.bar * 1000) / 10 : 0,
+      resto: n ? C.round(ref.resto / n) : 0,
+      coutResto: ref.resto ? Math.round(ref.achatsResto / ref.resto * 1000) / 10 : 0,
     },
+    postes: Object.fromEntries(postes.map(l => [l.code, l.ref])),
+    extras: { recettes: [], depenses: [] },
+    dettes: {},
+    dettesExtra: [],
+  };
+  return {
+    edition: ed, precedent: prev, arret: today, ref, postes, dettes, tresorerie, tresorerieDetail: detail, defaut,
   };
 }
 
-// État enregistré d'une simulation (JSON), ou null
+// Hypothèses enregistrées (format 2), ou null ; un ancien format est ignoré
 async function simulateur(db, editionId) {
   const raw = await parametre(db, `simulateur_${editionId}`, null);
   if (!raw) return null;
-  try { return JSON.parse(raw); } catch { return null; }
+  try {
+    const etat = JSON.parse(raw);
+    return etat && etat.v === 2 ? etat : null;
+  } catch { return null; }
 }
 
 // Contrôle de forme avant enregistrement : nombres finis, textes courts, listes bornées
@@ -616,16 +638,25 @@ function simulateurValide(etat) {
   const num = v => (typeof v === 'number' && Number.isFinite(v) && Math.abs(v) < 1e8 ? Math.round(v * 100) / 100 : 0);
   const txt = v => String(v ?? '').slice(0, 160);
   const liste = (l, f) => (Array.isArray(l) ? l.slice(0, 100).map(f) : []);
-  if (!etat || typeof etat !== 'object') throw new Error('Simulation invalide.');
-  const ref = etat.ref26 || {};
+  const cles = (o, f) => Object.fromEntries(Object.entries(o && typeof o === 'object' && !Array.isArray(o) ? o : {})
+    .filter(([k]) => /^[A-Za-z0-9-]{1,30}$/.test(k)).slice(0, 300).map(([k, v]) => [k, f(v)]));
+  if (!etat || typeof etat !== 'object' || Array.isArray(etat)) throw new Error('Simulation invalide.');
+  const h = etat.hyp || {};
+  const extras = etat.extras || {};
   return {
-    payants: Math.max(0, Math.round(num(etat.payants))), invites: Math.max(0, Math.round(num(etat.invites))),
-    prix: num(etat.prix), bar: num(etat.bar), coutBar: num(etat.coutBar), resto: num(etat.resto), coutResto: num(etat.coutResto),
-    reprises27: num(etat.reprises27), tresorerie: num(etat.tresorerie), reserve: num(etat.reserve),
-    ref26: Object.fromEntries(['payants', 'bill', 'bar', 'achats', 'resto', 'achatsResto', 'reprises'].map(k => [k, num(ref[k])])),
-    recettes: liste(etat.recettes, l => ({ nom: txt(l.nom), ref: num(l.ref), v: num(l.v) })),
-    depenses: liste(etat.depenses, l => ({ nom: txt(l.nom), ref: num(l.ref), v: num(l.v) })),
-    dettes: liste(etat.dettes, d => ({ nom: txt(d.nom), v: num(d.v), on: !!d.on })),
+    v: 2,
+    hyp: {
+      payants: Math.max(0, Math.round(num(h.payants))), invites: Math.max(0, Math.round(num(h.invites))),
+      prix: num(h.prix), bar: num(h.bar), coutBar: num(h.coutBar), resto: num(h.resto), coutResto: num(h.coutResto),
+      reprises27: num(h.reprises27), reserve: num(h.reserve),
+    },
+    postes: cles(etat.postes, num),
+    extras: {
+      recettes: liste(extras.recettes, l => ({ nom: txt(l.nom), v: num(l.v) })),
+      depenses: liste(extras.depenses, l => ({ nom: txt(l.nom), v: num(l.v) })),
+    },
+    dettes: cles(etat.dettes, v => !!v),
+    dettesExtra: liste(etat.dettesExtra, d => ({ nom: txt(d.nom), v: num(d.v), on: !!d.on })),
   };
 }
 
@@ -633,5 +664,5 @@ module.exports = {
   parametre, setParametre, posteIds, insererEcriture, transaction, aReprendre, reprendreModules, CATEGORIES_NOTES,
   creerMembre, membres, caisses, cloturerCaisse, CANAUX, frequentation, SUBSIDE_STATUTS, subsides,
   versions, referenceId, lignesVersion, creerScenario, tauxParPersonne, appliquerVariables, seuil, echeancesLegales, genererEcheances, echeances, alertes,
-  simulateurDefaut, simulateur, simulateurValide,
+  simulateurBase, simulateur, simulateurValide, SIM_VARIABLES,
 };

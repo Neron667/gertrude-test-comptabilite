@@ -17,7 +17,7 @@ Après le premier démarrage, onglet Banque :
 3. vérifier que la page Banque n'affiche aucune « écriture absente de l'extrait » ;
 4. saisir le solde indiqué par ING : 1 124,32 €. L'écart doit être nul.
 
-Au démarrage suivant, la simulation du budget 2027 préparée avec le trésorier est enregistrée une fois (onglet Comptabilité, Simulateur), si l'équipe n'en a pas encore.
+Au démarrage suivant, `demo/import-gertrude-v3.js` applique une fois les corrections du 22/12/2026 (doublons, sponsors jamais reçus, caisse, SumUp, Stripe, Théotime, Colruyt, sinistres, fréquentation) et remet à payer les dettes marquées payées sur ING sans virement. Le détail s'affiche dans les journaux de Railway (lignes « · »). Les hypothèses du budget 2027 sont posées dans le simulateur, lié au journal. Pour ne pas appliquer les corrections : variable `DEMO_CORRECTIONS=false`.
 
 Variables Railway du service du site :
 
