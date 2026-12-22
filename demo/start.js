@@ -78,7 +78,7 @@ async function importDonnees() {
       console.log('🧪 Démo : comptes 2026-2027 reconstruits depuis l\'extrait ING (solde 1 124,32 €)');
     }
     // Corrections du 22/12/2026 (une fois)
-    const { importGertrudeV3, importGertrudeV4, importGertrudeV5, importGertrudeV6, importGertrudeV7, importGertrudeV8, importGertrudeV9 } = require('./import-gertrude-v3');
+    const { importGertrudeV3, importGertrudeV4, importGertrudeV5, importGertrudeV6, importGertrudeV7, importGertrudeV8, importGertrudeV9, importGertrudeV10 } = require('./import-gertrude-v3');
     const journal = process.env.DEMO_CORRECTIONS === 'false' ? null : await importGertrudeV3(pool, require(path.join(root, 'utils/comptaGestion')));
     if (journal) {
       console.log('🧪 Démo : corrections du 22/12/2026 appliquées');
@@ -108,6 +108,11 @@ async function importDonnees() {
     if (journal8 && journal8.length) {
       console.log('🧪 Démo : cotisations');
       for (const ligne of journal8) console.log(`   · ${ligne}`);
+    }
+    const journal10 = process.env.DEMO_CORRECTIONS === 'false' ? null : await importGertrudeV10(pool);
+    if (journal10 && journal10.length) {
+      console.log('🧪 Démo : doublons de cotisation et petites dépenses');
+      for (const ligne of journal10) console.log(`   · ${ligne}`);
     }
     const journal9 = process.env.DEMO_CORRECTIONS === 'false' ? null : await importGertrudeV9(pool, require(path.join(root, 'utils/comptaGestion')));
     if (journal9 && journal9.length) {

@@ -356,6 +356,9 @@ router.post('/membres/:id(\\d+)/operation', isFinance, async (req, res) => {
     if (req.body.type === 'cotisation') {
       const postes = await G.posteIds(db);
       const periode = C.text(req.body.periode, 20) || null;
+      // Une cotisation par membre et par période : une seconde serait comptée deux fois (et en banque)
+      const deja = periode && (membre.cotisations || []).find(c => c.periode === periode);
+      if (deja) throw new Error(`${membre.nom} a déjà payé sa cotisation ${periode} (${C.euro(deja.montant)} le ${C.frDate(deja.date)}). Pour la rattacher à une autre période, corriger la période sur la fiche de cette cotisation.`);
       f = { sens: 'recette', poste_id: postes['R-COTI'], compte_id: compte.id, montant: m, date_piece: date, date_reglement: date,
         libelle: `Cotisation${periode ? ` ${periode}` : ''}`, tiers: membre.nom, membre_id: membre.id, periode_cotisation: periode, source: 'manuel' };
     } else if (req.body.type === 'remboursement') {

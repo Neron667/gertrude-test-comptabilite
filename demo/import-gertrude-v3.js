@@ -422,4 +422,51 @@ async function importGertrudeV9(db, G) {
   return journal;
 }
 
-module.exports = { importGertrudeV3, importGertrudeV4, importGertrudeV5, importGertrudeV6, importGertrudeV7, importGertrudeV8, importGertrudeV9 };
+// 23/12/2026 (soir) : d'après les captures du site de test. Cotisations de Tanguy saisies une seconde fois
+// le 22/12 (12 € et 0,10 €, sur ING sans virement) et petites dépenses passées sur le compte de Bernard
+// (impression A2 3,50 €, envoi des étiquettes 9,95 €) : annulées, la trésorerie et le compte de Bernard reviennent.
+async function importGertrudeV10(db) {
+  const MARK = 'demo_import_gertrude_v10';
+  const done = await db.query('SELECT 1 FROM settings WHERE key = $1', [MARK]).catch(() => ({ rows: [] }));
+  if (done.rows.length) return null;
+  const C = require('../utils/compta');
+  const journal = [];
+  const AUTEUR = 'Corrections du 23/12/2026';
+  const annuler = async (e, motif) => {
+    const { rows } = await db.query(
+      `UPDATE compta_ecritures SET annulee = true, motif_annulation = $2, annulee_par_nom = $3, annulee_at = now(), version = version + 1, modifie_par_nom = $3, updated_at = now()
+        WHERE id = $1 AND NOT annulee RETURNING *`, [e.id, motif, AUTEUR]);
+    if (!rows.length) return false;
+    await db.query('INSERT INTO compta_historique (ecriture_id, action, auteur_nom, avant, apres) VALUES ($1, $2, $3, $4, $5)',
+      [e.id, 'annulation', AUTEUR, JSON.stringify(C.snapshot(e)), JSON.stringify(C.snapshot(rows[0]))]);
+    const libres = (await db.query('DELETE FROM compta_rapprochements WHERE ecriture_id = $1 RETURNING ligne_id', [e.id])).rows;
+    for (const l of libres) await db.query(`UPDATE compta_banque_lignes SET statut = 'a_traiter' WHERE id = $1 AND NOT EXISTS (SELECT 1 FROM compta_rapprochements WHERE ligne_id = $1)`, [l.ligne_id]);
+    return true;
+  };
+  // Cotisations en double : par membre et par période, on garde celle reliée à un virement (sinon la plus ancienne)
+  const cotis = (await db.query(
+    `SELECT e.*, to_char(e.date_piece, 'DD/MM/YYYY') AS date_fr, EXISTS (SELECT 1 FROM compta_rapprochements r WHERE r.ecriture_id = e.id) AS rapprochee
+       FROM compta_ecritures e JOIN compta_postes p ON p.id = e.poste_id
+      WHERE p.code = 'R-COTI' AND NOT e.annulee AND e.membre_id IS NOT NULL AND e.periode_cotisation IS NOT NULL
+      ORDER BY e.membre_id, e.periode_cotisation, (EXISTS (SELECT 1 FROM compta_rapprochements r WHERE r.ecriture_id = e.id)) DESC, e.date_piece, e.id`)).rows;
+  const vus = new Set();
+  for (const e of cotis) {
+    const k = `${e.membre_id}|${e.periode_cotisation}`;
+    if (!vus.has(k)) { vus.add(k); continue; }
+    if (e.rapprochee) continue;
+    if (await annuler(e, 'Cotisation saisie deux fois pour la même période (sans virement correspondant)')) {
+      journal.push(`Cotisation en double annulée : ${e.tiers || 'membre'} ${e.periode_cotisation}, ${C.euro(e.montant)} du ${e.date_fr}`);
+    }
+  }
+  // Petites dépenses réglées hors de l'ASBL mais passées sur un compte de membre
+  const petites = (await db.query(
+    `SELECT e.* FROM compta_ecritures e JOIN compta_comptes c ON c.id = e.compte_id
+      WHERE NOT e.annulee AND c.type = 'membre' AND e.libelle IN ('Impression NB en A2 (Bureau Vallée)', 'Envoi des étiquettes à Cheers & Buddies')`)).rows;
+  for (const e of petites) {
+    if (await annuler(e, 'Réglée hors de l\'ASBL, sans avance à rembourser')) journal.push(`« ${e.libelle} » (${C.euro(e.montant)}) retirée du compte de membre`);
+  }
+  await db.query('INSERT INTO settings (key, value) VALUES ($1, $2)', [MARK, new Date().toISOString()]);
+  return journal;
+}
+
+module.exports = { importGertrudeV3, importGertrudeV4, importGertrudeV5, importGertrudeV6, importGertrudeV7, importGertrudeV8, importGertrudeV9, importGertrudeV10 };
