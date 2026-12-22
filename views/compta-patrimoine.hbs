@@ -1,0 +1,111 @@
+{{> admin_theme}}
+<link rel="stylesheet" href="/stylesheets/admin.css?v={{buildId}}">
+<link rel="stylesheet" href="/stylesheets/depenses.css?v={{buildId}}">
+<link rel="stylesheet" href="/stylesheets/compta.css?v={{buildId}}">
+
+<div class="admin-layout">
+{{> admin_sidebar active="comptabilite"}}
+<main class="admin-main admin-main--page" id="adminMain" tabindex="-1">
+<div class="jourj-page" id="cpPatrimoine">
+  {{> compta_tabs}}
+
+  <p class="page-sub">Ce que l'ASBL possède en plus de l'argent de ses comptes : stocks (boissons, nourriture…), matériel, cautions versées ou tout autre bien. La valeur est une estimation (quantité × valeur unitaire) ; elle s'ajoute aux avoirs de l'état du patrimoine, du rapport Excel et du dossier de clôture. Un bien vendu, consommé ou perdu se sort du patrimoine à sa date.</p>
+  <div class="page-actions cp-actions"><button type="button" class="btn btn-primary" id="cpBienNew"><svg class="ic" aria-hidden="true"><use href="#i-plus"/></svg> Ajouter un bien</button></div>
+
+  <div class="kpi-grid">
+    <div class="kpi"><span class="kpi-label">Stocks et matériel au {{arretFmt}}</span><span class="kpi-value">{{totalFmt}}</span><span class="kpi-note">Valeur estimée</span></div>
+  </div>
+
+  {{#each parCategorie}}
+  <h2 class="section-subtitle">{{this.label}} <span class="text-muted">· {{this.totalFmt}}</span></h2>
+  <div class="admin-table-card">
+    <table class="admin-table admin-table--cards fin-table">
+      <thead><tr><th scope="col">Bien</th><th scope="col">Quantité</th><th scope="col">Valeur unitaire</th><th scope="col">Valeur</th><th scope="col">Depuis</th><th scope="col"><span class="visually-hidden">Actions</span></th></tr></thead>
+      <tbody>
+        {{#each this.biens}}
+        <tr>
+          <td data-label="Bien"><strong>{{this.nom}}</strong>{{#if this.lieu}}<br><span class="text-muted">{{this.lieu}}</span>{{/if}}{{#if this.note}}<br><span class="text-muted dp-pre">{{this.note}}</span>{{/if}}</td>
+          <td data-label="Quantité">{{this.quantiteFmt}}</td>
+          <td data-label="Valeur unitaire">{{this.unitaireFmt}}</td>
+          <td data-label="Valeur"><strong>{{this.valeurFmt}}</strong></td>
+          <td data-label="Depuis">{{this.entreeFmt}}</td>
+          <td class="py-actions">
+            {{#if this.fige}}<span class="badge badge-neutral" title="Figure au patrimoine d'un exercice clôturé">Clôturé</span>{{else}}<button type="button" class="btn btn-sm btn-secondary" data-bien-edit="{{safeJson this}}">Modifier</button>{{/if}}
+            <button type="button" class="btn btn-sm btn-secondary" data-bien-sortie="{{this.id}}" data-nom="{{this.nom}}">Sortir</button>
+          </td>
+        </tr>
+        {{/each}}
+      </tbody>
+    </table>
+  </div>
+  {{else}}
+  <p class="page-sub">Aucun bien inscrit au patrimoine pour le moment.</p>
+  {{/each}}
+
+  {{#if autres.length}}
+  <h2 class="section-subtitle">Sortis du patrimoine ou pas encore entrés</h2>
+  <div class="admin-table-card">
+    <table class="admin-table admin-table--cards fin-table">
+      <thead><tr><th scope="col">Bien</th><th scope="col">Valeur</th><th scope="col">Entrée</th><th scope="col">Sortie</th><th scope="col"><span class="visually-hidden">Actions</span></th></tr></thead>
+      <tbody>
+        {{#each autres}}
+        <tr class="cp-annulee">
+          <td data-label="Bien"><strong>{{this.nom}}</strong><br><span class="text-muted">{{this.categorieLabel}}</span></td>
+          <td data-label="Valeur">{{this.valeurFmt}}</td>
+          <td data-label="Entrée">{{this.entreeFmt}}</td>
+          <td data-label="Sortie">{{#if this.sortieFmt}}{{this.sortieFmt}} · {{this.motif_sortie}}{{else}}—{{/if}}</td>
+          <td class="py-actions">{{#if this.sortieFmt}}<button type="button" class="btn btn-sm btn-secondary" data-bien-retour="{{this.id}}" data-nom="{{this.nom}}">Remettre</button>{{else}}<button type="button" class="btn btn-sm btn-secondary" data-bien-edit="{{safeJson this}}">Modifier</button>{{/if}}</td>
+        </tr>
+        {{/each}}
+      </tbody>
+    </table>
+  </div>
+  {{/if}}
+</div>
+</main>
+</div>
+
+<div id="cpBienModal" class="gf-modal-backdrop">
+  <div class="gf-modal">
+    <button type="button" class="gf-modal-close" data-cp-close aria-label="Fermer"><svg class="ic" aria-hidden="true"><use href="#i-x"/></svg></button>
+    <h3 id="cpBienTitle">Bien</h3>
+    <form id="cpBienForm" class="gf-modal-fields" novalidate>
+      <input type="hidden" name="id" id="cpBId">
+      <div class="admin-field"><label class="admin-label" for="cpBNom">Nom</label><input class="admin-input" id="cpBNom" name="nom" type="text" maxlength="160" required placeholder="Bières Gertrude (bouteilles)"></div>
+      <div class="admin-field">
+        <label class="admin-label" for="cpBCategorie">Catégorie</label>
+        <select class="admin-input admin-input--select" id="cpBCategorie" name="categorie">{{#each categories}}<option value="{{this.key}}">{{this.label}}</option>{{/each}}</select>
+      </div>
+      <div class="cp-row-form">
+        <div class="admin-field"><label class="admin-label" for="cpBQuantite">Quantité</label><input class="admin-input" id="cpBQuantite" name="quantite" type="text" inputmode="decimal" value="1"></div>
+        <div class="admin-field"><label class="admin-label" for="cpBValeur">Valeur unitaire (€)</label><input class="admin-input" id="cpBValeur" name="valeur_unitaire" type="text" inputmode="decimal" placeholder="2,20"></div>
+      </div>
+      <p class="page-sub" id="cpBTotal" aria-live="polite"></p>
+      <div class="admin-field"><label class="admin-label" for="cpBEntree">Entrée au patrimoine</label><input class="admin-input" id="cpBEntree" name="date_entree" type="date" value="{{aujourdhui}}"></div>
+      <div class="admin-field"><label class="admin-label" for="cpBLieu">Où se trouve-t-il ? <span class="admin-label-opt">(optionnel)</span></label><input class="admin-input" id="cpBLieu" name="lieu" type="text" maxlength="200" placeholder="Chez Bernard"></div>
+      <div class="admin-field"><label class="admin-label" for="cpBNote">Note <span class="admin-label-opt">(optionnel)</span></label><textarea class="admin-input" id="cpBNote" name="note" rows="2" maxlength="2000" placeholder="Prix d'achat, état, pièce d'achat…"></textarea></div>
+      <p class="gf-modal-err" id="cpBienError" role="alert"></p>
+      <div class="gf-modal-actions">
+        <button type="button" class="btn btn-secondary" id="cpBienDelete" hidden>Supprimer (erreur)</button>
+        <button type="button" class="btn btn-secondary" data-cp-close>Annuler</button>
+        <button type="submit" class="btn btn-primary" id="cpBienSave">Enregistrer</button>
+      </div>
+    </form>
+  </div>
+</div>
+
+<div id="cpSortieModal" class="gf-modal-backdrop">
+  <div class="gf-modal">
+    <button type="button" class="gf-modal-close" data-cp-close aria-label="Fermer"><svg class="ic" aria-hidden="true"><use href="#i-x"/></svg></button>
+    <h3 id="cpSortieTitle">Sortir du patrimoine</h3>
+    <form id="cpSortieForm" class="gf-modal-fields" novalidate>
+      <div class="admin-field"><label class="admin-label" for="cpSDate">Date de sortie</label><input class="admin-input" id="cpSDate" name="date_sortie" type="date" value="{{aujourdhui}}"></div>
+      <div class="admin-field"><label class="admin-label" for="cpSMotif">Motif</label><input class="admin-input" id="cpSMotif" name="motif_sortie" type="text" maxlength="300" required placeholder="Vendu au festival 2027, consommé, perdu, cassé…"></div>
+      <p class="page-sub">Un stock vendu a déjà sa recette au journal : la sortie retire seulement sa valeur du patrimoine.</p>
+      <p class="gf-modal-err" id="cpSortieError" role="alert"></p>
+      <div class="gf-modal-actions"><button type="button" class="btn btn-secondary" data-cp-close>Annuler</button><button type="submit" class="btn btn-primary" id="cpSortieSave">Sortir</button></div>
+    </form>
+  </div>
+</div>
+<script src="/javascripts/compta.js?v={{buildId}}"></script>
+<script src="/javascripts/compta-gestion.js?v={{buildId}}"></script>

@@ -469,4 +469,29 @@ async function importGertrudeV10(db) {
   return journal;
 }
 
-module.exports = { importGertrudeV3, importGertrudeV4, importGertrudeV5, importGertrudeV6, importGertrudeV7, importGertrudeV8, importGertrudeV9, importGertrudeV10 };
+// Patrimoine hors trésorerie : stock de bières restant après le festival et matériel acheté en 2025
+// (part encore à compter selon le fichier du trésorier). Les Ecocups restent à inscrire à la main.
+async function importGertrudeV11(db) {
+  const MARK = 'demo_import_gertrude_v11';
+  const done = await db.query('SELECT 1 FROM settings WHERE key = $1', [MARK]).catch(() => ({ rows: [] }));
+  if (done.rows.length) return null;
+  const C = require('../utils/compta');
+  const journal = [];
+  const biens = [
+    ['Bières Gertrude (bouteilles)', 'stock', 80, 2.20, '2026-06-28', null,
+      'Restées après le festival 2026. Valeur au prix d\'achat (2,20 €), revendues 3,50 € pièce.'],
+    ['Matériel acheté en 2025 (lecteurs SumUp, générateur, cruches…)', 'materiel', 1, 239.60, '2026-05-01', null,
+      'Part encore à compter selon le fichier du trésorier (achats de 2025 étalés sur 2025, 2026 et 2027). Achats de 2025 : 4 lecteurs SumUp 80 €, platines 150 €, générateur 75,01 €, cruches 55 €, multiprise 15 €, bambou et rubalise 145,18 €. Une cruche prêtée aux scouts n\'est pas encore rendue.'],
+  ];
+  for (const [nom, categorie, quantite, unitaire, entree, lieu, note] of biens) {
+    const exists = (await db.query('SELECT 1 FROM compta_biens WHERE nom = $1', [nom])).rows.length;
+    if (exists) continue;
+    await db.query('INSERT INTO compta_biens (nom, categorie, quantite, valeur_unitaire, lieu, note, date_entree) VALUES ($1, $2, $3, $4, $5, $6, $7)',
+      [nom, categorie, quantite, unitaire, lieu, note, entree]);
+    journal.push(`${nom} inscrit au patrimoine : ${C.euro(quantite * unitaire)}`);
+  }
+  await db.query('INSERT INTO settings (key, value) VALUES ($1, $2)', [MARK, new Date().toISOString()]);
+  return journal;
+}
+
+module.exports = { importGertrudeV3, importGertrudeV4, importGertrudeV5, importGertrudeV6, importGertrudeV7, importGertrudeV8, importGertrudeV9, importGertrudeV10, importGertrudeV11 };

@@ -278,15 +278,36 @@ async function controles(db, exercice) {
   return rows[0];
 }
 
+// Patrimoine hors trésorerie (stocks, matériel, cautions versées…) détenu à une date donnée.
+const CATEGORIES_BIEN = {
+  stock: 'Stocks (boissons, nourriture…)',
+  materiel: 'Matériel',
+  caution: 'Cautions et garanties versées',
+  autre: 'Autres biens',
+};
+async function biens(db, arret) {
+  const { rows } = await db.query(
+    `SELECT id, nom, categorie, quantite::float AS quantite, valeur_unitaire::float AS valeur_unitaire, lieu, note,
+            to_char(date_entree, 'YYYY-MM-DD') AS date_entree, to_char(date_sortie, 'YYYY-MM-DD') AS date_sortie, motif_sortie
+       FROM compta_biens ORDER BY date_sortie IS NOT NULL, categorie, nom, id`
+  );
+  return rows.map(b => ({
+    ...b,
+    valeur: round(b.quantite * b.valeur_unitaire),
+    present: b.date_entree <= arret && (!b.date_sortie || b.date_sortie > arret),
+  }));
+}
+
 // Rapport complet d'un exercice : résultat par poste et par rubrique, trésorerie, patrimoine.
 // Pour l'exercice en cours, la trésorerie et le patrimoine sont arrêtés à aujourd'hui.
 async function rapport(db, exercice) {
   const arret = exercice.fin < today() ? exercice.fin : today() < exercice.debut ? exercice.debut : today();
-  const [postes, comptes, ouverts, ctrl] = await Promise.all([
+  const [postes, comptes, ouverts, ctrl, tousBiens] = await Promise.all([
     resultatParPoste(db, exercice),
     soldesComptes(db, exercice, arret),
     nonRegles(db, arret),
     controles(db, exercice),
+    biens(db, arret),
   ]);
 
   const totals = sens => {
@@ -315,6 +336,11 @@ async function rapport(db, exercice) {
   const ouverture = round(comptes.reduce((t, c) => t + c.ouverture, 0));
   const totalCreancesTout = round(totalCreances + creancesMembres);
   const totalDettesTout = round(totalDettes + dettesMembres);
+  const biensPresents = tousBiens.filter(b => b.present);
+  const totalBiens = round(biensPresents.reduce((t, b) => t + b.valeur, 0));
+  const biensParCategorie = Object.entries(CATEGORIES_BIEN)
+    .map(([key, label]) => ({ key, label, montant: round(biensPresents.filter(b => b.categorie === key).reduce((t, b) => t + b.valeur, 0)), nombre: biensPresents.filter(b => b.categorie === key).length }))
+    .filter(c => c.nombre);
 
   return {
     arret,
@@ -333,8 +359,11 @@ async function rapport(db, exercice) {
       totalDettes,
       dettesMembres,
       creancesMembres,
-      avoirs: round(tresorerie + totalCreancesTout),
-      net: round(tresorerie + totalCreancesTout - totalDettesTout),
+      biens: biensPresents,
+      biensParCategorie,
+      totalBiens,
+      avoirs: round(tresorerie + totalBiens + totalCreancesTout),
+      net: round(tresorerie + totalBiens + totalCreancesTout - totalDettesTout),
     },
     // Contrôle de cohérence : trésorerie d'ouverture + résultat = trésorerie à la date d'arrêt.
     // Un écart signale des soldes d'ouverture à revoir ou des mouvements hors exercice.
@@ -528,6 +557,7 @@ async function suiviModules(db, editionId) {
 
 module.exports = {
   editionsBudgetExercice,
+  CATEGORIES_BIEN, biens,
   TZ, RUBRIQUES, TYPES_COMPTE, SENS,
   round, euro, frDate, today, text, isRealDate, parseAmount, shiftDate, addYearsMinusDay,
   EXERCICE_SELECT, listExercices, containing, selectedExercice, pieceLabel, nextNumero, checkDateWritable,

@@ -137,6 +137,7 @@
           <thead><tr><th scope="col">Élément</th><th scope="col">Montant</th></tr></thead>
           <tbody>
             <tr><td>Trésorerie</td><td>{{patrimoine.tresorerieFmt}}</td></tr>
+            {{#each patrimoine.biensParCategorie}}<tr><td>{{this.label}}</td><td>{{this.montantFmt}}</td></tr>{{/each}}
             <tr><td>Créances (à encaisser)</td><td>{{patrimoine.creancesFmt}}</td></tr>
             <tr class="fin-total"><td>Avoirs</td><td>{{patrimoine.avoirsFmt}}</td></tr>
             <tr><td>Dettes (à payer)</td><td>{{patrimoine.dettesFmt}}</td></tr>
@@ -145,7 +146,7 @@
           </tbody>
         </table>
       </div>
-      <p class="page-sub fin-note">Matériel, stocks, droits et engagements : à compléter à la clôture.</p>
+      <p class="page-sub fin-note">{{#if patrimoine.biensParCategorie.length}}Stocks et matériel à leur valeur estimée.{{else}}Aucun stock ni matériel inscrit.{{/if}} <a class="dp-link" href="/admin/comptabilite/patrimoine">Gérer les stocks et le matériel</a></p>
     </section>
   </div>
 

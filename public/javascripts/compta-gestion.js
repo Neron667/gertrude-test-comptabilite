@@ -330,4 +330,56 @@
       });
     });
   }
+
+  // ── Patrimoine : stocks, matériel et autres biens ──
+  if ($('cpPatrimoine')) {
+    const bModal = $('cpBienModal');
+    const num = v => { const n = Number(String(v || '').replace(/[\s €]/g, '').replace(',', '.')); return Number.isFinite(n) ? n : 0; };
+    const total = () => {
+      const q = $('cpBQuantite').value.trim() === '' ? 1 : num($('cpBQuantite').value);
+      $('cpBTotal').textContent = `Valeur : ${euro(q * num($('cpBValeur').value))}`;
+    };
+    ['cpBQuantite', 'cpBValeur'].forEach(id => $(id).addEventListener('input', total));
+    let bienId = null;
+    const openBien = b => {
+      $('cpBienForm').reset();
+      bienId = b ? b.id : null;
+      $('cpBienTitle').textContent = b ? 'Modifier le bien' : 'Ajouter un bien au patrimoine';
+      $('cpBId').value = b ? b.id : '';
+      if (b) {
+        $('cpBNom').value = b.nom;
+        $('cpBCategorie').value = b.categorie;
+        $('cpBQuantite').value = String(b.quantite).replace('.', ',');
+        $('cpBValeur').value = Number(b.valeur_unitaire).toFixed(2).replace('.', ',');
+        $('cpBEntree').value = b.date_entree;
+        $('cpBLieu').value = b.lieu || '';
+        $('cpBNote').value = b.note || '';
+      }
+      $('cpBienDelete').hidden = !b;
+      $('cpBienError').textContent = '';
+      total();
+      open(bModal, '#cpBNom');
+    };
+    $('cpBienNew').addEventListener('click', () => openBien(null));
+    document.querySelectorAll('[data-bien-edit]').forEach(b => b.addEventListener('click', () => openBien(JSON.parse(b.dataset.bienEdit))));
+    modalForm($('cpBienForm'), $('cpBienError'), $('cpBienSave'), '/admin/comptabilite/patrimoine', () => reload('patrimoine'));
+    $('cpBienDelete').addEventListener('click', () => confirmThen(
+      { title: `Supprimer « ${$('cpBNom').value} » ?`, message: 'À utiliser seulement pour un bien inscrit par erreur. Un bien vendu, consommé ou perdu se sort du patrimoine.', confirmLabel: 'Supprimer', danger: true },
+      async () => { await post(`/admin/comptabilite/patrimoine/${bienId}/supprimer`, {}); gfModal.close(bModal, { force: true }); reload('patrimoine'); }
+    ));
+
+    let sortieId = null;
+    document.querySelectorAll('[data-bien-sortie]').forEach(b => b.addEventListener('click', () => {
+      sortieId = b.dataset.bienSortie;
+      $('cpSortieForm').reset();
+      $('cpSortieTitle').textContent = `Sortir « ${b.dataset.nom} » du patrimoine`;
+      $('cpSortieError').textContent = '';
+      open($('cpSortieModal'), '#cpSMotif');
+    }));
+    modalForm($('cpSortieForm'), $('cpSortieError'), $('cpSortieSave'), () => `/admin/comptabilite/patrimoine/${sortieId}/sortie`, () => reload('patrimoine'));
+    document.querySelectorAll('[data-bien-retour]').forEach(b => b.addEventListener('click', () => confirmThen(
+      { title: `Remettre « ${b.dataset.nom} » au patrimoine ?`, message: 'La sortie est annulée : le bien compte de nouveau dans les avoirs.', confirmLabel: 'Remettre' },
+      async () => { await post(`/admin/comptabilite/patrimoine/${b.dataset.bienRetour}/sortie`, { annuler: true }); reload('patrimoine'); }
+    )));
+  }
 })();

@@ -80,11 +80,13 @@ function buildComptaWorkbook({ exercice, rapport: r, journal }) {
   const patrimoine = [
     { element: 'AVOIRS' },
     { element: 'Trésorerie (comptes et caisses)', montant: p.tresorerie },
+    ...p.biensParCategorie.map(c => ({ element: c.label, montant: c.montant })),
     { element: 'Créances (recettes à encaisser)', montant: p.totalCreances },
     { element: 'Total des avoirs', montant: p.avoirs },
     { element: '' },
     { element: 'DETTES' },
     { element: 'Dettes (dépenses à payer)', montant: p.totalDettes },
+    ...(p.dettesMembres ? [{ element: 'Avances de membres à rembourser', montant: p.dettesMembres }] : []),
     { element: '' },
     { element: 'Patrimoine net', montant: p.net },
   ];
@@ -93,6 +95,13 @@ function buildComptaWorkbook({ exercice, rapport: r, journal }) {
   ], patrimoine);
   boldRows(sheetPatri, patrimoine, row => /^(AVOIRS|DETTES|Total|Patrimoine)/.test(row.element));
   sheetPatri.autoFilter = null;
+  if (p.biens.length) {
+    addSheet(workbook, 'Stocks et matériel', [
+      { header: 'Bien', key: 'nom', width: 36 }, { header: 'Catégorie', key: 'categorie', width: 26 },
+      { header: 'Quantité', key: 'quantite', width: 10 }, { header: 'Valeur unitaire', key: 'valeur_unitaire', format: 'euro', width: 16 },
+      { header: 'Valeur', key: 'valeur', format: 'euro', width: 14 }, { header: 'Où', key: 'lieu', width: 24 }, { header: 'Note', key: 'note', width: 40 },
+    ], p.biens.map(b => ({ ...b, categorie: C.CATEGORIES_BIEN[b.categorie] })));
+  }
   sheetPatri.addRow([]);
   sheetPatri.addRow({ element: 'Matériel, stocks, droits et engagements hors bilan : à compléter à la clôture.' });
 

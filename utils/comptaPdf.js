@@ -126,16 +126,19 @@ async function buildCloturePdf(db, exercice) {
   tableau(doc, [{ label: 'Élément', width: 363 }, { label: 'Montant', width: 120, align: 'right' }], [
     { cells: ['Avoirs', ''], bold: true },
     ['Trésorerie (comptes bancaires et caisses)', eur(tresoHorsMembres)],
+    ...p.biensParCategorie.map(c => [c.label, eur(c.montant)]),
     ['Créances (recettes à encaisser)', eur(p.totalCreances)],
-    { cells: ['Total des avoirs', eur(tresoHorsMembres + p.totalCreances)], bold: true },
+    { cells: ['Total des avoirs', eur(tresoHorsMembres + p.totalBiens + p.totalCreances)], bold: true },
     { cells: ['Dettes', ''], bold: true },
     ['Fournisseurs et autres dettes (dépenses à payer)', eur(p.totalDettes)],
     ['Dettes envers des membres (avances à rembourser)', eur(totalDus)],
     { cells: ['Total des dettes', eur(p.totalDettes + totalDus)], bold: true },
-    { cells: ['Patrimoine net', eur(tresoHorsMembres + p.totalCreances - p.totalDettes - totalDus)], bold: true },
+    { cells: ['Patrimoine net', eur(tresoHorsMembres + p.totalBiens + p.totalCreances - p.totalDettes - totalDus)], bold: true },
   ]);
   if (dusMembres.length) note(doc, `Avances à rembourser : ${dusMembres.map(m => `${m.nom} ${C.euro(m.du)}`).join(', ')}.`);
-  note(doc, 'Matériel, stocks, droits et engagements hors bilan : à compléter si nécessaire avant l\'assemblée.');
+  if (p.biens.length) note(doc, `Biens (valeur estimée) : ${p.biens.map(b => `${b.nom}${b.quantite !== 1 ? ` (${String(b.quantite).replace('.', ',')} × ${C.euro(b.valeur_unitaire)})` : ''} ${C.euro(b.valeur)}`).join(', ')}.`);
+  else note(doc, 'Aucun stock ni matériel inscrit au patrimoine.');
+  note(doc, 'Droits et engagements hors bilan : à compléter si nécessaire avant l\'assemblée.');
 
   // 6. Budget de l'exercice suivant
   if (budgetSuivant && budgetSuivant.some(x => x.budget)) {

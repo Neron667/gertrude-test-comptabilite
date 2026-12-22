@@ -695,4 +695,131 @@ router.get('/cloture.pdf', isFinance, async (req, res) => {
   }
 });
 
+// ── Patrimoine : stocks, matériel et autres biens ──
+
+// Un exercice clôturé garde son état du patrimoine : un bien qui y figurait ne se modifie plus, il se
+// sort du patrimoine (date de sortie après la clôture). Les dates ne tombent pas dans un exercice clôturé.
+const dateBienLibre = (exercices, iso, label) => {
+  const ex = C.containing(exercices, iso);
+  if (ex && ex.statut === 'cloture') throw new Error(`${label} : l'exercice ${ex.libelle} est clôturé.`);
+};
+const figeParCloture = (exercices, bien) => exercices.find(e => e.statut === 'cloture'
+  && bien.date_entree <= e.fin && (!bien.date_sortie || bien.date_sortie > e.fin));
+
+function parseBien(body) {
+  const nom = C.text(body.nom, 160);
+  if (!nom) throw new Error('Nom du bien manquant.');
+  const categorie = C.CATEGORIES_BIEN[body.categorie] ? body.categorie : null;
+  if (!categorie) throw new Error('Catégorie invalide.');
+  const quantite = body.quantite === '' || body.quantite == null ? 1 : C.parseAmount(body.quantite);
+  if (!quantite || quantite <= 0) throw new Error('Quantité invalide.');
+  const valeur = C.parseAmount(body.valeur_unitaire, { allowZero: true });
+  if (valeur === null) throw new Error('Valeur unitaire invalide.');
+  const dateEntree = body.date_entree || C.today();
+  if (!C.isRealDate(dateEntree)) throw new Error('Date d\'entrée invalide.');
+  return { nom, categorie, quantite, valeur_unitaire: valeur, lieu: C.text(body.lieu, 200) || null, note: C.text(body.note, 2000) || null, date_entree: dateEntree };
+}
+
+router.get('/patrimoine', isFinance, async (req, res, next) => {
+  try {
+    const ctx = await shell(req);
+    const arret = ctx.exerciceBrut ? (ctx.exerciceBrut.fin < C.today() ? ctx.exerciceBrut.fin : C.today()) : C.today();
+    const tous = await C.biens(db, arret);
+    const fmt = b => ({
+      ...b,
+      categorieLabel: C.CATEGORIES_BIEN[b.categorie],
+      quantiteFmt: String(b.quantite).replace('.', ','),
+      unitaireFmt: C.euro(b.valeur_unitaire),
+      valeurFmt: C.euro(b.valeur),
+      entreeFmt: C.frDate(b.date_entree),
+      sortieFmt: b.date_sortie ? C.frDate(b.date_sortie) : null,
+      fige: !!figeParCloture(ctx.exercicesBruts, b),
+    });
+    const presents = tous.filter(b => b.present);
+    res.render('compta-patrimoine.hbs', {
+      ...ctx,
+      pageTitle: 'Patrimoine · Comptabilité',
+      tab: 'patrimoine',
+      arretFmt: C.frDate(arret),
+      aujourdhui: C.today(),
+      categories: Object.entries(C.CATEGORIES_BIEN).map(([key, label]) => ({ key, label })),
+      parCategorie: Object.entries(C.CATEGORIES_BIEN).map(([key, label]) => {
+        const list = presents.filter(b => b.categorie === key);
+        return { key, label, biens: list.map(fmt), totalFmt: C.euro(list.reduce((t, b) => t + b.valeur, 0)) };
+      }).filter(c => c.biens.length),
+      totalFmt: C.euro(presents.reduce((t, b) => t + b.valeur, 0)),
+      autres: tous.filter(b => !b.present).map(fmt),
+    });
+  } catch (err) { next(err); }
+});
+
+router.post('/patrimoine', isFinance, async (req, res) => {
+  try {
+    const body = req.body || {};
+    const f = parseBien(body);
+    const exercices = await C.listExercices(db);
+    dateBienLibre(exercices, f.date_entree, 'Date d\'entrée');
+    const id = int(body.id);
+    if (id) {
+      const { rows } = await db.query(`SELECT to_char(date_entree, 'YYYY-MM-DD') AS date_entree, to_char(date_sortie, 'YYYY-MM-DD') AS date_sortie FROM compta_biens WHERE id = $1`, [id]);
+      if (!rows[0]) return res.status(404).json({ error: 'Bien introuvable.' });
+      const fige = figeParCloture(exercices, rows[0]);
+      if (fige) throw new Error(`Ce bien figure au patrimoine de l'exercice clôturé ${fige.libelle} : il ne se modifie plus. Sortez-le du patrimoine puis inscrivez-le à nouveau.`);
+      if (rows[0].date_sortie && rows[0].date_sortie < f.date_entree) throw new Error('La date d\'entrée doit précéder la date de sortie.');
+      await db.query(
+        `UPDATE compta_biens SET nom = $2, categorie = $3, quantite = $4, valeur_unitaire = $5, lieu = $6, note = $7, date_entree = $8, updated_at = now() WHERE id = $1`,
+        [id, f.nom, f.categorie, f.quantite, f.valeur_unitaire, f.lieu, f.note, f.date_entree]
+      );
+      audit(req, 'compta_bien', `Bien modifié : ${f.nom} (${C.euro(f.quantite * f.valeur_unitaire)})`);
+    } else {
+      await db.query(
+        `INSERT INTO compta_biens (nom, categorie, quantite, valeur_unitaire, lieu, note, date_entree) VALUES ($1, $2, $3, $4, $5, $6, $7)`,
+        [f.nom, f.categorie, f.quantite, f.valeur_unitaire, f.lieu, f.note, f.date_entree]
+      );
+      audit(req, 'compta_bien', `Bien ajouté au patrimoine : ${f.nom} (${C.euro(f.quantite * f.valeur_unitaire)})`);
+    }
+    res.json({ ok: true });
+  } catch (err) { fail(res, err, 'Patrimoine'); }
+});
+
+// Sortie du patrimoine (vendu, consommé, perdu, cassé…) ou retour si la sortie était une erreur.
+router.post('/patrimoine/:id(\\d+)/sortie', isFinance, async (req, res) => {
+  try {
+    const body = req.body || {};
+    const { rows } = await db.query(`SELECT nom, to_char(date_entree, 'YYYY-MM-DD') AS date_entree, to_char(date_sortie, 'YYYY-MM-DD') AS date_sortie FROM compta_biens WHERE id = $1`, [req.params.id]);
+    const bien = rows[0];
+    if (!bien) return res.status(404).json({ error: 'Bien introuvable.' });
+    const exercices = await C.listExercices(db);
+    if (body.annuler) {
+      if (!bien.date_sortie) return res.json({ ok: true });
+      dateBienLibre(exercices, bien.date_sortie, 'Sortie');
+      await db.query('UPDATE compta_biens SET date_sortie = NULL, motif_sortie = NULL, updated_at = now() WHERE id = $1', [req.params.id]);
+      audit(req, 'compta_bien', `Bien remis au patrimoine : ${bien.nom}`);
+      return res.json({ ok: true });
+    }
+    const date = body.date_sortie || C.today();
+    if (!C.isRealDate(date)) throw new Error('Date de sortie invalide.');
+    if (date < bien.date_entree) throw new Error('La sortie ne peut pas précéder l\'entrée au patrimoine.');
+    dateBienLibre(exercices, date, 'Date de sortie');
+    const motif = C.text(body.motif_sortie, 300);
+    if (!motif) throw new Error('Indiquez le motif de la sortie (vendu, consommé, perdu…).');
+    await db.query('UPDATE compta_biens SET date_sortie = $2, motif_sortie = $3, updated_at = now() WHERE id = $1', [req.params.id, date, motif]);
+    audit(req, 'compta_bien', `Bien sorti du patrimoine : ${bien.nom} (${motif})`);
+    res.json({ ok: true });
+  } catch (err) { fail(res, err, 'Sortie du patrimoine'); }
+});
+
+// Suppression d'un bien inscrit par erreur, tant qu'il n'a figuré dans aucun exercice clôturé.
+router.post('/patrimoine/:id(\\d+)/supprimer', isFinance, async (req, res) => {
+  try {
+    const { rows } = await db.query(`SELECT nom, to_char(date_entree, 'YYYY-MM-DD') AS date_entree, to_char(date_sortie, 'YYYY-MM-DD') AS date_sortie FROM compta_biens WHERE id = $1`, [req.params.id]);
+    if (!rows[0]) return res.status(404).json({ error: 'Bien introuvable.' });
+    const fige = figeParCloture(await C.listExercices(db), rows[0]);
+    if (fige) throw new Error(`Ce bien figure au patrimoine de l'exercice clôturé ${fige.libelle} : il ne se supprime pas.`);
+    await db.query('DELETE FROM compta_biens WHERE id = $1', [req.params.id]);
+    audit(req, 'compta_bien', `Bien supprimé (inscrit par erreur) : ${rows[0].nom}`);
+    res.json({ ok: true });
+  } catch (err) { fail(res, err, 'Suppression d\'un bien'); }
+});
+
 module.exports = router;

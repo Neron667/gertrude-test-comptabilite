@@ -258,6 +258,7 @@ router.get('/', isFinance, async (req, res, next) => {
         dettesFmt: C.euro(r.patrimoine.totalDettes),
         dettesMembresFmt: C.euro(r.patrimoine.dettesMembres),
         avoirsFmt: C.euro(r.patrimoine.avoirs),
+        biensParCategorie: r.patrimoine.biensParCategorie.map(c => ({ ...c, montantFmt: C.euro(c.montant) })),
         netFmt: C.euro(r.patrimoine.net),
         netNegatif: r.patrimoine.net < 0,
         creances: r.patrimoine.creances.map(o => ({ ...o, montantFmt: C.euro(o.montant), echeanceFmt: C.frDate(o.date_echeance), echue: o.date_echeance && o.date_echeance < C.today() })),

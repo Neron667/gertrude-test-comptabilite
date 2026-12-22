@@ -11,6 +11,7 @@
     budget: 'Budget enregistré.',
     settledMatched: 'Règlement enregistré et rapproché du mouvement de l\'extrait bancaire.',
     saved: 'Paramètres enregistrés.',
+    patrimoine: 'Patrimoine mis à jour.',
     closed: 'Exercice clôturé.',
     reopened: 'Exercice rouvert.',
   };
