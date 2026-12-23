@@ -21,7 +21,7 @@
       <tbody>
         {{#each versions}}
         <tr>
-          <td data-label="Version"><strong>{{this.nom}}</strong>{{#if this.reference}} <span class="badge badge-success">Référence</span>{{/if}}{{#if this.selected}} <span class="badge badge-neutral">Affichée</span>{{/if}}{{#if this.note}}<br><span class="text-muted">{{this.note}}</span>{{/if}}</td>
+          <td data-label="Version"><strong>{{this.nom}}</strong>{{#if this.reference}} <span class="badge badge-success">Référence</span>{{/if}}{{#if this.verrouillee}} <span class="badge badge-neutral">Verrouillée</span>{{/if}}{{#if this.simulee}} <span class="badge badge-pending">Simulateur</span>{{/if}}{{#if this.selected}} <span class="badge badge-neutral">Affichée</span>{{/if}}{{#if this.note}}<br><span class="text-muted">{{this.note}}</span>{{/if}}</td>
           <td data-label="Participants">{{#if this.participants}}{{this.participants}}{{else}}—{{/if}}</td>
           <td data-label="Recettes">{{this.recettesFmt}}</td><td data-label="Dépenses">{{this.depensesFmt}}</td>
           <td data-label="Résultat"{{#if this.negatif}} class="fin-negative"{{/if}}><strong>{{this.resultatFmt}}</strong></td>
@@ -29,7 +29,8 @@
             {{#unless this.selected}}<a class="btn btn-sm btn-secondary" href="?edition={{../edition.id}}&version={{this.id}}">Afficher</a>{{/unless}}
             {{#unless this.reference}}<button type="button" class="btn btn-sm btn-secondary" data-version-action="reference" data-version-id="{{this.id}}">Référence</button>{{/unless}}
             <button type="button" class="btn btn-sm btn-secondary" data-version-edit="{{safeJson this}}">Renommer</button>
-            {{#unless this.reference}}<button type="button" class="btn btn-sm btn-secondary" data-version-action="supprimer" data-version-id="{{this.id}}">Supprimer</button>{{/unless}}
+            {{#if this.verrouillee}}<button type="button" class="btn btn-sm btn-secondary" data-version-action="deverrouiller" data-version-id="{{this.id}}">Déverrouiller</button>{{else}}<button type="button" class="btn btn-sm btn-secondary" data-version-action="verrouiller" data-version-id="{{this.id}}">Verrouiller</button>{{/if}}
+            {{#unless this.reference}}{{#unless this.verrouillee}}<button type="button" class="btn btn-sm btn-secondary" data-version-action="supprimer" data-version-id="{{this.id}}">Supprimer</button>{{/unless}}{{/unless}}
           </td>
         </tr>
         {{else}}
@@ -40,10 +41,34 @@
   </div>
 
   <h2 class="section-subtitle">{{#if version}}Budget « {{version.nom}} »{{else}}Budget de l'édition{{/if}}</h2>
-  <form id="cpEditionBudget" data-edition="{{edition.id}}" data-version="{{version.id}}" novalidate>
+  {{#if verrouillee}}<p class="dp-notice cp-alert">Version verrouillée{{#if version.verrouillee_par_nom}} par {{version.verrouillee_par_nom}}{{/if}}{{#if version.verrouillee_le}} le {{version.verrouillee_le}}{{/if}} : ses montants ne changent plus, ni à la main, ni par le simulateur, ni par le calcul par participant. Pour la modifier : « Déverrouiller », ou créer une copie ci-dessous.</p>{{/if}}
+
+  {{#if simulation}}
+  <section class="cp-card">
+    <h3 class="section-subtitle">Hypothèses du simulateur</h3>
+    <p class="page-sub">Exportée{{#if simulation.exporteLe}} le {{simulation.exporteLe}}{{/if}}{{#if simulation.exportePar}} par {{simulation.exportePar}}{{/if}}. Ce sont les hypothèses qui ont donné les montants ci-dessous.</p>
+    <div class="cp-columns">
+      <table class="admin-table fin-table sim-table"><tbody>
+        {{#each simulation.hypotheses}}<tr><td>{{this.label}}</td><td class="cp-num">{{this.valeur}}</td></tr>{{/each}}
+        {{#each simulation.libres}}<tr><td>{{this.nom}} <span class="text-muted">({{this.sensLabel}})</span></td><td class="cp-num">{{this.montantFmt}}</td></tr>{{/each}}
+      </tbody></table>
+      <table class="admin-table fin-table sim-table"><tbody>
+        <tr><td>Résultat prévu de l'édition</td><td class="cp-num{{#if simulation.resultatNegatif}} cp-neg{{/if}}"><strong>{{simulation.resultatFmt}}</strong></td></tr>
+        {{#each simulation.dettes}}<tr><td class="text-muted">Dette : {{this.nom}}</td><td class="cp-num text-muted">{{this.montantFmt}}</td></tr>{{/each}}
+        <tr><td>Dettes comptées</td><td class="cp-num">{{simulation.totalDettesFmt}}</td></tr>
+        <tr><td>Argent disponible à l'export{{#if simulation.reserve}} (réserve gardée : {{simulation.reserveFmt}}){{/if}}</td><td class="cp-num">{{simulation.tresorerieFmt}}</td></tr>
+        <tr><td>Dette à rattraper</td><td class="cp-num">{{simulation.objectifFmt}}</td></tr>
+        <tr class="fin-total"><td>Reste après remboursement de la dette</td><td class="cp-num{{#if simulation.resteNegatif}} cp-neg{{/if}}">{{simulation.resteFmt}}</td></tr>
+      </tbody></table>
+    </div>
+    <p><button type="button" class="btn btn-sm btn-secondary" data-version-simulateur="{{version.id}}">Reprendre ces hypothèses dans le simulateur</button> <a class="btn btn-sm btn-secondary" href="/admin/comptabilite/simulateur?edition={{edition.id}}">Ouvrir le simulateur</a></p>
+  </section>
+  {{/if}}
+
+  <form id="cpEditionBudget" data-edition="{{edition.id}}" data-version="{{version.id}}"{{#if verrouillee}} data-locked="1"{{/if}} novalidate>
     <div class="cp-row-form cp-card">
-      <div class="admin-field"><label class="admin-label" for="cpBPart">Participants prévus</label><input class="admin-input" id="cpBPart" type="number" min="0" step="1" value="{{version.participants}}"></div>
-      <label class="py-check"><input type="checkbox" id="cpBAuto"{{#if calcul}} checked{{/if}}> Calculer les postes variables par participant, sur la base de {{#if precedent}}{{precedent.nom}}{{#if precedent.participants}} ({{precedent.participants}} participants){{/if}}{{else}}l'édition précédente{{/if}}</label>
+      <div class="admin-field"><label class="admin-label" for="cpBPart">Participants prévus</label><input class="admin-input" id="cpBPart" type="number" min="0" step="1" value="{{version.participants}}"{{#if verrouillee}} readonly{{/if}}></div>
+      <label class="py-check"{{#if verrouillee}} hidden{{/if}}><input type="checkbox" id="cpBAuto"{{#if calcul}} checked{{/if}}> Calculer les postes variables par participant, sur la base de {{#if precedent}}{{precedent.nom}}{{#if precedent.participants}} ({{precedent.participants}} participants){{/if}}{{else}}l'édition précédente{{/if}}</label>
     </div>
     {{#if precedent}}{{#unless precedent.participants}}<p class="dp-notice cp-alert">La fréquentation de {{precedent.nom}} n'est pas saisie (onglet « Par édition ») : sans elle, pas de montant par participant de référence. Il reste possible d'indiquer un montant par participant à la main.</p>{{/unless}}{{else}}<p class="page-sub">Aucune édition précédente : indiquer le montant par participant à la main.</p>{{/if}}
     <div class="cp-columns">
@@ -84,10 +109,57 @@
     </div>
     <div class="cp-budget-foot">
       <p class="cp-budget-result">Résultat budgété : <strong id="cpBResult"></strong> · réalisé : <strong{{#if totaux.negatif}} class="cp-neg"{{/if}}>{{totaux.resultatFmt}}</strong></p>
-      <button type="submit" class="btn btn-primary" id="cpBudgetSave">Enregistrer {{#if version}}« {{version.nom}} »{{else}}le budget{{/if}}</button>
+      <button type="submit" class="btn btn-primary" id="cpBudgetSave"{{#if verrouillee}} hidden{{/if}}>Enregistrer {{#if version}}« {{version.nom}} »{{else}}le budget{{/if}}</button>
     </div>
   </form>
   <p class="page-sub fin-note">Postes variables (réglables dans les Paramètres) : budget = participants prévus × montant par participant. Par défaut, ce montant est le réalisé de l'édition précédente divisé par sa fréquentation totale ; une valeur saisie le remplace pour cette version. « Réalisé » : toutes les écritures rattachées à l'édition, quel que soit l'exercice, réglées ou non, plus les montants hors journal. Détail et écarts dans l'onglet « Par édition ».</p>
+
+  {{#if suivi}}
+  <h2 class="section-subtitle" id="suivi">Suivi du budget « {{version.nom}} »</h2>
+  <p class="page-sub">Budget face à ce qui est déjà au journal pour {{edition.nom}} (payé ou encore à payer, plus les montants hors journal). Une dépense est signalée à partir de {{suivi.seuil}} % de son budget (réglable dans les Paramètres){{#if suivi.nbDepasses}} · <strong class="cp-neg">{{suivi.nbDepasses}} poste{{#if (gt suivi.nbDepasses 1)}}s{{/if}} dépassé{{#if (gt suivi.nbDepasses 1)}}s{{/if}}</strong>{{/if}}{{#if suivi.nbProches}} · <strong>{{suivi.nbProches}} proche{{#if (gt suivi.nbProches 1)}}s{{/if}} du budget</strong>{{/if}}.</p>
+  <div class="cp-columns">
+    <section>
+      <div class="admin-table-card">
+        <table class="admin-table admin-table--cards fin-table cp-suivi">
+          <thead><tr><th scope="col">Dépenses</th><th scope="col">Budget</th><th scope="col">Réalisé</th><th scope="col">Reste</th></tr></thead>
+          <tbody>
+            {{#each suivi.depenses}}
+            <tr><td data-label="Poste">{{this.libelle}}{{#if this.depasse}} <span class="badge badge-danger">Dépassé</span>{{else if this.proche}} <span class="badge badge-pending">{{this.pctFmt}}</span>{{/if}}
+              <div class="cp-bar{{#if this.depasse}} is-depasse{{else if this.proche}} is-proche{{/if}}" title="{{this.pctFmt}}"><span style="width: {{this.barre}}%"></span></div></td>
+              <td data-label="Budget" class="cp-num">{{this.budgetFmt}}</td><td data-label="Réalisé" class="cp-num">{{this.realiseFmt}}</td><td data-label="Reste" class="cp-num{{#if this.resteNeg}} cp-neg{{/if}}">{{this.resteFmt}}</td></tr>
+            {{/each}}
+            <tr class="fin-total"><td>Total ({{suivi.td.pctFmt}})</td><td class="cp-num">{{suivi.td.budgetFmt}}</td><td class="cp-num">{{suivi.td.realiseFmt}}</td><td class="cp-num">{{suivi.td.resteFmt}}</td></tr>
+          </tbody>
+        </table>
+      </div>
+    </section>
+    <section>
+      <div class="admin-table-card">
+        <table class="admin-table admin-table--cards fin-table cp-suivi">
+          <thead><tr><th scope="col">Recettes</th><th scope="col">Budget</th><th scope="col">Acquis</th><th scope="col">Reste à trouver</th></tr></thead>
+          <tbody>
+            {{#each suivi.recettes}}
+            <tr><td data-label="Poste">{{this.libelle}}{{#if this.atteint}} <span class="badge badge-success">Atteint</span>{{/if}}
+              <div class="cp-bar" title="{{this.pctFmt}}"><span style="width: {{this.barre}}%"></span></div></td>
+              <td data-label="Budget" class="cp-num">{{this.budgetFmt}}</td><td data-label="Acquis" class="cp-num">{{this.realiseFmt}}</td><td data-label="Reste" class="cp-num">{{this.resteFmt}}</td></tr>
+            {{/each}}
+            <tr class="fin-total"><td>Total ({{suivi.tr.pctFmt}})</td><td class="cp-num">{{suivi.tr.budgetFmt}}</td><td class="cp-num">{{suivi.tr.realiseFmt}}</td><td class="cp-num">{{suivi.tr.resteFmt}}</td></tr>
+          </tbody>
+        </table>
+      </div>
+    </section>
+  </div>
+  <p class="page-sub fin-note">Résultat budgété : {{suivi.resultatBudgetFmt}} · résultat au journal à ce jour : <strong{{#if suivi.resultatNeg}} class="cp-neg"{{/if}}>{{suivi.resultatRealiseFmt}}</strong> (les recettes du festival arrivent surtout le jour même).</p>
+  {{/if}}
+
+  {{#if (gt versions.length 1)}}
+  <form class="cp-row-form cp-card" method="GET" action="/admin/comptabilite/budget/comparer">
+    <input type="hidden" name="edition" value="{{edition.id}}">
+    <div class="admin-field"><label class="admin-label" for="cpCmpA">Comparer</label><select class="admin-input admin-input--select" id="cpCmpA" name="a">{{#each versions}}<option value="{{this.id}}"{{#if this.reference}} selected{{/if}}>{{this.nom}}</option>{{/each}}</select></div>
+    <div class="admin-field"><label class="admin-label" for="cpCmpB">avec</label><select class="admin-input admin-input--select" id="cpCmpB" name="b">{{#each versions}}<option value="{{this.id}}"{{#if this.selected}}{{#unless this.reference}} selected{{/unless}}{{/if}}>{{this.nom}}</option>{{/each}}</select></div>
+    <button type="submit" class="btn btn-secondary">Comparer côte à côte</button>
+  </form>
+  {{/if}}
 
   <h2 class="section-subtitle">Nouvelle version</h2>
   <form id="cpVersionForm" class="cp-row-form cp-card" data-edition="{{edition.id}}" novalidate>

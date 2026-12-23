@@ -126,3 +126,26 @@
 .sim-verdict.ko { background: var(--danger-bg, #fef3f2); color: var(--danger-tx); }
 .sim-statut { color: var(--text-muted); font-size: .9em; }
 .cp-sim .cp-pos { color: var(--success-tx); }
+
+/* Suivi du budget, tableau de bord, justificatifs */
+.cp-bar { position: relative; height: 6px; border-radius: 3px; background: var(--neutral-bg); overflow: hidden; margin-top: 4px; min-width: 80px; }
+.cp-bar > span { position: absolute; inset: 0 auto 0 0; background: var(--success-tx); border-radius: 3px; }
+.cp-bar.is-proche > span { background: var(--warn-tx); }
+.cp-bar.is-depasse > span { background: var(--danger-tx); }
+.cp-suivi td.cp-num { white-space: nowrap; }
+.cp-dash { display: grid; grid-template-columns: repeat(auto-fit, minmax(280px, 1fr)); gap: 14px; margin-top: 14px; }
+.cp-dash .cp-card { margin: 0; }
+.cp-dash h2 { margin-top: 0; }
+.cp-list { list-style: none; margin: 0; padding: 0; }
+.cp-list li { padding: 7px 0; border-bottom: 1px solid var(--card-border); font-size: 13.5px; }
+.cp-list li:last-child { border-bottom: 0; }
+.cp-list .cp-danger { color: var(--danger-tx); }
+.cp-just-row { display: flex; flex-wrap: wrap; align-items: center; gap: 10px; justify-content: space-between; padding: 10px 0; border-bottom: 1px solid var(--card-border); }
+.cp-just-row:last-child { border-bottom: 0; }
+.cp-just-file { position: absolute; width: 1px; height: 1px; opacity: 0; pointer-events: none; }
+.cp-just-row.is-done { opacity: .55; }
+.cp-pre-box { white-space: pre-wrap; font-size: 13px; background: var(--neutral-bg); border-radius: var(--radius-sm); padding: 10px; max-height: 220px; overflow: auto; }
+.cp-cmp-diff { background: var(--warn-bg); }
+@media (max-width: 640px) { .cp-just-row .btn { width: 100%; } }
+.cp-import-rapport { margin-top: 12px; }
+.cp-import-rapport ul { margin: 4px 0 8px 18px; }

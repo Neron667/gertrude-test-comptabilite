@@ -124,7 +124,7 @@ L'application tourne sur `http://localhost:3000`.
 | `billets_utilisateurs` | Statut d'utilisation par billet/utilisateur |
 | `artistes` | Lineup (photo recto/verso, heure de passage) |
 | `app_settings` | Paramètres persistants (mode restreint, etc.) |
-| `compta_*` | Comptabilité : exercices, comptes, postes, écritures, budgets par édition (versions), soldes d'ouverture, historique |
+| `compta_*` | Comptabilité : exercices, comptes, postes, écritures et historique, soldes d'ouverture, banque et rapprochements, membres, caisses, fréquentation, subsides, budgets par édition (versions, simulations, verrouillage), échéances, patrimoine (`compta_biens`), prêts de matériel (`compta_prets`), paramètres |
 
 ### Migrations
 
@@ -202,10 +202,12 @@ Comptabilité simplifiée de l'ASBL, réservée aux rôles `admin` et `tresorier
 - **Traçabilité** : rien ne se supprime. Une écriture se modifie tant que son exercice est ouvert (contrôle de version contre les modifications simultanées) ; une annulation exige un motif et laisse la pièce au journal. Chaque version est gardée dans `compta_historique` et l'action dans le journal d'audit
 - **Vue d'ensemble** : résultat, trésorerie, à encaisser, à payer ; compte de résultat par poste avec budget et écart ; état des recettes et dépenses par rubrique ; état du patrimoine ; contrôles (dépenses sans justificatif, pièces échues, écart entre trésorerie et résultat)
 - **Budget** par édition, en versions (initial, révisé, scénarios) dont une de référence ; le budget d'un exercice est la somme des versions de référence des éditions qui y ont lieu
-- **Simulateur** de budget par édition, lié au journal : comptes de l'édition précédente, dettes et trésorerie recalculés à chaque ouverture ; hypothèses (affluence, prix, postes, dettes comptées) enregistrées automatiquement et partagées, sans effet sur le journal
+- **Simulateur** de budget par édition, lié au journal : comptes de l'édition précédente, dettes et trésorerie recalculés à chaque ouverture ; hypothèses (affluence, prix, postes, dettes comptées) enregistrées automatiquement et partagées, sans effet sur le journal. « Exporter vers le budget » crée une version du budget (de référence et verrouillée au choix) avec les hypothèses
+- **Tableau de bord** du trésorier, **suivi du budget** (réalisé, reste, alerte à 80 %), **comparaison** de deux versions, **patrimoine** (stocks, matériel, cautions) et **prêts de matériel**, **justificatifs manquants** (photo depuis le téléphone, relance préparée), **assemblée générale** (convocation, procuration, rapport d'activité, comptes et budget en un PDF), **année civile** pour la déclaration IPM
+- **Archives** de l'exercice (ZIP : PDF, Excel, CSV, justificatifs renommés par pièce) et **sauvegarde complète** : export ZIP de toute la comptabilité, import sur un autre site (éditions retrouvées par année, copie de sécurité avant remplacement)
 - **Par édition** : coût complet d'une édition du festival, quel que soit l'exercice (une édition peut chevaucher une clôture) : recettes et dépenses réglées ou non, comparaison avec une version de son budget et avec l'édition précédente, pièces à régler et export Excel. Le journal se filtre aussi par édition
-- **Exports** : journal CSV et classeur Excel des comptes (état des recettes et dépenses, compte de résultat, trésorerie, patrimoine, créances et dettes, journal)
-- Pièces justificatives stockées dans `DATA_DIR/compta`, hors de tout dossier public
+- **Exports** : journal CSV et classeur Excel des comptes (état des recettes et dépenses, compte de résultat, trésorerie, patrimoine, stocks et matériel, créances et dettes, journal)
+- Pièces justificatives stockées dans `DATA_DIR/compta`, hors de tout dossier public ; copies de sécurité faites avant un import dans `DATA_DIR/compta-sauvegardes`
 
 ### Messagerie (`/admin/mail`)
 

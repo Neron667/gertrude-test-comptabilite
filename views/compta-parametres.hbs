@@ -71,6 +71,7 @@
       <div class="admin-field"><label class="admin-label" for="cpGSeuil">Alerte si un compte bancaire passe sous (€)</label><input class="admin-input" id="cpGSeuil" name="seuil_tresorerie" type="text" inputmode="decimal" value="{{gestion.seuil_tresorerie}}"></div>
       <div class="admin-field"><label class="admin-label" for="cpGCoti">Cotisation annuelle (€)</label><input class="admin-input" id="cpGCoti" name="cotisation_montant" type="text" inputmode="decimal" value="{{gestion.cotisation_montant}}"></div>
       <div class="admin-field"><label class="admin-label" for="cpGSpon">Relancer un sponsor en accord après (jours)</label><input class="admin-input" id="cpGSpon" name="alerte_sponsor_jours" type="number" min="1" max="365" value="{{gestion.alerte_sponsor_jours}}"></div>
+      <div class="admin-field"><label class="admin-label" for="cpGBudget">Alerte quand un poste de dépense atteint (% du budget)</label><input class="admin-input" id="cpGBudget" name="alerte_budget_pct" type="number" min="1" max="100" value="{{gestion.alerte_budget_pct}}"></div>
     </div>
     <fieldset class="py-team"><legend class="admin-label">Postes variables (suivent le nombre de participants : scénarios et seuil de rentabilité)</legend>
       <div class="py-team-list">{{#each postesVariables}}<label class="py-check"><input type="checkbox" name="variables" value="{{this.id}}"{{#if this.variable}} checked{{/if}}> {{this.libelle}}</label>{{/each}}</div>
@@ -137,6 +138,19 @@
       <div class="dp-actions cp-left"><button type="button" class="btn btn-secondary" data-cp-add-poste="depense"><svg class="ic" aria-hidden="true"><use href="#i-plus"/></svg> Poste de dépense</button></div>
     </section>
   </div>
+
+  <h2 class="section-subtitle" id="sauvegarde">Sauvegarde et transfert</h2>
+  <p class="page-sub">La sauvegarde contient toute la comptabilité (exercices, comptes, postes, journal et historique, banque et rapprochements, membres, caisses, budgets et simulations, échéances, patrimoine, prêts, paramètres) et les justificatifs. Elle sert à garder une copie, ou à transférer la comptabilité de la copie de test vers le vrai site : sur le site d'arrivée, « Importer » remplace sa comptabilité par celle de la sauvegarde. Les éditions sont retrouvées par leur année.</p>
+  <div class="page-actions cp-actions cp-left"><a class="btn btn-secondary" href="/admin/comptabilite/sauvegarde.zip"><svg class="ic" aria-hidden="true"><use href="#i-download"/></svg> Télécharger la sauvegarde complète</a> <a class="btn btn-secondary" href="/admin/comptabilite/archive.zip"><svg class="ic" aria-hidden="true"><use href="#i-download"/></svg> Archives de l'exercice (zip)</a></div>
+  {{#if isAdmin}}
+  <form id="cpImportForm" class="cp-card" novalidate>
+    <div class="admin-field"><label class="admin-label" for="cpImportFile">Importer une sauvegarde (.zip)</label><input class="admin-input" id="cpImportFile" name="sauvegarde" type="file" accept=".zip,application/zip"></div>
+    <label class="py-check"><input type="checkbox" id="cpImportRemplacer"> Remplacer la comptabilité existante de ce site <span class="text-muted">(une copie de sécurité est gardée sur le serveur)</span></label>
+    <div class="dp-actions cp-left"><button type="submit" class="btn btn-primary" id="cpImportBtn">Analyser puis importer</button></div>
+    <div id="cpImportRapport" class="cp-import-rapport" aria-live="polite"></div>
+  </form>
+  {{/if}}
+  {{#if repriseIgnores}}<p class="page-sub fin-note">{{repriseIgnores}} pièce{{#if (gt repriseIgnores 1)}}s{{/if}} des autres modules (notes de frais, sponsors, demandes de paiement) {{#if (gt repriseIgnores 1)}}sont écartées{{else}}est écartée{{/if}} de « Reprendre les autres modules » : déjà dans le journal importé. <button type="button" class="btn btn-sm btn-secondary" id="cpIgnoresReset">Les proposer de nouveau</button></p>{{/if}}
 </div>
 </main>
 </div>

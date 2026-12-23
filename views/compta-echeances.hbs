@@ -9,7 +9,7 @@
 <div class="jourj-page" id="cpEcheances">
   {{> compta_tabs}}
 
-  <div class="page-actions cp-actions"><button type="button" class="btn btn-primary" id="cpEchNew"><svg class="ic" aria-hidden="true"><use href="#i-plus"/></svg> Ajouter une échéance</button></div>
+  <div class="page-actions cp-actions"><a class="btn btn-secondary" href="/admin/comptabilite/assemblee">Préparer l'assemblée générale</a><a class="btn btn-secondary" href="/admin/comptabilite/ipm">Déclaration IPM (année civile)</a><button type="button" class="btn btn-primary" id="cpEchNew"><svg class="ic" aria-hidden="true"><use href="#i-plus"/></svg> Ajouter une échéance</button></div>
 
   {{#if echeances.length}}
   <div class="admin-table-card">

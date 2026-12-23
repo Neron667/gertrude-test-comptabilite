@@ -11,6 +11,8 @@ const BLEU = '#00007C';
 const GRIS = '#666666';
 const txt = s => String(s == null ? '' : s).replace(/[  ]/g, ' ').replace(/−/g, '-').replace(/[‘’]/g, '\'').replace(/[“”]/g, '"').replace(/–|—/g, '-').replace(/…/g, '...');
 const eur = n => txt(C.euro(n));
+// « l'exercice 2025-2026 », ou « l'exercice transitoire 2026-2027 » si le libellé commence déjà par « Exercice »
+const lExercice = l => (/^exercice\s/i.test(l) ? `l'e${l.slice(1)}` : `l'exercice ${l}`);
 
 function buildDoc() {
   return new PDFDocument({ size: 'A4', margins: { top: 56, bottom: 56, left: 56, right: 56 }, bufferPages: true, info: { Title: 'Dossier de clôture', Author: 'Gertrude Festival ASBL' } });
@@ -49,7 +51,76 @@ function tableau(doc, colonnes, lignes) {
   doc.moveDown(0.4);
 }
 
-async function buildCloturePdf(db, exercice) {
+// Pages de l'assemblée générale placées avant les comptes : convocation et ordre du jour, procuration,
+// rapport d'activité. ag = { date, heure, lieu, ordre: [..], rapport, signataire }.
+function pagesAg(doc, { nom, numero, exercice, ag }) {
+  const quand = `${ag.date ? C.frDate(ag.date) : '(date à fixer)'}${ag.heure ? ` à ${ag.heure}` : ''}`;
+  doc.font('Helvetica-Bold').fontSize(18).fillColor(BLEU).text(txt(nom), { align: 'center' });
+  if (numero) doc.font('Helvetica').fontSize(9).fillColor(GRIS).text(txt(`ASBL · N° d'entreprise ${numero}`), { align: 'center' });
+  doc.moveDown(1.5).font('Helvetica-Bold').fontSize(15).fillColor('black').text('Convocation à l\'assemblée générale', { align: 'center' });
+  doc.moveDown(1).font('Helvetica').fontSize(10.5).text(txt('Chère membre, cher membre,'), { width: 483 }).moveDown(0.5)
+    .text(txt(`Tu es convoqué(e) à l'assemblée générale ordinaire de ${nom}, le ${quand}${ag.lieu ? `, ${ag.lieu}` : ''}.`), { width: 483 }).moveDown(0.5)
+    .text(txt(`Elle portera sur les comptes de ${lExercice(exercice.libelle)} (du ${C.frDate(exercice.debut)} au ${C.frDate(exercice.fin)}) et sur les points suivants :`), { width: 483 });
+  doc.moveDown(0.6);
+  (ag.ordre || []).forEach((point, i) => doc.font('Helvetica').fontSize(10.5).text(txt(`${i + 1}. ${point}`), 76, doc.y, { width: 463 }).moveDown(0.2));
+  doc.x = 56;
+  doc.moveDown(0.8).fontSize(10.5).text(txt('Les comptes, le budget et le rapport d\'activité sont joints à cette convocation. Si tu ne peux pas être présent(e), tu peux te faire représenter par un autre membre au moyen de la procuration ci-jointe, dans les limites prévues par les statuts.'), { width: 483 });
+  doc.moveDown(1.5).text(txt(ag.signataire ? `Pour le conseil d'administration, ${ag.signataire}` : 'Pour le conseil d\'administration'), { width: 483 });
+  doc.moveDown(1.5);
+  note(doc, `Convocation à envoyer au moins 15 jours avant l'assemblée (article 9:12 du Code des sociétés et des associations), sauf délai plus long prévu par les statuts. Document préparé le ${C.frDate(C.today())}.`);
+
+  // Procuration
+  doc.addPage();
+  doc.font('Helvetica-Bold').fontSize(15).fillColor(BLEU).text('Procuration', { align: 'center' }).fillColor('black');
+  doc.moveDown(1.2).font('Helvetica').fontSize(10.5);
+  const ligne = t => doc.text(txt(t), { width: 483 }).moveDown(0.9);
+  ligne('Je soussigné(e) ..................................................................................., membre de l\'ASBL,');
+  ligne(`donne procuration à ..................................................................................., membre de l'ASBL,`);
+  ligne(`pour me représenter à l'assemblée générale de ${nom} du ${quand}, prendre part aux délibérations et voter en mon nom sur tous les points de l'ordre du jour.`);
+  ligne('Instructions de vote éventuelles : ................................................................................................');
+  ligne('Fait à ........................................, le ........................................');
+  doc.moveDown(1).text(txt('Signature (précédée de la mention « Bon pour procuration ») :'), { width: 483 });
+  doc.moveDown(3);
+  note(doc, 'Le nombre de procurations qu\'un membre peut détenir peut être limité par les statuts.');
+
+  // Rapport d'activité
+  if (ag.rapport) {
+    doc.addPage();
+    doc.font('Helvetica-Bold').fontSize(15).fillColor(BLEU).text('Rapport d\'activité', { align: 'center' }).fillColor('black');
+    doc.moveDown(1).font('Helvetica').fontSize(10.5).text(txt(ag.rapport), { width: 483, align: 'left' });
+  }
+  doc.addPage();
+}
+
+// Budget d'une édition (version de référence) avec les hypothèses du simulateur si elle en vient
+async function sectionBudgetEdition(doc, db, editionId, numeroSection) {
+  const ed = (await db.query('SELECT id, nom FROM editions WHERE id = $1', [editionId])).rows[0];
+  const v = ed && (await db.query('SELECT id, nom, verrouillee, participants, simulation FROM compta_budget_versions WHERE edition_id = $1 AND reference', [ed.id])).rows[0];
+  if (!v) return false;
+  const lignes = await G.lignesVersion(db, v.id);
+  const postes = (await db.query('SELECT id, libelle, sens FROM compta_postes ORDER BY sens DESC, ordre, libelle')).rows.filter(p => lignes[p.id]);
+  titre(doc, `${numeroSection}. Budget proposé : ${ed.nom}`);
+  note(doc, `Version « ${v.nom} »${v.verrouillee ? ', verrouillée' : ''}${v.participants ? `, ${v.participants} billets payés prévus` : ''}.`);
+  const tot = sens => postes.filter(p => p.sens === sens).reduce((t, p) => t + lignes[p.id], 0);
+  tableau(doc, [{ label: 'Poste', width: 363 }, { label: 'Budget', width: 120, align: 'right' }], [
+    ...postes.filter(p => p.sens === 'recette').map(p => [p.libelle, eur(lignes[p.id])]), { cells: ['Total des recettes', eur(tot('recette'))], bold: true },
+    ...postes.filter(p => p.sens === 'depense').map(p => [p.libelle, eur(lignes[p.id])]), { cells: ['Total des dépenses', eur(tot('depense'))], bold: true },
+    { cells: ['Résultat budgété', eur(tot('recette') - tot('depense'))], bold: true },
+  ]);
+  const z = v.simulation && v.simulation.resume;
+  if (z) {
+    const p1 = n => `${String(Math.round((n || 0) * 10) / 10).replace('.', ',')} %`;
+    tableau(doc, [{ label: 'Hypothèse du simulateur', width: 303 }, { label: 'Valeur', width: 180, align: 'right' }], [
+      ['Billets payés', String(z.payants)], ['Taux de présence', `${p1(z.presence)} (${z.personnes} personnes)`], ['Prix moyen d\'entrée', eur(z.prix)],
+      ['Boissons par présent', `${eur(z.bar)} (achats ${p1(z.coutBar)})`], ['Nourriture par présent', `${eur(z.resto)} (achats ${p1(z.coutResto)})`],
+      ['Cotisations', `${z.membres} x ${eur(z.cotisation)}`], ['Dette à rattraper', eur(z.objectif)],
+      { cells: ['Reste après remboursement de la dette', eur(z.reste)], bold: true },
+    ]);
+  }
+  return true;
+}
+
+async function buildCloturePdf(db, exercice, opts = {}) {
   const [r, repartition, nom, numero, membres, comptes] = await Promise.all([
     C.rapport(db, exercice), C.repartitionEditions(db, exercice), G.parametre(db, 'nom_asbl', 'Gertrude Festival ASBL'),
     G.parametre(db, 'numero_entreprise', ''), G.membres(db, null),
@@ -62,6 +133,7 @@ async function buildCloturePdf(db, exercice) {
   for (const c of comptes.rows) banques.push({ ...c, etat: await B.etat(db, c.id) });
 
   const doc = buildDoc();
+  if (opts.ag) pagesAg(doc, { nom, numero, exercice, ag: opts.ag });
 
   // Page de garde
   doc.font('Helvetica-Bold').fontSize(22).fillColor(BLEU).text(txt(nom), { align: 'center' });
@@ -152,6 +224,20 @@ async function buildCloturePdf(db, exercice) {
     ]);
   }
 
+  // Dossier d'AG : budget de l'édition et décisions proposées
+  let section = budgetSuivant && budgetSuivant.some(x => x.budget) ? 7 : 6;
+  if (opts.ag && opts.ag.editionId && await sectionBudgetEdition(doc, db, opts.ag.editionId, section)) section++;
+  if (opts.ag) {
+    titre(doc, `${section}. Décisions proposées à l'assemblée`);
+    const decisions = [
+      `Approbation des comptes de ${lExercice(exercice.libelle)}.`,
+      'Approbation du budget proposé.',
+      'Décharge aux administrateurs pour leur gestion pendant l\'exercice.',
+      ...(opts.ag.decisions || []),
+    ];
+    for (const d of decisions) doc.font('Helvetica').fontSize(10).text(txt(`- ${d}   Pour : .....   Contre : .....   Abstention : .....`), { width: 483 }).moveDown(0.3);
+  }
+
   // Notes et signatures
   titre(doc, 'Notes');
   const notes = [
@@ -177,4 +263,38 @@ async function buildCloturePdf(db, exercice) {
   return doc;
 }
 
-module.exports = { buildCloturePdf };
+// Comptes de l'année civile, à joindre à la déclaration à l'impôt des personnes morales
+async function buildAnneeCivilePdf(db, annee) {
+  const S = require('./comptaSuivi');
+  const [a, nom, numero] = await Promise.all([S.anneeCivile(db, annee), G.parametre(db, 'nom_asbl', 'Gertrude Festival ASBL'), G.parametre(db, 'numero_entreprise', '')]);
+  const doc = buildDoc();
+  doc.info.Title = `Comptes de l'année civile ${annee}`;
+  doc.font('Helvetica-Bold').fontSize(20).fillColor(BLEU).text(txt(nom), { align: 'center' });
+  if (numero) doc.font('Helvetica').fontSize(10).fillColor(GRIS).text(txt(`N° d'entreprise ${numero}`), { align: 'center' });
+  doc.moveDown(1.2).font('Helvetica-Bold').fontSize(15).fillColor('black').text(txt(`État des recettes et des dépenses de l'année civile ${annee}`), { align: 'center' });
+  doc.font('Helvetica').fontSize(10.5).text(txt(`Du ${C.frDate(a.debut)} au ${C.frDate(a.fin)}${a.enCours ? ` (arrêté au ${C.frDate(a.arret)})` : ''}`), { align: 'center' });
+  note(doc, `Période imposable à l'impôt des personnes morales : l'année civile. Chiffres tirés du journal (comptabilité de caisse : une recette ou une dépense compte à sa date de règlement). Exercices comptables concernés : ${a.exercices.map(e => e.libelle).join(', ') || 'aucun'}.`);
+  titre(doc, '1. Recettes et dépenses par rubrique');
+  tableau(doc, [{ label: 'Rubrique', width: 363 }, { label: 'Montant', width: 120, align: 'right' }], [
+    ...a.rubriques.filter(x => x.sens === 'recette').map(x => [x.label, eur(x.montant)]), { cells: ['Total des recettes', eur(a.recettes)], bold: true },
+    ...a.rubriques.filter(x => x.sens === 'depense').map(x => [x.label, eur(x.montant)]), { cells: ['Total des dépenses', eur(a.depenses)], bold: true },
+    { cells: ['Résultat de l\'année', eur(a.resultat)], bold: true },
+  ]);
+  titre(doc, '2. Détail par poste');
+  tableau(doc, [{ label: 'Poste', width: 303 }, { label: 'Type', width: 60 }, { label: 'Montant', width: 120, align: 'right' }],
+    a.postes.map(p => [p.libelle, p.sens === 'recette' ? 'Recette' : 'Dépense', eur(p.realise)]));
+  titre(doc, `3. Situation au ${C.frDate(a.arret)}`);
+  tableau(doc, [{ label: 'Élément', width: 363 }, { label: 'Montant', width: 120, align: 'right' }], [
+    ['Trésorerie au 1er janvier', a.tresoDebut === null ? '-' : eur(a.tresoDebut)],
+    ['Trésorerie à la fin de la période', a.tresoFin === null ? '-' : eur(a.tresoFin)],
+    ['Stocks et matériel (valeur estimée)', eur(a.totalBiens)],
+    ['Créances (recettes à encaisser)', eur(a.creances)],
+    ['Dettes (dépenses à payer)', eur(a.dettes)],
+    ['Avances de membres à rembourser', eur(a.dettesMembres)],
+    { cells: ['Patrimoine net', a.patrimoineNet === null ? '-' : eur(a.patrimoineNet)], bold: true },
+  ]);
+  note(doc, `Document établi le ${C.frDate(C.today())} depuis le module Comptabilité. À faire valider par un comptable en cas de doute.`);
+  return doc;
+}
+
+module.exports = { buildCloturePdf, buildAnneeCivilePdf };

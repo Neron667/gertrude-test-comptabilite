@@ -6,13 +6,18 @@ const multer = require('multer');
 const router = express.Router();
 const db = require('../app');
 const isFinance = require('../middlewares/isFinance');
+const isAdmin = require('../middlewares/isAdmin');
+const recentAuth = require('../middlewares/recentAuth');
+const path = require('path');
+const T = require('../utils/comptaTransfert');
 const auditLog = require('../utils/auditLog');
 const errorLog = require('../utils/errorLog');
 const editions = require('../utils/editions');
 const C = require('../utils/compta');
 const G = require('../utils/comptaGestion');
 const B = require('../utils/comptaBanque');
-const { buildCloturePdf } = require('../utils/comptaPdf');
+const { buildCloturePdf, buildAnneeCivilePdf } = require('../utils/comptaPdf');
+const S = require('../utils/comptaSuivi');
 const { addSheet } = require('../utils/editionWorkbook');
 const ExcelJS = require('exceljs');
 
@@ -600,17 +605,24 @@ router.post('/edition/versions/:id(\\d+)', isFinance, async (req, res) => {
   try {
     const v = (await db.query('SELECT * FROM compta_budget_versions WHERE id = $1', [req.params.id])).rows[0];
     if (!v) throw new Error('Version introuvable.');
-    if (req.body.action === 'reference') {
+    const nomAuteur = auteur(req);
+    if (req.body.action === 'verrouiller' || req.body.action === 'deverrouiller') {
+      const on = req.body.action === 'verrouiller';
+      await db.query(`UPDATE compta_budget_versions SET verrouillee = $2, verrouillee_par_nom = $3, verrouillee_at = ${on ? 'now()' : 'NULL'}${on ? ', auto_variables = false' : ''} WHERE id = $1`,
+        [v.id, on, on ? nomAuteur : null]);
+    } else if (req.body.action === 'reference') {
       await G.transaction(db, async client => {
         await client.query('UPDATE compta_budget_versions SET reference = false WHERE edition_id = $1', [v.edition_id]);
         await client.query('UPDATE compta_budget_versions SET reference = true WHERE id = $1', [v.id]);
       });
     } else if (req.body.action === 'supprimer') {
       if (v.reference) throw new Error('La version de référence ne se supprime pas : en choisir une autre d\'abord.');
+      if (v.verrouillee) throw new Error('Une version verrouillée ne se supprime pas : la déverrouiller d\'abord.');
       await db.query('DELETE FROM compta_budget_versions WHERE id = $1', [v.id]);
     } else if (req.body.action === undefined && req.body.nom !== undefined) {
       const nom = C.text(req.body.nom, 120) || v.nom;
       const participants = String(req.body.participants ?? '').trim() ? parseInt(req.body.participants, 10) : null;
+      if (v.verrouillee && participants !== v.participants) throw new Error('Version verrouillée : seul le nom peut changer.');
       if (participants !== null && (!Number.isInteger(participants) || participants < 0)) throw new Error('Nombre de participants invalide.');
       await db.query('UPDATE compta_budget_versions SET nom = $2, participants = $3 WHERE id = $1', [v.id, nom, participants]);
       await G.appliquerVariables(db, v.edition_id, v.id);
@@ -670,6 +682,11 @@ router.post('/parametres/gestion', isFinance, async (req, res) => {
     const jours = parseInt(req.body.alerte_sponsor_jours, 10);
     if (!Number.isInteger(jours) || jours < 1 || jours > 365) throw new Error('Délai de relance des sponsors invalide.');
     await G.setParametre(db, 'alerte_sponsor_jours', jours);
+    if (req.body.alerte_budget_pct !== undefined) {
+      const pc = parseInt(req.body.alerte_budget_pct, 10);
+      if (!Number.isInteger(pc) || pc < 1 || pc > 100) throw new Error('Seuil d\'alerte du budget : entre 1 et 100 %.');
+      await G.setParametre(db, 'alerte_budget_pct', pc);
+    }
     const variables = [].concat(req.body.variables || []).map(Number);
     await db.query('UPDATE compta_postes SET variable = (id = ANY($1))', [variables]);
     res.json({ ok: true, flash: 'saved' });
@@ -736,7 +753,14 @@ router.get('/patrimoine', isFinance, async (req, res, next) => {
       fige: !!figeParCloture(ctx.exercicesBruts, b),
     });
     const presents = tous.filter(b => b.present);
+    const listePrets = await S.prets(db);
+    const fmtPret = p => ({ ...p, quantiteFmt: String(p.quantite).replace('.', ','), datePretFmt: C.frDate(p.date_pret),
+      retourPrevuFmt: p.retour_prevu ? C.frDate(p.retour_prevu) : null, renduFmt: p.rendu_le ? C.frDate(p.rendu_le) : null,
+      cautionFmt: p.caution ? C.euro(p.caution) : null });
     res.render('compta-patrimoine.hbs', {
+      pretsEnCours: listePrets.filter(p => p.enCours).map(fmtPret),
+      pretsRendus: listePrets.filter(p => !p.enCours).slice(0, 30).map(fmtPret),
+      biensOptions: presents.map(b => ({ id: b.id, nom: b.nom })),
       ...ctx,
       pageTitle: 'Patrimoine · Comptabilité',
       tab: 'patrimoine',
@@ -820,6 +844,361 @@ router.post('/patrimoine/:id(\\d+)/supprimer', isFinance, async (req, res) => {
     audit(req, 'compta_bien', `Bien supprimé (inscrit par erreur) : ${rows[0].nom}`);
     res.json({ ok: true });
   } catch (err) { fail(res, err, 'Suppression d\'un bien'); }
+});
+
+// ── Prêts de matériel ──
+
+function parsePret(body) {
+  const objet = C.text(body.objet, 200);
+  if (!objet) throw new Error('Indiquez ce qui est prêté.');
+  const emprunteur = C.text(body.emprunteur, 200);
+  if (!emprunteur) throw new Error('Indiquez à qui le matériel est prêté.');
+  const quantite = String(body.quantite ?? '').trim() === '' ? 1 : C.parseAmount(body.quantite);
+  if (!quantite || quantite <= 0) throw new Error('Quantité invalide.');
+  const datePret = body.date_pret || C.today();
+  if (!C.isRealDate(datePret)) throw new Error('Date du prêt invalide.');
+  const retour = body.retour_prevu || null;
+  if (retour && (!C.isRealDate(retour) || retour < datePret)) throw new Error('Le retour prévu doit suivre la date du prêt.');
+  const caution = String(body.caution ?? '').trim() === '' ? null : C.parseAmount(body.caution, { allowZero: true });
+  if (String(body.caution ?? '').trim() !== '' && caution === null) throw new Error('Caution invalide.');
+  return { objet, emprunteur, quantite, date_pret: datePret, retour_prevu: retour, caution, bien_id: int(body.bien_id),
+    contact: C.text(body.contact, 200) || null, note: C.text(body.note, 2000) || null };
+}
+
+router.post('/prets', isFinance, async (req, res) => {
+  try {
+    const f = parsePret(req.body || {});
+    if (f.bien_id && !(await db.query('SELECT 1 FROM compta_biens WHERE id = $1', [f.bien_id])).rows.length) f.bien_id = null;
+    const id = int(req.body.id);
+    const cols = ['objet', 'emprunteur', 'quantite', 'date_pret', 'retour_prevu', 'caution', 'bien_id', 'contact', 'note'];
+    if (id) {
+      const { rowCount } = await db.query(`UPDATE compta_prets SET ${cols.map((c, i) => `${c} = $${i + 2}`).join(', ')} WHERE id = $1`, [id, ...cols.map(c => f[c])]);
+      if (!rowCount) return res.status(404).json({ error: 'Prêt introuvable.' });
+      audit(req, 'compta_pret', `Prêt modifié : ${f.objet} à ${f.emprunteur}`);
+    } else {
+      await db.query(`INSERT INTO compta_prets (${cols.join(', ')}) VALUES (${cols.map((_, i) => `$${i + 1}`).join(', ')})`, cols.map(c => f[c]));
+      audit(req, 'compta_pret', `Matériel prêté : ${f.objet} à ${f.emprunteur}`);
+    }
+    res.json({ ok: true });
+  } catch (err) { fail(res, err, 'Prêt de matériel'); }
+});
+
+router.post('/prets/:id(\\d+)/rendu', isFinance, async (req, res) => {
+  try {
+    const p = (await db.query(`SELECT objet, emprunteur, to_char(date_pret, 'YYYY-MM-DD') AS date_pret FROM compta_prets WHERE id = $1`, [req.params.id])).rows[0];
+    if (!p) return res.status(404).json({ error: 'Prêt introuvable.' });
+    if (req.body.annuler) {
+      await db.query('UPDATE compta_prets SET rendu_le = NULL, etat_retour = NULL WHERE id = $1', [req.params.id]);
+      audit(req, 'compta_pret', `Retour annulé : ${p.objet} (${p.emprunteur})`);
+      return res.json({ ok: true });
+    }
+    const date = req.body.rendu_le || C.today();
+    if (!C.isRealDate(date) || date < p.date_pret) throw new Error('La date de retour doit suivre la date du prêt.');
+    await db.query('UPDATE compta_prets SET rendu_le = $2, etat_retour = $3 WHERE id = $1', [req.params.id, date, C.text(req.body.etat_retour, 300) || null]);
+    audit(req, 'compta_pret', `Matériel rendu : ${p.objet} (${p.emprunteur})`);
+    res.json({ ok: true });
+  } catch (err) { fail(res, err, 'Retour de matériel'); }
+});
+
+router.post('/prets/:id(\\d+)/supprimer', isFinance, async (req, res) => {
+  try {
+    const { rows } = await db.query('DELETE FROM compta_prets WHERE id = $1 RETURNING objet, emprunteur', [req.params.id]);
+    if (!rows[0]) return res.status(404).json({ error: 'Prêt introuvable.' });
+    audit(req, 'compta_pret', `Prêt supprimé : ${rows[0].objet} (${rows[0].emprunteur})`);
+    res.json({ ok: true });
+  } catch (err) { fail(res, err, 'Suppression d\'un prêt'); }
+});
+
+// ── Justificatifs manquants ──
+
+router.get('/justificatifs', isFinance, async (req, res, next) => {
+  try {
+    const ctx = await shell(req);
+    const [j, nom] = await Promise.all([S.justificatifsManquants(db), G.parametre(db, 'nom_asbl', 'Gertrude Festival ASBL')]);
+    res.render('compta-justificatifs.hbs', {
+      ...ctx,
+      pageTitle: 'Justificatifs · Comptabilité',
+      tab: 'journal',
+      total: j.total,
+      ouvertes: j.ouvertes,
+      groupes: j.groupes.map(g => {
+        const m = S.messageRelance(g, nom);
+        const ouvertes = g.pieces.filter(e => !e.cloture);
+        return {
+          ...g, totalFmt: C.euro(g.total), nombre: g.pieces.length,
+          relance: g.membre && ouvertes.length ? { sujet: m.sujet, corps: m.corps, mailto: g.email ? `mailto:${encodeURIComponent(g.email)}?subject=${encodeURIComponent(m.sujet)}&body=${encodeURIComponent(m.corps)}` : null } : null,
+          pieces: g.pieces.map(e => ({ ...e, montantFmt: C.euro(e.montant), dateFmt: C.frDate(e.date_reglement) })),
+        };
+      }),
+    });
+  } catch (err) { next(err); }
+});
+
+// ── Comparaison de deux versions du budget ──
+
+router.get('/budget/comparer', isFinance, async (req, res, next) => {
+  try {
+    const ctx = await shell(req);
+    const list = editions.list();
+    const edition = list.find(e => e.id === int(req.query.edition)) || list.find(e => e.courante) || list[0];
+    if (!edition) return res.redirect('/admin/comptabilite/budget');
+    const vs = await G.versions(db, edition.id);
+    const a = int(req.query.a) || (vs[0] && vs[0].id);
+    const b = int(req.query.b) || (vs[1] && vs[1].id) || a;
+    const cmp = a && b ? await S.comparerVersions(db, edition.id, a, b) : null;
+    const signe = n => (n > 0 ? '+' : '') + C.euro(n);
+    res.render('compta-comparer.hbs', {
+      ...ctx,
+      pageTitle: 'Comparer deux budgets · Comptabilité',
+      tab: 'budget',
+      editionView: true,
+      pickerAction: '/admin/comptabilite/budget/comparer',
+      editionsPicker: list.map(e => ({ id: e.id, nom: e.nom, selected: e.id === edition.id })),
+      edition,
+      optionsA: vs.map(v => ({ id: v.id, nom: v.nom, selected: v.id === a })),
+      optionsB: vs.map(v => ({ id: v.id, nom: v.nom, selected: v.id === b })),
+      cmp: cmp && {
+        ...cmp,
+        a: { ...cmp.a, recettesFmt: C.euro(cmp.a.recettes), depensesFmt: C.euro(cmp.a.depenses), resultatFmt: C.euro(cmp.a.resultat), negatif: cmp.a.resultat < 0 },
+        b: { ...cmp.b, recettesFmt: C.euro(cmp.b.recettes), depensesFmt: C.euro(cmp.b.depenses), resultatFmt: C.euro(cmp.b.resultat), negatif: cmp.b.resultat < 0 },
+        ecartRecettesFmt: signe(C.round(cmp.b.recettes - cmp.a.recettes)), ecartDepensesFmt: signe(C.round(cmp.b.depenses - cmp.a.depenses)),
+        ecartResultatFmt: signe(C.round(cmp.b.resultat - cmp.a.resultat)), ecartResultatNeg: cmp.b.resultat - cmp.a.resultat < 0,
+        recettes: cmp.lignes.filter(l => l.sens === 'recette').map(l => ({ ...l, aFmt: C.euro(l.a), bFmt: C.euro(l.b), ecartFmt: l.ecart ? signe(l.ecart) : '—', neg: l.ecart < 0 })),
+        depenses: cmp.lignes.filter(l => l.sens === 'depense').map(l => ({ ...l, aFmt: C.euro(l.a), bFmt: C.euro(l.b), ecartFmt: l.ecart ? signe(l.ecart) : '—', neg: l.ecart > 0 })),
+      },
+      memeVersion: a === b,
+    });
+  } catch (err) { next(err); }
+});
+
+// ── Assemblée générale : convocation, procuration, rapport d'activité, comptes et budget ──
+
+const ORDRE_DEFAUT = ex => [
+  'Approbation de l\'ordre du jour',
+  'Rapport d\'activité',
+  `Présentation et approbation des comptes de ${/^exercice\s/i.test(ex.libelle) ? `l'e${ex.libelle.slice(1)}` : `l'exercice ${ex.libelle}`}`,
+  'Présentation et approbation du budget',
+  'Décharge aux administrateurs',
+  'Montant de la cotisation',
+  'Divers',
+];
+async function lireAg(exercice) {
+  const raw = await G.parametre(db, `ag_${exercice.id}`, null);
+  let ag = null;
+  try { ag = raw ? JSON.parse(raw) : null; } catch { ag = null; }
+  return { date: '', heure: '', lieu: '', signataire: '', rapport: '', editionId: null, decisions: [], ordre: ORDRE_DEFAUT(exercice), ...(ag || {}), enregistre: !!ag };
+}
+
+router.get('/assemblee', isFinance, async (req, res, next) => {
+  try {
+    const ctx = await shell(req);
+    if (!ctx.exerciceBrut) return res.redirect('/admin/comptabilite');
+    const ag = await lireAg(ctx.exerciceBrut);
+    const list = editions.list();
+    const suivante = list.filter(e => e.annee >= Number(ctx.exerciceBrut.fin.slice(0, 4))).sort((x, y) => x.annee - y.annee)[0] || list.find(e => e.courante);
+    const editionId = ag.editionId || (suivante && suivante.id) || null;
+    const membresList = (await G.membres(db, null)).filter(m => m.actif && m.effectif);
+    const emails = membresList.filter(m => m.email).map(m => m.email);
+    const sujet = `Convocation à l'assemblée générale${ag.date ? ` du ${C.frDate(ag.date)}` : ''}`;
+    const corps = `Bonjour à toutes et à tous,\n\nVous êtes convoqués à l'assemblée générale de l'ASBL${ag.date ? ` le ${C.frDate(ag.date)}` : ''}${ag.heure ? ` à ${ag.heure}` : ''}${ag.lieu ? `, ${ag.lieu}` : ''}.\n\nOrdre du jour :\n${ag.ordre.map((o, i) => `${i + 1}. ${o}`).join('\n')}\n\nLe dossier (comptes, budget, rapport d'activité et procuration) est joint.\n\n${ag.signataire || ''}`;
+    const versionRef = editionId ? (await G.versions(db, editionId)).find(v => v.reference) : null;
+    res.render('compta-assemblee.hbs', {
+      ...ctx,
+      pageTitle: 'Assemblée générale · Comptabilité',
+      tab: 'echeances',
+      ag: { ...ag, ordreTexte: ag.ordre.join('\n'), decisionsTexte: (ag.decisions || []).join('\n') },
+      editionsOptions: list.map(e => ({ id: e.id, nom: e.nom, selected: e.id === editionId })),
+      versionRef: versionRef && { nom: versionRef.nom, verrouillee: versionRef.verrouillee, resultatFmt: C.euro(versionRef.resultat), simulee: !!versionRef.simulation },
+      membres: membresList.length,
+      sansEmail: membresList.filter(m => !m.email).map(m => m.nom),
+      mailto: emails.length ? `mailto:?bcc=${encodeURIComponent(emails.join(','))}&subject=${encodeURIComponent(sujet)}&body=${encodeURIComponent(corps)}` : null,
+      limiteConvocation: ag.date ? C.frDate(C.shiftDate(ag.date, -15)) : null,
+    });
+  } catch (err) { next(err); }
+});
+
+router.post('/assemblee', isFinance, async (req, res) => {
+  try {
+    const ctx = await shell(req);
+    if (!ctx.exerciceBrut) throw new Error('Aucun exercice.');
+    const b = req.body || {};
+    const date = b.date || '';
+    if (date && !C.isRealDate(date)) throw new Error('Date de l\'assemblée invalide.');
+    const heure = C.text(b.heure, 10);
+    if (heure && !/^\d{1,2}[:h]\d{2}$/.test(heure)) throw new Error('Heure attendue sous la forme 19:30.');
+    const lignes = t => String(t || '').split(/\r?\n/).map(x => x.trim()).filter(Boolean).slice(0, 30).map(x => x.slice(0, 300));
+    const ordre = lignes(b.ordre);
+    if (!ordre.length) throw new Error('L\'ordre du jour est vide.');
+    const editionId = int(b.edition_id);
+    const ag = { date, heure, lieu: C.text(b.lieu, 300), signataire: C.text(b.signataire, 200), rapport: C.text(b.rapport, 20000), ordre,
+      decisions: lignes(b.decisions), editionId: editionValide(editionId) };
+    await G.setParametre(db, `ag_${ctx.exerciceBrut.id}`, JSON.stringify(ag));
+    audit(req, 'compta_ag', `Assemblée générale ${ctx.exerciceBrut.libelle} préparée${date ? ` (${C.frDate(date)})` : ''}`);
+    res.json({ ok: true });
+  } catch (err) { fail(res, err, 'Assemblée générale'); }
+});
+const editionValide = id => (id && editions.list().some(e => e.id === id) ? id : null);
+
+router.get('/assemblee.pdf', isFinance, async (req, res) => {
+  try {
+    const base = await shell(req);
+    if (!base.exerciceBrut) return res.redirect('/admin/comptabilite');
+    const ag = await lireAg(base.exerciceBrut);
+    const doc = await buildCloturePdf(db, base.exerciceBrut, { ag });
+    audit(req, 'export', `Dossier d'assemblée générale « ${base.exerciceBrut.libelle} »`);
+    res.setHeader('Content-Type', 'application/pdf');
+    res.setHeader('Content-Disposition', `attachment; filename="gertrude_ag_${base.exerciceBrut.code}.pdf"`);
+    doc.pipe(res);
+    doc.end();
+  } catch (err) {
+    console.error('❌ Dossier d\'AG:', err);
+    errorLog.record('internal', `Dossier d'AG — ${err.message}`, req.originalUrl);
+    if (!res.headersSent) res.status(500).send('Action impossible. Le détail figure dans le journal des erreurs.');
+  }
+});
+
+// ── Année civile : aide à la déclaration à l'impôt des personnes morales ──
+
+const anneeDemandee = req => {
+  const t = C.today();
+  const defaut = Number(t.slice(5, 7)) <= 6 ? Number(t.slice(0, 4)) - 1 : Number(t.slice(0, 4));
+  const a = parseInt(req.query.annee, 10);
+  return a >= 2000 && a <= 2100 ? a : defaut;
+};
+
+router.get('/ipm', isFinance, async (req, res, next) => {
+  try {
+    const ctx = await shell(req);
+    const annee = anneeDemandee(req);
+    const a = await S.anneeCivile(db, annee);
+    const anneeCourante = Number(C.today().slice(0, 4));
+    res.render('compta-ipm.hbs', {
+      ...ctx,
+      pageTitle: `Année civile ${annee} · IPM`,
+      tab: 'echeances',
+      a: {
+        ...a,
+        debutFmt: C.frDate(a.debut), finFmt: C.frDate(a.fin), arretFmt: C.frDate(a.arret),
+        recettesFmt: C.euro(a.recettes), depensesFmt: C.euro(a.depenses), resultatFmt: C.euro(a.resultat), resultatNeg: a.resultat < 0,
+        tresoDebutFmt: a.tresoDebut === null ? '—' : C.euro(a.tresoDebut), tresoFinFmt: a.tresoFin === null ? '—' : C.euro(a.tresoFin),
+        creancesFmt: C.euro(a.creances), dettesFmt: C.euro(a.dettes), dettesMembresFmt: C.euro(a.dettesMembres), biensFmt: C.euro(a.totalBiens),
+        patrimoineNetFmt: a.patrimoineNet === null ? '—' : C.euro(a.patrimoineNet),
+        rubriques: a.rubriques.map(x => ({ ...x, montantFmt: C.euro(x.montant) })),
+        interets: a.interets.map(x => ({ ...x, montantFmt: C.euro(x.montant), dFmt: C.frDate(x.d) })),
+        beneficiaires: a.beneficiaires.map(x => ({ ...x, totalFmt: C.euro(x.total) })),
+        exercicesTexte: a.exercices.map(e => `${e.libelle} (${C.frDate(e.debut)} → ${C.frDate(e.fin)})`).join(', '),
+      },
+      exerciceImposition: annee + 1,
+      annees: [anneeCourante, anneeCourante - 1, anneeCourante - 2].map(y => ({ y, selected: y === annee })),
+    });
+  } catch (err) { next(err); }
+});
+
+router.get('/ipm.pdf', isFinance, async (req, res) => {
+  try {
+    const annee = anneeDemandee(req);
+    const doc = await buildAnneeCivilePdf(db, annee);
+    audit(req, 'export', `Comptes de l'année civile ${annee}`);
+    res.setHeader('Content-Type', 'application/pdf');
+    res.setHeader('Content-Disposition', `attachment; filename="gertrude_comptes_annee_civile_${annee}.pdf"`);
+    doc.pipe(res);
+    doc.end();
+  } catch (err) {
+    console.error('❌ Comptes de l\'année civile:', err);
+    errorLog.record('internal', `Comptes année civile — ${err.message}`, req.originalUrl);
+    if (!res.headersSent) res.status(500).send('Action impossible. Le détail figure dans le journal des erreurs.');
+  }
+});
+
+// ── Tableau de bord du trésorier ──
+
+router.get('/tableau', isFinance, async (req, res, next) => {
+  try {
+    const ctx = await shell(req);
+    const t = await S.tableauDeBord(db);
+    const p = t.rapport && t.rapport.patrimoine;
+    const comptes = t.rapport ? t.rapport.comptes.filter(c => c.type !== 'membre' && (c.actif || c.solde)) : [];
+    res.render('compta-tableau.hbs', {
+      ...ctx,
+      pageTitle: 'Tableau de bord · Comptabilité',
+      tab: 'tableau',
+      vide: !t.rapport,
+      tresorerieFmt: p && C.euro(p.tresorerie), tresoNeg: p && p.tresorerie < 0,
+      comptes: comptes.map(c => ({ nom: c.nom, soldeFmt: C.euro(c.solde), neg: c.solde < 0 })),
+      aPayerFmt: p && C.euro(p.totalDettes), nbAPayer: p ? p.dettes.length : 0,
+      aEncaisserFmt: p && C.euro(p.totalCreances), nbAEncaisser: p ? p.creances.length : 0,
+      dusFmt: p && C.euro(p.dettesMembres),
+      netFmt: p && C.euro(p.net), netNeg: p && p.net < 0,
+      resultatFmt: t.rapport && C.euro(t.rapport.resultat.realise), resultatNeg: t.rapport && t.rapport.resultat.realise < 0,
+      alertes: t.alertes.slice(0, 12), nbAlertes: t.alertes.length,
+      echeances: t.echeances.map(e => ({ ...e, dateFmt: C.frDate(e.date_iso) })),
+      justificatifs: t.justificatifs.ouvertes,
+      prets: t.prets.map(x => ({ ...x, datePretFmt: C.frDate(x.date_pret) })), pretsEnRetard: t.pretsEnRetard.length,
+      dus: t.dus.map(m => ({ nom: m.nom, duFmt: C.euro(m.du) })),
+      cotisations: t.cotisations,
+      budgets: t.budgets.map(b => ({
+        edition: b.edition, version: b.version, seuil: b.seuil,
+        depensesFmt: C.euro(b.depenses.realise), budgetDepensesFmt: C.euro(b.depenses.budget), pctDepenses: b.depenses.pct, barre: Math.min(100, b.depenses.pct || 0),
+        recettesFmt: C.euro(b.recettes.realise), budgetRecettesFmt: C.euro(b.recettes.budget), pctRecettes: b.recettes.pct, barreR: Math.min(100, b.recettes.pct || 0),
+        resultatBudgetFmt: C.euro(b.resultat.budget),
+        aSurveiller: [...b.depasses, ...b.proches].slice(0, 6).map(l => ({ ...l, realiseFmt: C.euro(l.realise), budgetFmt: C.euro(l.budget), pctFmt: l.pct === null ? 'hors budget' : `${String(l.pct).replace('.', ',')} %`, depasse: l.etat !== 'proche' })),
+      })),
+      banques: t.banques.map(b => ({ ...b, dernierFmt: b.dernier ? C.frDate(b.dernier) : '—' })),
+    });
+  } catch (err) { next(err); }
+});
+
+// ── Sauvegarde complète et transfert vers un autre site ──
+
+const DATA_ROOT = process.env.DATA_DIR || path.join(__dirname, '../data');
+const FICHIERS_COMPTA = path.join(DATA_ROOT, 'compta');
+const SAUVEGARDES = path.join(DATA_ROOT, 'compta-sauvegardes');
+const uploadSauvegarde = multer({ storage: multer.memoryStorage(), limits: { fileSize: 300 * 1024 * 1024, files: 1 } });
+function recevoirSauvegarde(req, res, next) {
+  uploadSauvegarde.single('sauvegarde')(req, res, err => {
+    if (!err) return next();
+    res.status(400).json({ error: err.code === 'LIMIT_FILE_SIZE' ? 'Sauvegarde trop lourde : 300 Mo maximum.' : 'Envoi du fichier impossible.' });
+  });
+}
+
+router.get('/sauvegarde.zip', isFinance, recentAuth, async (req, res) => {
+  try {
+    const s = await T.exporter(db, { fileDir: FICHIERS_COMPTA, auteur: auteur(req) });
+    audit(req, 'export', `Sauvegarde complète de la comptabilité (${s.compte.compta_ecritures || 0} écritures, ${s.justificatifs} justificatifs)`);
+    res.setHeader('Content-Type', 'application/zip');
+    res.setHeader('Content-Disposition', `attachment; filename="gertrude_comptabilite_sauvegarde_${C.today()}.zip"`);
+    res.send(s.zip);
+  } catch (err) {
+    console.error('❌ Sauvegarde:', err);
+    errorLog.record('internal', `Sauvegarde de la comptabilité — ${err.message}`, req.originalUrl);
+    if (!res.headersSent) res.status(500).send('Action impossible. Le détail figure dans le journal des erreurs.');
+  }
+});
+
+// Deux temps : « analyser » dit ce que l'import ferait, « importer » remplace la comptabilité de ce site
+router.post('/sauvegarde/importer', isAdmin, recentAuth, recevoirSauvegarde, async (req, res) => {
+  try {
+    if (!req.file) throw new Error('Choisissez le fichier de sauvegarde (.zip).');
+    if (req.body.mode === 'analyser') {
+      const a = await T.analyser(db, req.file.buffer);
+      return res.json({ ok: true, analyse: {
+        creeLe: a.data.cree_le, auteur: a.data.auteur, arret: a.data.arret, compte: a.compte, fichiers: a.fichiers, vide: a.vide, existant: a.existant,
+        editions: (a.data.editions || []).filter(e => a.editions.has(e.id)).map(e => e.annee),
+      } });
+    }
+    const remplacer = req.body.remplacer === 'true' && req.body.confirmation === 'REMPLACER';
+    const r = await T.importer(db, req.file.buffer, { fileDir: FICHIERS_COMPTA, auteur: auteur(req), remplacer, dossierSecurite: SAUVEGARDES });
+    audit(req, 'compta_import', `Comptabilité importée d'une sauvegarde : ${r.inseres.compta_ecritures || 0} écritures, ${r.justificatifs} justificatifs${r.securite ? `, copie de sécurité ${r.securite}` : ''}`);
+    res.json({ ok: true, rapport: r });
+  } catch (err) { fail(res, err, 'Import de la comptabilité'); }
+});
+
+router.post('/reprendre/ignores/reset', isFinance, async (req, res) => {
+  try {
+    await db.query(`DELETE FROM compta_parametres WHERE cle = 'reprise_ignores'`);
+    audit(req, 'compta_reprise', 'Pièces des autres modules de nouveau proposées à la reprise');
+    res.json({ ok: true });
+  } catch (err) { fail(res, err, 'Reprise des modules'); }
 });
 
 module.exports = router;

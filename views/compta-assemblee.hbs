@@ -1,0 +1,42 @@
+{{> admin_theme}}
+<link rel="stylesheet" href="/stylesheets/admin.css?v={{buildId}}">
+<link rel="stylesheet" href="/stylesheets/depenses.css?v={{buildId}}">
+<link rel="stylesheet" href="/stylesheets/compta.css?v={{buildId}}">
+
+<div class="admin-layout">
+{{> admin_sidebar active="comptabilite"}}
+<main class="admin-main admin-main--page" id="adminMain" tabindex="-1">
+<div class="jourj-page">
+  <a class="page-back" href="/admin/comptabilite/echeances"><svg class="ic" aria-hidden="true"><use href="#i-arrow-left"/></svg>Échéances</a>
+  {{> compta_tabs}}
+
+  <h2 class="section-subtitle">Assemblée générale · comptes {{exercice.libelle}}</h2>
+  <p class="page-sub">Un seul PDF pour l'assemblée : convocation et ordre du jour, procuration, rapport d'activité, comptes de l'exercice (le dossier de clôture), budget de l'édition à venir avec les hypothèses du simulateur, et les décisions à voter. Les chiffres sont ceux du journal au moment du téléchargement.</p>
+  <div class="page-actions cp-actions">
+    <a class="btn btn-primary" href="/admin/comptabilite/assemblee.pdf"><svg class="ic" aria-hidden="true"><use href="#i-download"/></svg> Dossier d'AG (PDF)</a>
+    {{#if mailto}}<a class="btn btn-secondary" href="{{mailto}}">Préparer l'e-mail de convocation</a>{{/if}}
+  </div>
+  <p class="page-sub fin-note">{{membres}} membre{{#if (gt membres 1)}}s{{/if}} effectif{{#if (gt membres 1)}}s{{/if}} actif{{#if (gt membres 1)}}s{{/if}}.{{#if sansEmail.length}} Sans adresse e-mail (à prévenir autrement) : {{#each sansEmail}}{{this}}{{#unless @last}}, {{/unless}}{{/each}}.{{/if}} L'e-mail s'ouvre dans votre messagerie, membres en copie cachée, et n'est envoyé que par vous ; joignez-y le PDF.</p>
+  {{#if limiteConvocation}}<p class="dp-notice cp-alert">À envoyer au plus tard le <strong>{{limiteConvocation}}</strong> (15 jours avant l'assemblée, article 9:12 du Code des sociétés et des associations, sauf délai plus long dans vos statuts).</p>{{/if}}
+
+  <form id="cpAgForm" class="cp-card" novalidate>
+    <div class="dp-grid cp-grid-3">
+      <div class="admin-field"><label class="admin-label" for="cpAgDate">Date</label><input class="admin-input" id="cpAgDate" name="date" type="date" value="{{ag.date}}"></div>
+      <div class="admin-field"><label class="admin-label" for="cpAgHeure">Heure</label><input class="admin-input" id="cpAgHeure" name="heure" type="text" maxlength="10" placeholder="19:30" value="{{ag.heure}}"></div>
+      <div class="admin-field"><label class="admin-label" for="cpAgLieu">Lieu</label><input class="admin-input" id="cpAgLieu" name="lieu" type="text" maxlength="300" placeholder="Adresse, ou visioconférence" value="{{ag.lieu}}"></div>
+    </div>
+    <div class="dp-grid cp-grid-3">
+      <div class="admin-field"><label class="admin-label" for="cpAgSign">Signataire de la convocation</label><input class="admin-input" id="cpAgSign" name="signataire" type="text" maxlength="200" placeholder="Prénom Nom, président(e)" value="{{ag.signataire}}"></div>
+      <div class="admin-field"><label class="admin-label" for="cpAgEd">Budget présenté</label><select class="admin-input admin-input--select" id="cpAgEd" name="edition_id"><option value="">Aucun</option>{{#each editionsOptions}}<option value="{{this.id}}"{{#if this.selected}} selected{{/if}}>{{this.nom}}</option>{{/each}}</select></div>
+    </div>
+    {{#if versionRef}}<p class="page-sub fin-note">Budget de référence : « {{versionRef.nom}} »{{#if versionRef.verrouillee}}, verrouillé{{else}}, <strong>pas verrouillé</strong> (pensez à le verrouiller une fois approuvé){{/if}}{{#if versionRef.simulee}}, avec les hypothèses du simulateur{{/if}} · résultat {{versionRef.resultatFmt}}.</p>{{else}}<p class="page-sub fin-note">Pas de budget de référence pour cette édition : exportez-en un depuis le simulateur.</p>{{/if}}
+    <div class="admin-field"><label class="admin-label" for="cpAgOrdre">Ordre du jour <span class="admin-label-opt">(un point par ligne)</span></label><textarea class="admin-input" id="cpAgOrdre" name="ordre" rows="8" maxlength="9000">{{ag.ordreTexte}}</textarea></div>
+    <div class="admin-field"><label class="admin-label" for="cpAgDec">Autres décisions à voter <span class="admin-label-opt">(une par ligne ; approbation des comptes, du budget et décharge sont déjà prévues)</span></label><textarea class="admin-input" id="cpAgDec" name="decisions" rows="3" maxlength="9000" placeholder="Cotisation portée à 15 € à partir de 2027-28">{{ag.decisionsTexte}}</textarea></div>
+    <div class="admin-field"><label class="admin-label" for="cpAgRapport">Rapport d'activité</label><textarea class="admin-input" id="cpAgRapport" name="rapport" rows="10" maxlength="20000" placeholder="L'édition 2026 en quelques lignes : date, fréquentation, artistes, bénévoles, ce qui a bien marché, ce qui est à revoir, projets pour 2027…">{{ag.rapport}}</textarea></div>
+    <div class="dp-actions"><button type="submit" class="btn btn-primary" id="cpAgSave">Enregistrer</button></div>
+  </form>
+</div>
+</main>
+</div>
+<script src="/javascripts/compta.js?v={{buildId}}"></script>
+<script src="/javascripts/compta-gestion.js?v={{buildId}}"></script>

@@ -12,6 +12,9 @@
     settledMatched: 'Règlement enregistré et rapproché du mouvement de l\'extrait bancaire.',
     saved: 'Paramètres enregistrés.',
     patrimoine: 'Patrimoine mis à jour.',
+    exporte: 'Simulation exportée dans le budget.',
+    verrouillee: 'Version verrouillée.',
+    deverrouillee: 'Version déverrouillée : ses montants se modifient de nouveau.',
     closed: 'Exercice clôturé.',
     reopened: 'Exercice rouvert.',
   };
@@ -241,6 +244,14 @@
       });
       totals();
     };
+    // Version verrouillée : lecture seule, montants affichés tels quels
+    if (form.dataset.locked) {
+      inputs.concat(ppInputs).forEach(i => { i.readOnly = true; });
+      form.querySelectorAll('[data-pp-row]').forEach(row => { row.hidden = true; });
+      totals();
+      form.addEventListener('submit', event => event.preventDefault());
+      return;
+    }
     inputs.forEach(i => i.addEventListener('input', totals));
     ppInputs.forEach(i => i.addEventListener('input', calcule));
     if (part) part.addEventListener('input', calcule);

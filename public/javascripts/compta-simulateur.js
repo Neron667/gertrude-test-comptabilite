@@ -1,7 +1,8 @@
 /* Simulateur de budget d'une édition, lié au journal.
    Viennent du serveur à chaque ouverture : les comptes de l'édition précédente (par poste), sa fréquentation,
    les dettes de l'ASBL et l'argent disponible. Seules les hypothèses de l'édition simulée sont enregistrées
-   (automatiquement, pour toute l'équipe). Rien n'est écrit dans le journal ni dans les budgets. */
+   (automatiquement, pour toute l'équipe). Rien n'est écrit dans le journal ; « Exporter vers le budget »
+   crée une version du budget de l'édition (calculée par le serveur avec le même modèle), verrouillable. */
 (function () {
   'use strict';
 
@@ -44,6 +45,7 @@
       try {
         await gfApi('/admin/comptabilite/simulateur', { method: 'POST', json: { edition_id: D.editionId, etat: { v: 2, ...H } } });
         statut('Enregistré.');
+        marquerExports();
       } catch (err) {
         statut('');
         gfToast(err.message, 'error');
@@ -57,9 +59,11 @@
   function compute(p) {
     // Billetterie sur les billets payés ; bar et nourriture sur les personnes présentes
     const h = H.hyp, payants = Math.max(0, p), personnes = payants * (h.presence ?? 100) / 100 + h.invites;
-    const rBill = payants * h.prix, rBar = personnes * h.bar, dBar = rBar * h.coutBar / 100;
-    const rResto = personnes * h.resto, dResto = rResto * h.coutResto / 100;
-    const rCoti = (h.membres ?? 0) * (h.cotisation ?? 0);
+    // Arrondi au centime par poste, comme les lignes du budget créées à l'export
+    const c2 = n => Math.round(n * 100) / 100;
+    const rBill = c2(payants * h.prix), rBar = c2(personnes * h.bar), dBar = c2(personnes * h.bar * h.coutBar / 100);
+    const rResto = c2(personnes * h.resto), dResto = c2(personnes * h.resto * h.coutResto / 100);
+    const rCoti = c2((h.membres ?? 0) * (h.cotisation ?? 0));
     const rFix = fixes('recette') + h.reprises27 + rCoti, dFix = fixes('depense');
     const R = rBill + rBar + rResto + rFix, Dp = dBar + dResto + dFix;
     return { rBill, rBar, dBar, rResto, dResto, rCoti, rFix, dFix, R, D: Dp, res: R - Dp };
@@ -232,5 +236,48 @@
     save(); build();
   });
 
+  // ── Exports dans le budget : la simulation actuelle est-elle encore celle d'un export ? ──
+  // Comparaison canonique : valeurs par défaut complétées, clés triées, nombres au centime
+  const canon = x => (Array.isArray(x) ? x.map(canon)
+    : x && typeof x === 'object' ? Object.fromEntries(Object.keys(x).sort().filter(k => x[k] !== undefined).map(k => [k, canon(x[k])]))
+      : typeof x === 'number' ? Math.round(x * 100) / 100 : x);
+  const signature = e => JSON.stringify(canon(e && {
+    hyp: { ...D.defaut.hyp, ...(e.hyp || {}) }, postes: { ...D.defaut.postes, ...(e.postes || {}) },
+    extras: e.extras || { recettes: [], depenses: [] }, dettes: e.dettes || {}, dettesExtra: e.dettesExtra || [],
+  }));
+  function marquerExports() {
+    const actuelle = signature({ v: 2, ...H });
+    (D.exports || []).forEach(x => {
+      const el = document.querySelector(`[data-export-diff="${x.id}"]`);
+      if (!el) return;
+      let e = null; try { e = JSON.parse(x.etat); } catch { /* ancien export */ }
+      el.textContent = e && signature(e) === actuelle ? '· identique à la simulation affichée' : '· la simulation a changé depuis';
+    });
+  }
+  const exportModal = $('simExportModal');
+  if (exportModal) {
+    $('simExport').addEventListener('click', () => {
+      const c = compute(H.hyp.payants);
+      $('simExportResume').textContent = `${H.hyp.payants} billets payés · recettes ${eur(c.R)} · dépenses ${eur(c.D)} · résultat ${eur(c.res)} · dette à rattraper ${eur(objectif())}.`;
+      $('simExportError').textContent = '';
+      gfModal.open(exportModal, { focus: '#simExportNom' });
+    });
+    $('simExportForm').addEventListener('submit', event => {
+      event.preventDefault();
+      $('simExportError').textContent = '';
+      clearTimeout(timer);
+      gfApi.busy($('simExportSave'), async () => {
+        try {
+          const r = await gfApi('/admin/comptabilite/simulateur/exporter', { method: 'POST', json: {
+            edition_id: D.editionId, etat: { v: 2, ...H }, nom: $('simExportNom').value,
+            reference: $('simExportRef').checked, verrouiller: $('simExportLock').checked,
+          } });
+          location.href = `/admin/comptabilite/budget?edition=${D.editionId}&version=${r.id}&ok=exporte`;
+        } catch (err) { $('simExportError').textContent = err.message; }
+      });
+    });
+  }
+
   build();
+  marquerExports();
 })();

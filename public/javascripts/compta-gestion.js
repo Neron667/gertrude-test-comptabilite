@@ -285,10 +285,23 @@
     });
     // Boutons « Référence » et « Supprimer » de la liste des versions (attribut propre : le formulaire du
     // budget porte aussi un data-version, qui ne doit pas déclencher de confirmation)
-    document.querySelectorAll('button[data-version-action]').forEach(b => b.addEventListener('click', () => confirmThen(
-      { title: b.dataset.versionAction === 'reference' ? 'Faire de cette version la référence ?' : 'Supprimer cette version ?',
-        message: b.dataset.versionAction === 'reference' ? 'Les comparaisons et les alertes utiliseront ce budget.' : 'Ses montants seront perdus.', confirmLabel: 'Confirmer', danger: b.dataset.versionAction === 'supprimer' },
-      async () => { await post(`/admin/comptabilite/edition/versions/${b.dataset.versionId}`, { action: b.dataset.versionAction }); reload('saved', { edition: vf.dataset.edition }); }
+    const ACTIONS = {
+      reference: { title: 'Faire de cette version la référence ?', message: 'Les comparaisons et les alertes utiliseront ce budget.', ok: 'saved' },
+      supprimer: { title: 'Supprimer cette version ?', message: 'Ses montants seront perdus.', danger: true, ok: 'saved', retour: true },
+      verrouiller: { title: 'Verrouiller cette version ?', message: 'Ses montants ne pourront plus être modifiés ni recalculés tant qu\'elle n\'est pas déverrouillée.', ok: 'verrouillee' },
+      deverrouiller: { title: 'Déverrouiller cette version ?', message: 'Ses montants redeviennent modifiables. Les hypothèses du simulateur restent gardées avec elle.', ok: 'deverrouillee' },
+    };
+    document.querySelectorAll('button[data-version-action]').forEach(b => b.addEventListener('click', () => {
+      const a = ACTIONS[b.dataset.versionAction];
+      confirmThen({ title: a.title, message: a.message, confirmLabel: 'Confirmer', danger: !!a.danger }, async () => {
+        await post(`/admin/comptabilite/edition/versions/${b.dataset.versionId}`, { action: b.dataset.versionAction });
+        reload(a.ok, a.retour ? { edition: vf.dataset.edition } : { edition: vf.dataset.edition, version: b.dataset.versionId });
+      });
+    }));
+    // Reprendre dans le simulateur les hypothèses d'une version exportée
+    document.querySelectorAll('[data-version-simulateur]').forEach(b => b.addEventListener('click', () => confirmThen(
+      { title: 'Reprendre ces hypothèses dans le simulateur ?', message: 'Les hypothèses actuelles du simulateur seront remplacées par celles de cette version. Le budget, lui, ne change pas.', confirmLabel: 'Reprendre' },
+      async () => { const r = await post('/admin/comptabilite/simulateur/reprendre', { version_id: b.dataset.versionSimulateur }); location.href = `/admin/comptabilite/simulateur?edition=${r.edition_id}`; }
     )));
     let versionId = null;
     document.querySelectorAll('[data-version-edit]').forEach(b => b.addEventListener('click', () => {
@@ -381,5 +394,136 @@
       { title: `Remettre « ${b.dataset.nom} » au patrimoine ?`, message: 'La sortie est annulée : le bien compte de nouveau dans les avoirs.', confirmLabel: 'Remettre' },
       async () => { await post(`/admin/comptabilite/patrimoine/${b.dataset.bienRetour}/sortie`, { annuler: true }); reload('patrimoine'); }
     )));
+  }
+
+  // ── Prêts de matériel ──
+  if ($('cpPretModal')) {
+    const pModal = $('cpPretModal');
+    let pretId = null;
+    const openPret = p => {
+      $('cpPretForm').reset();
+      pretId = p ? p.id : null;
+      $('cpPretTitle').textContent = p ? 'Modifier le prêt' : 'Prêter du matériel';
+      $('cpPId').value = p ? p.id : '';
+      $('cpPDate').value = p ? p.date_pret : new Date().toISOString().slice(0, 10);
+      if (p) {
+        $('cpPObjet').value = p.objet; $('cpPEmp').value = p.emprunteur; $('cpPContact').value = p.contact || '';
+        $('cpPQte').value = String(p.quantite).replace('.', ','); $('cpPCaution').value = p.caution ? String(p.caution).replace('.', ',') : '';
+        $('cpPRetour').value = p.retour_prevu || ''; $('cpPNote').value = p.note || '';
+        if ($('cpPBien')) $('cpPBien').value = p.bien_id || '';
+      }
+      $('cpPretDelete').hidden = !p;
+      $('cpPretError').textContent = '';
+      open(pModal, '#cpPObjet');
+    };
+    $('cpPretNew').addEventListener('click', () => openPret(null));
+    document.querySelectorAll('[data-pret-edit]').forEach(b => b.addEventListener('click', () => openPret(JSON.parse(b.dataset.pretEdit))));
+    modalForm($('cpPretForm'), $('cpPretError'), $('cpPretSave'), '/admin/comptabilite/prets', () => reload('patrimoine'));
+    $('cpPretDelete').addEventListener('click', () => confirmThen(
+      { title: 'Supprimer ce prêt ?', message: 'À utiliser pour un prêt encodé par erreur. Un prêt terminé se marque « Rendu ».', confirmLabel: 'Supprimer', danger: true },
+      async () => { await post(`/admin/comptabilite/prets/${pretId}/supprimer`, {}); gfModal.close(pModal, { force: true }); reload('patrimoine'); }
+    ));
+    let renduId = null;
+    document.querySelectorAll('[data-pret-rendu]').forEach(b => b.addEventListener('click', () => {
+      renduId = b.dataset.pretRendu;
+      $('cpRenduForm').reset();
+      $('cpRenduTitle').textContent = `« ${b.dataset.nom} » rendu`;
+      $('cpRenduError').textContent = '';
+      open($('cpRenduModal'), '#cpREtat');
+    }));
+    modalForm($('cpRenduForm'), $('cpRenduError'), $('cpRenduSave'), () => `/admin/comptabilite/prets/${renduId}/rendu`, () => reload('patrimoine'));
+    document.querySelectorAll('[data-pret-retour]').forEach(b => b.addEventListener('click', () => confirmThen(
+      { title: 'Ce matériel n\'est pas rendu ?', message: 'Le prêt redevient en cours.', confirmLabel: 'Confirmer' },
+      async () => { await post(`/admin/comptabilite/prets/${b.dataset.pretRetour}/rendu`, { annuler: true }); reload('patrimoine'); }
+    )));
+  }
+
+  // ── Justificatifs : photo ou PDF ajouté depuis le téléphone ──
+  document.querySelectorAll('[data-just-input]').forEach(input => input.addEventListener('change', async () => {
+    const file = input.files && input.files[0];
+    if (!file) return;
+    const row = input.closest('.cp-just-row');
+    const txt = row.querySelector('[data-just-label]');
+    const fd = new FormData();
+    fd.append('justificatif', file);
+    input.disabled = true;
+    txt.textContent = 'Envoi…';
+    try {
+      await gfApi(`/admin/comptabilite/ecritures/${input.dataset.justInput}/justificatif`, { method: 'POST', body: fd });
+      row.classList.add('is-done');
+      txt.textContent = 'Ajouté ✓';
+      const n = $('cpJustCount');
+      if (n) n.textContent = String(Math.max(0, parseInt(n.textContent, 10) - 1));
+    } catch (err) {
+      input.disabled = false;
+      txt.textContent = 'Ajouter une photo';
+      gfToast(err.message, 'error');
+    }
+    input.value = '';
+  }));
+  document.querySelectorAll('[data-copier]').forEach(b => b.addEventListener('click', async () => {
+    const el = document.getElementById(b.dataset.copier);
+    try { await navigator.clipboard.writeText(el.textContent); gfToast('Message copié.', 'success'); } catch { gfToast('Copie impossible : sélectionnez le texte.', 'error'); }
+  }));
+
+  // ── Assemblée générale ──
+  if ($('cpAgForm')) {
+    $('cpAgForm').addEventListener('submit', event => {
+      event.preventDefault();
+      gfApi.busy($('cpAgSave'), async () => {
+        try { await post('/admin/comptabilite/assemblee', formJson($('cpAgForm'))); reload('saved'); } catch (err) { gfToast(err.message, 'error'); }
+      });
+    });
+  }
+
+  // ── Sauvegarde : import en deux temps (analyse, puis remplacement confirmé) ──
+  if ($('cpImportForm')) {
+    const f = $('cpImportForm');
+    const out = $('cpImportRapport');
+    const esc = t => String(t ?? '').replace(/[&<>"]/g, c => ({ '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;' }[c]));
+    const envoyer = extra => {
+      const fd = new FormData();
+      fd.append('sauvegarde', $('cpImportFile').files[0]);
+      Object.entries(extra).forEach(([k, v]) => fd.append(k, v));
+      return gfApi('/admin/comptabilite/sauvegarde/importer', { method: 'POST', body: fd });
+    };
+    f.addEventListener('submit', event => {
+      event.preventDefault();
+      if (!$('cpImportFile').files.length) { gfToast('Choisissez le fichier de sauvegarde (.zip).', 'error'); return; }
+      gfApi.busy($('cpImportBtn'), async () => {
+        try {
+          const { analyse: a } = await envoyer({ mode: 'analyser' });
+          const remplacer = $('cpImportRemplacer').checked;
+          if (!a.vide && !remplacer) {
+            out.innerHTML = `<p class="dp-notice cp-alert">Ce site a déjà une comptabilité (${a.existant.ecritures} écritures, ${a.existant.membres} membres, ${a.existant.banque} mouvements bancaires). Cochez « Remplacer » pour la remplacer par la sauvegarde.</p>`;
+            return;
+          }
+          const ok = await gfConfirm({
+            title: 'Importer cette sauvegarde ?',
+            message: `Sauvegarde du ${new Date(a.creeLe).toLocaleString('fr-BE')} (${a.auteur}), données jusqu'au ${a.arret} : ${a.compte.compta_ecritures || 0} écritures, ${a.compte.compta_membres || 0} membres, ${a.compte.compta_banque_lignes || 0} mouvements bancaires, ${a.fichiers} justificatifs. Éditions : ${a.editions.join(', ')}. La comptabilité actuelle de ce site sera remplacée (copie de sécurité gardée).`,
+            confirmLabel: 'Importer', danger: true,
+          });
+          if (!ok) return;
+          const { rapport: r } = await envoyer({ mode: 'importer', remplacer: String(remplacer || !a.vide), confirmation: 'REMPLACER' });
+          const liste = l => (l.length ? `<ul>${l.map(x => `<li>${esc(x)}</li>`).join('')}</ul>` : ' aucune.');
+          out.innerHTML = `<div class="cp-card"><h3 class="section-subtitle">Import terminé</h3>
+            <p>${Object.entries(r.inseres).filter(([, n]) => n).map(([t, n]) => `${esc(t.replace('compta_', ''))} : ${n}`).join(' · ')}</p>
+            <p>Justificatifs copiés : ${r.justificatifs} sur ${r.justificatifsDansSauvegarde}${r.manquantsOrigine ? ` (${r.manquantsOrigine} déjà introuvables sur le site d'origine)` : ''}.${r.securite ? ` Copie de sécurité de l'ancienne comptabilité : ${esc(r.securite)}.` : ''}</p>
+            <p><strong>Soldes recalculés ici :</strong> ${r.comptes.map(c => `${esc(c.nom)} ${euro(c.solde)}`).join(' · ')}</p>
+            <p><strong>Résultat par édition :</strong> ${r.editions.map(e => `${e.annee} : ${euro(e.resultat)}`).join(' · ')}</p>
+            <p><strong>Écartées de la reprise (déjà au journal)</strong> : notes de frais${liste(r.ignores.notes)} sponsors${liste(r.ignores.sponsors)} demandes de paiement${liste(r.ignores.demandes)}</p>
+            <p>Encore proposées à la reprise : ${r.ignores.restants.notes} note(s), ${r.ignores.restants.sponsors} sponsor(s), ${r.ignores.restants.demandes} demande(s).</p>
+            ${r.sponsors.length ? `<p><strong>Module Sponsors à mettre à jour sur ce site :</strong></p><ul>${r.sponsors.map(s => `<li>${esc(s.nom)} ${s.annee} : ${esc(s.statut)} ${euro(s.montant)} sur la copie, ${s.ici ? `${esc(s.ici)} ${euro(s.montantIci)}` : 'absent'} ici (${esc(s.ecart)})</li>`).join('')}</ul>` : '<p>Module Sponsors : identique à la copie.</p>'}
+          </div>`;
+          gfToast('Comptabilité importée.', 'success');
+        } catch (err) { gfToast(err.message, 'error'); }
+      });
+    });
+  }
+  if ($('cpIgnoresReset')) {
+    $('cpIgnoresReset').addEventListener('click', () => confirmThen(
+      { title: 'Proposer de nouveau ces pièces ?', message: '« Reprendre les autres modules » les ajoutera au journal : à faire seulement si elles n\'y sont pas déjà.', confirmLabel: 'Confirmer' },
+      async () => { await post('/admin/comptabilite/reprendre/ignores/reset', {}); reload('saved'); }
+    ));
   }
 })();

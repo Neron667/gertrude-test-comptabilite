@@ -1,0 +1,71 @@
+{{> admin_theme}}
+<link rel="stylesheet" href="/stylesheets/admin.css?v={{buildId}}">
+<link rel="stylesheet" href="/stylesheets/depenses.css?v={{buildId}}">
+<link rel="stylesheet" href="/stylesheets/compta.css?v={{buildId}}">
+
+<div class="admin-layout">
+{{> admin_sidebar active="comptabilite"}}
+<main class="admin-main admin-main--page" id="adminMain" tabindex="-1">
+<div class="jourj-page">
+  <a class="page-back" href="/admin/comptabilite/budget?edition={{edition.id}}"><svg class="ic" aria-hidden="true"><use href="#i-arrow-left"/></svg>Budget de {{edition.nom}}</a>
+  {{> compta_tabs}}
+
+  <form class="cp-row-form cp-card" method="GET" action="/admin/comptabilite/budget/comparer">
+    <input type="hidden" name="edition" value="{{edition.id}}">
+    <div class="admin-field"><label class="admin-label" for="cpCmpA">Version A</label><select class="admin-input admin-input--select" id="cpCmpA" name="a" data-autosubmit>{{#each optionsA}}<option value="{{this.id}}"{{#if this.selected}} selected{{/if}}>{{this.nom}}</option>{{/each}}</select></div>
+    <div class="admin-field"><label class="admin-label" for="cpCmpB">Version B</label><select class="admin-input admin-input--select" id="cpCmpB" name="b" data-autosubmit>{{#each optionsB}}<option value="{{this.id}}"{{#if this.selected}} selected{{/if}}>{{this.nom}}</option>{{/each}}</select></div>
+  </form>
+
+  {{#if cmp}}
+  {{#if memeVersion}}<p class="dp-notice cp-alert">La même version est choisie deux fois : choisissez une autre version B.</p>{{/if}}
+  <div class="kpi-grid">
+    <div class="kpi"><span class="kpi-label">Résultat A · {{cmp.a.nom}}</span><span class="kpi-value{{#if cmp.a.negatif}} cp-neg{{/if}}">{{cmp.a.resultatFmt}}</span><span class="kpi-note">{{cmp.a.recettesFmt}} − {{cmp.a.depensesFmt}}</span></div>
+    <div class="kpi"><span class="kpi-label">Résultat B · {{cmp.b.nom}}</span><span class="kpi-value{{#if cmp.b.negatif}} cp-neg{{/if}}">{{cmp.b.resultatFmt}}</span><span class="kpi-note">{{cmp.b.recettesFmt}} − {{cmp.b.depensesFmt}}</span></div>
+    <div class="kpi"><span class="kpi-label">Écart B − A</span><span class="kpi-value{{#if cmp.ecartResultatNeg}} cp-neg{{/if}}">{{cmp.ecartResultatFmt}}</span><span class="kpi-note">Recettes {{cmp.ecartRecettesFmt}} · dépenses {{cmp.ecartDepensesFmt}}</span></div>
+  </div>
+
+  {{#if cmp.hypotheses.length}}
+  <h2 class="section-subtitle">Hypothèses du simulateur</h2>
+  <div class="admin-table-card">
+    <table class="admin-table fin-table sim-table">
+      <thead><tr><th scope="col">Hypothèse</th><th scope="col" class="cp-num">A · {{cmp.a.nom}}</th><th scope="col" class="cp-num">B · {{cmp.b.nom}}</th></tr></thead>
+      <tbody>{{#each cmp.hypotheses}}<tr{{#if this.different}} class="cp-cmp-diff"{{/if}}><td>{{this.label}}</td><td class="cp-num">{{this.a}}</td><td class="cp-num">{{this.b}}</td></tr>{{/each}}</tbody>
+    </table>
+  </div>
+  <p class="page-sub fin-note">Lignes surlignées : hypothèses différentes. « — » : la version n'a pas été exportée du simulateur.</p>
+  {{/if}}
+
+  <div class="cp-columns">
+    <section>
+      <h2 class="section-subtitle">Recettes</h2>
+      <div class="admin-table-card">
+        <table class="admin-table admin-table--cards fin-table">
+          <thead><tr><th scope="col">Poste</th><th scope="col">A</th><th scope="col">B</th><th scope="col">Écart</th></tr></thead>
+          <tbody>
+            {{#each cmp.recettes}}<tr><td data-label="Poste">{{this.libelle}}</td><td data-label="A" class="cp-num">{{this.aFmt}}</td><td data-label="B" class="cp-num">{{this.bFmt}}</td><td data-label="Écart" class="cp-num{{#if this.neg}} cp-neg{{/if}}">{{this.ecartFmt}}</td></tr>{{/each}}
+            <tr class="fin-total"><td>Total</td><td class="cp-num">{{cmp.a.recettesFmt}}</td><td class="cp-num">{{cmp.b.recettesFmt}}</td><td class="cp-num">{{cmp.ecartRecettesFmt}}</td></tr>
+          </tbody>
+        </table>
+      </div>
+    </section>
+    <section>
+      <h2 class="section-subtitle">Dépenses</h2>
+      <div class="admin-table-card">
+        <table class="admin-table admin-table--cards fin-table">
+          <thead><tr><th scope="col">Poste</th><th scope="col">A</th><th scope="col">B</th><th scope="col">Écart</th></tr></thead>
+          <tbody>
+            {{#each cmp.depenses}}<tr><td data-label="Poste">{{this.libelle}}</td><td data-label="A" class="cp-num">{{this.aFmt}}</td><td data-label="B" class="cp-num">{{this.bFmt}}</td><td data-label="Écart" class="cp-num{{#if this.neg}} cp-neg{{/if}}">{{this.ecartFmt}}</td></tr>{{/each}}
+            <tr class="fin-total"><td>Total</td><td class="cp-num">{{cmp.a.depensesFmt}}</td><td class="cp-num">{{cmp.b.depensesFmt}}</td><td class="cp-num">{{cmp.ecartDepensesFmt}}</td></tr>
+          </tbody>
+        </table>
+      </div>
+    </section>
+  </div>
+  <p class="page-sub fin-note">Écart en rouge : moins de recettes ou plus de dépenses dans B que dans A.</p>
+  {{else}}
+  <p class="page-sub">Il faut au moins deux versions du budget pour comparer. Exportez une autre simulation, ou créez une copie dans l'onglet Budget.</p>
+  {{/if}}
+</div>
+</main>
+</div>
+<script src="/javascripts/compta.js?v={{buildId}}"></script>

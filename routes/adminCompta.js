@@ -20,7 +20,12 @@ const { normalizeIban, isValidIban, formatIban } = require('../utils/iban');
 const C = require('../utils/compta');
 const G = require('../utils/comptaGestion');
 const B = require('../utils/comptaBanque');
+const S = require('../utils/comptaSuivi');
 const { buildComptaWorkbook, buildEditionWorkbook } = require('../utils/comptaWorkbook');
+const { buildCloturePdf, buildAnneeCivilePdf } = require('../utils/comptaPdf');
+const { createZip, slug } = require('../utils/zip');
+const { Parser } = require('json2csv');
+const csvSafe = require('../utils/csvSafe');
 
 // Hors de /files : une pièce justificative n'est lisible que par la route protégée.
 const FILE_DIR = path.join(process.env.DATA_DIR || path.join(__dirname, '../data'), 'compta');
@@ -374,6 +379,107 @@ router.get('/export', isFinance, async (req, res) => {
   }
 });
 
+// ── Archives de l'exercice ──
+// Un seul fichier ZIP à garder ou à remettre au comptable : dossier de clôture, comptes Excel, journal,
+// extraits bancaires, dossier d'AG s'il est préparé, comptes des années civiles, et tous les justificatifs
+// renommés par numéro de pièce.
+const pdfBuffer = doc => new Promise((resolve, reject) => {
+  const chunks = [];
+  doc.on('data', c => chunks.push(c));
+  doc.on('end', () => resolve(Buffer.concat(chunks)));
+  doc.on('error', reject);
+  doc.end();
+});
+const csvTexte = (fields, rows) => '\uFEFF' + new Parser({ fields, delimiter: ';' }).parse(csvSafe(rows));
+
+async function archiveExercice(exercice) {
+  const [r, journal, banque, nom, agRaw] = await Promise.all([
+    C.rapport(db, exercice),
+    db.query(`${ECRITURE_SELECT} WHERE e.exercice_id = $1 ORDER BY e.numero`, [exercice.id]),
+    db.query(
+      `SELECT c.nom AS compte, to_char(l.date_operation, 'YYYY-MM-DD') AS date_operation, l.montant::float AS montant, l.contrepartie_nom, l.communication, l.libelle,
+              l.statut, string_agg(x.code || '/' || lpad(e.numero::text, 4, '0'), ' ' ORDER BY e.numero) AS pieces
+         FROM compta_banque_lignes l JOIN compta_comptes c ON c.id = l.compte_id
+         LEFT JOIN compta_rapprochements rp ON rp.ligne_id = l.id
+         LEFT JOIN compta_ecritures e ON e.id = rp.ecriture_id
+         LEFT JOIN compta_exercices x ON x.id = e.exercice_id
+        WHERE l.date_operation BETWEEN $1 AND $2
+        GROUP BY l.id, c.nom ORDER BY c.nom, l.date_operation, l.id`, [exercice.debut, exercice.fin]),
+    G.parametre(db, 'nom_asbl', 'Gertrude Festival ASBL'),
+    G.parametre(db, `ag_${exercice.id}`, null),
+  ]);
+  const entries = [];
+  const lignes = journal.rows.map(row => present(row));
+  entries.push({ name: '1-dossier-de-cloture.pdf', data: await pdfBuffer(await buildCloturePdf(db, exercice)) });
+  entries.push({ name: '2-comptes.xlsx', data: Buffer.from(await buildComptaWorkbook({ exercice, rapport: r, journal: lignes }).xlsx.writeBuffer()) });
+  entries.push({ name: '3-journal.csv', data: csvTexte(JOURNAL_FIELDS, lignes.map(journalLine)) });
+  entries.push({ name: '4-extraits-bancaires.csv', data: csvTexte(
+    [{ label: 'Compte', value: 'compte' }, { label: 'Date', value: 'date_operation' }, { label: 'Montant', value: 'montant' }, { label: 'Contrepartie', value: 'contrepartie_nom' },
+      { label: 'Communication', value: 'communication' }, { label: 'Libellé', value: 'libelle' }, { label: 'Statut', value: 'statut' }, { label: 'Pièces du journal', value: 'pieces' }],
+    banque.rows) });
+  let ag = null;
+  try { ag = agRaw ? JSON.parse(agRaw) : null; } catch { ag = null; }
+  if (ag) entries.push({ name: '5-assemblee-generale.pdf', data: await pdfBuffer(await buildCloturePdf(db, exercice, { ag })) });
+  // Comptes de chaque année civile couverte par l'exercice (période imposable à l'IPM)
+  for (let y = Number(exercice.debut.slice(0, 4)); y <= Number(exercice.fin.slice(0, 4)) && `${y}-01-01` <= C.today(); y++) {
+    entries.push({ name: `6-annee-civile-${y}.pdf`, data: await pdfBuffer(await buildAnneeCivilePdf(db, y)) });
+  }
+  // Justificatifs, renommés par numéro de pièce
+  const index = [];
+  const manquants = [];
+  let sansPiece = 0;
+  for (const e of lignes) {
+    if (!e.justificatif_fichier) {
+      if (e.sens === 'depense' && !e.annulee && e.reglement_iso) sansPiece++;
+      continue;
+    }
+    const file = path.join(FILE_DIR, path.basename(e.justificatif_fichier));
+    const ext = path.extname(e.justificatif_fichier).toLowerCase();
+    const nomFichier = `justificatifs/${slug(e.piece, 20)}_${e.piece_iso || ''}_${slug(e.libelle, 50)}${e.annulee ? '_ANNULEE' : ''}${ext}`;
+    if (!fs.existsSync(file)) { manquants.push(`${e.piece} ${e.libelle}`); continue; }
+    entries.push({ name: nomFichier, data: fs.readFileSync(file) });
+    index.push(`${e.piece}  ${e.piece_iso || ''}  ${C.euro(e.montant)}  ${e.libelle}  →  ${nomFichier}`);
+  }
+  const lisezMoi = [
+    `${nom} : archives de l'exercice ${exercice.libelle} (du ${C.frDate(exercice.debut)} au ${C.frDate(exercice.fin)})`,
+    `Archive créée le ${C.frDate(C.today())}${r.enCours ? `, exercice en cours : chiffres arrêtés au ${C.frDate(r.arret)}` : ''}.`,
+    '',
+    'Contenu',
+    '- 1-dossier-de-cloture.pdf : état des recettes et dépenses, compte de résultat, trésorerie, patrimoine',
+    '- 2-comptes.xlsx : les mêmes comptes en tableur, avec le journal',
+    `- 3-journal.csv : les ${lignes.length} écritures de l'exercice (annulées comprises, marquées comme telles)`,
+    `- 4-extraits-bancaires.csv : les ${banque.rows.length} mouvements importés des extraits, avec les pièces associées`,
+    ag ? '- 5-assemblee-generale.pdf : convocation, procuration, rapport d\'activité, comptes et budget' : '- (pas de dossier d\'assemblée générale préparé pour cet exercice)',
+    '- 6-annee-civile-AAAA.pdf : comptes de chaque année civile, pour l\'impôt des personnes morales',
+    `- justificatifs/ : ${index.length} pièce(s) justificative(s), nommées « pièce_date_libellé »`,
+    '',
+    `Résultat de l'exercice : ${C.euro(r.resultat.realise)} · trésorerie : ${C.euro(r.patrimoine.tresorerie)} · patrimoine net : ${C.euro(r.patrimoine.net)}`,
+    `Dépenses payées sans justificatif : ${sansPiece}`,
+    ...(manquants.length ? ['', `Fichiers introuvables sur le serveur (${manquants.length}) :`, ...manquants.map(m => `- ${m}`)] : []),
+    '',
+    'Index des justificatifs',
+    ...(index.length ? index : ['(aucun)']),
+  ].join('\r\n');
+  entries.unshift({ name: 'LISEZ-MOI.txt', data: '\uFEFF' + lisezMoi });
+  return { zip: createZip(entries), fichiers: entries.length, justificatifs: index.length, manquants: manquants.length };
+}
+
+router.get('/archive.zip', isFinance, async (req, res) => {
+  try {
+    const ctx = await context(req);
+    if (!ctx.exercice) return res.redirect('/admin/comptabilite');
+    const a = await archiveExercice(ctx.exercice);
+    audit(req, 'export', `Archives de l'exercice « ${ctx.exercice.libelle} » (${a.justificatifs} justificatifs)`);
+    res.setHeader('Content-Type', 'application/zip');
+    res.setHeader('Content-Disposition', `attachment; filename="gertrude_archives_${ctx.exercice.code}.zip"`);
+    res.send(a.zip);
+  } catch (err) {
+    console.error('❌ Archives:', err);
+    errorLog.record('internal', `Archives de l'exercice — ${err.message || err}`, req.originalUrl);
+    if (!res.headersSent) res.status(500).send('Action impossible. Le détail figure dans le journal des erreurs.');
+  }
+});
+
 // ── Écritures ──
 
 // Règlement sur un compte bancaire dont l'extrait est importé : le mouvement doit y figurer.
@@ -609,6 +715,42 @@ router.post('/ecritures/:id(\\d+)', isFinance, uploadJustificatif, async (req, r
   }
 });
 
+// Justificatif seul (photo prise au téléphone, PDF) ajouté à une écriture, sans toucher au reste.
+// Une photo est remise droite, réduite à 2000 px et réenregistrée en JPEG : plus légère, et sans les
+// métadonnées du téléphone (lieu de la prise de vue).
+router.post('/ecritures/:id(\\d+)/justificatif', isFinance, uploadJustificatif, async (req, res) => {
+  let stored = null;
+  const client = await db.connect();
+  try {
+    if (!req.file) throw new Error('Choisissez une photo ou un PDF.');
+    const extension = await validateFile(req.file);
+    let file = req.file;
+    let ext = extension;
+    if (extension !== '.pdf') {
+      const buffer = await sharp(req.file.buffer).rotate().resize({ width: 2000, height: 2000, fit: 'inside', withoutEnlargement: true }).jpeg({ quality: 82 }).toBuffer();
+      file = { ...req.file, buffer };
+      ext = '.jpg';
+    }
+    await client.query('BEGIN');
+    const before = await loadWritable(client, req.params.id);
+    stored = storeFile(file, ext);
+    const nom = C.text(req.file.originalname, 200) || `justificatif${ext}`;
+    const { rows } = await client.query(
+      `UPDATE compta_ecritures SET justificatif_fichier = $2, justificatif_nom = $3, version = version + 1, modifie_par_nom = $4, updated_at = now()
+        WHERE id = $1 RETURNING *`, [before.id, stored, ext === '.jpg' && !/\.jpe?g$/i.test(nom) ? `${nom.replace(/\.[^.]+$/, '')}.jpg` : nom, displayName(req.user)]);
+    await insertHistorique(client, before.id, 'modification', displayName(req.user), C.snapshot(before), C.snapshot(rows[0]));
+    await client.query('COMMIT');
+    audit(req, 'compta_ecriture_modif', `Écriture #${before.id} : justificatif ajouté`);
+    res.json({ ok: true });
+  } catch (err) {
+    await client.query('ROLLBACK').catch(() => {});
+    if (stored) removeFile(stored);
+    userError(res, err, 'Justificatif');
+  } finally {
+    client.release();
+  }
+});
+
 // Période d'une cotisation (ex. une cotisation payée en retard, rattachée à la mauvaise année)
 router.post('/ecritures/:id(\\d+)/periode', isFinance, async (req, res) => {
   const client = await db.connect();
@@ -811,7 +953,7 @@ router.get('/edition', isFinance, async (req, res, next) => {
       sponsoringNetFmt: C.euro(C.round(sponsoringCompta - posteTotal('D-RETR'))),
       ecartSponsoring: modules.sponsors.paye !== sponsoringCompta ? C.euro(C.round(modules.sponsors.paye - sponsoringCompta)) : null,
       billetterieComptaFmt: C.euro(billetterieCompta),
-      versions: versionsList.map(v => ({ ...v, selected: version && v.id === version.id, recettesFmt: C.euro(v.recettes), depensesFmt: C.euro(v.depenses),
+      versions: versionsList.map(v => ({ ...v, simulation: undefined, simulee: !!v.simulation, selected: version && v.id === version.id, recettesFmt: C.euro(v.recettes), depensesFmt: C.euro(v.depenses),
         resultatFmt: C.euro(v.resultat), negatif: v.resultat < 0 })),
       version,
       versionNonReference: version && !version.reference,
@@ -870,6 +1012,8 @@ router.post('/edition/budget', isFinance, async (req, res) => {
     } else {
       versionId = await G.referenceId(client, edition.id, { creer: true });
     }
+    const verrou = (await client.query('SELECT nom, verrouillee FROM compta_budget_versions WHERE id = $1', [versionId])).rows[0];
+    if (verrou && verrou.verrouillee) throw new Error(`La version « ${verrou.nom} » est verrouillée : la déverrouiller, ou en créer une copie, pour la modifier.`);
     if (participants !== undefined) await client.query('UPDATE compta_budget_versions SET participants = $2 WHERE id = $1', [versionId, participants]);
     if (req.body.auto_variables !== undefined) {
       await client.query('UPDATE compta_budget_versions SET auto_variables = $2 WHERE id = $1', [versionId, req.body.auto_variables === true || req.body.auto_variables === 'true']);
@@ -978,14 +1122,52 @@ router.get('/budget', isFinance, async (req, res, next) => {
       parPersonneValue: fr(imposes[l.id]),
     });
     const shown = r.lignes.filter(l => l.actif || l.budget || l.total);
+    // Version exportée du simulateur : hypothèses et résultat gardés avec elle
+    let simulation = null;
+    if (version && version.simulation && version.simulation.resume) {
+      const z = version.simulation.resume;
+      const pct = n => `${String(Math.round((n || 0) * 10) / 10).replace('.', ',')} %`;
+      simulation = {
+        exporteLe: version.simulation.exporte_le ? new Date(version.simulation.exporte_le).toLocaleString('fr-BE', { timeZone: C.TZ, day: '2-digit', month: '2-digit', year: 'numeric', hour: '2-digit', minute: '2-digit' }) : '',
+        exportePar: version.simulation.exporte_par || '',
+        hypotheses: [
+          ['Billets payés', String(z.payants)],
+          ['Taux de présence', `${pct(z.presence)} (${z.personnes} personnes présentes, invités compris)`],
+          ['Invités et bénévoles qui consomment', String(z.invites)],
+          ['Prix moyen d\'entrée', C.euro(z.prix)],
+          ['Boissons vendues par présent', `${C.euro(z.bar)} · achats ${pct(z.coutBar)} des ventes`],
+          ['Nourriture vendue par présent', `${C.euro(z.resto)} · achats ${pct(z.coutResto)} des ventes`],
+          ['Cotisations', `${z.membres} membres × ${C.euro(z.cotisation)}`],
+        ].map(([label, valeur]) => ({ label, valeur })),
+        libres: (version.simulation.libres || []).map(l => ({ ...l, montantFmt: C.euro(l.montant), sensLabel: l.sens === 'recette' ? 'Autres recettes' : 'Autres dépenses' })),
+        dettes: (z.dettes || []).map(d => ({ nom: d.nom, montantFmt: C.euro(d.montant) })),
+        totalDettesFmt: C.euro(z.totalDettes), tresorerieFmt: C.euro(z.tresorerie), reserveFmt: C.euro(z.reserve), reserve: z.reserve > 0,
+        resultatFmt: C.euro(z.resultat), resultatNegatif: z.resultat < 0,
+        objectifFmt: C.euro(z.objectif), resteFmt: C.euro(z.reste), resteNegatif: z.reste < 0,
+      };
+    }
+    const suivi = version ? await S.suiviBudget(db, edition.id, version.id) : null;
+    const pctFmt = n => (n === null || n === undefined ? '—' : `${String(n).replace('.', ',')} %`);
+    const fmtSuivi = l => ({ ...l, budgetFmt: C.euro(l.budget), realiseFmt: C.euro(l.realise), resteFmt: C.euro(l.reste), pctFmt: l.budget ? pctFmt(l.pct) : 'hors budget',
+      depasse: l.etat === 'depasse' || l.etat === 'hors_budget', proche: l.etat === 'proche', atteint: l.etat === 'atteint', resteNeg: l.reste < 0 });
     res.render('compta-budget.hbs', {
       ...base,
+      suivi: suivi && {
+        seuil: suivi.seuil,
+        recettes: suivi.recettes.lignes.map(fmtSuivi), depenses: suivi.depenses.lignes.map(fmtSuivi),
+        tr: { budgetFmt: C.euro(suivi.recettes.budget), realiseFmt: C.euro(suivi.recettes.realise), resteFmt: C.euro(suivi.recettes.reste), pctFmt: pctFmt(suivi.recettes.pct) },
+        td: { budgetFmt: C.euro(suivi.depenses.budget), realiseFmt: C.euro(suivi.depenses.realise), resteFmt: C.euro(suivi.depenses.reste), pctFmt: pctFmt(suivi.depenses.pct) },
+        resultatBudgetFmt: C.euro(suivi.resultat.budget), resultatRealiseFmt: C.euro(suivi.resultat.realise), resultatNeg: suivi.resultat.realise < 0,
+        nbProches: suivi.proches.length, nbDepasses: suivi.depasses.length,
+      },
       ...viewOptions(ctx),
       editionsPicker: list.map(e => ({ id: e.id, nom: e.nom, selected: e.id === edition.id })),
       edition: { ...edition, dateFmt: edition.date_event ? new Date(edition.date_event).toLocaleDateString('fr-BE', { day: 'numeric', month: 'long', year: 'numeric' }) : '' },
-      versions: versionsList.map(v => ({ ...v, selected: version && v.id === version.id, recettesFmt: C.euro(v.recettes), depensesFmt: C.euro(v.depenses),
+      versions: versionsList.map(v => ({ ...v, simulation: undefined, simulee: !!v.simulation, selected: version && v.id === version.id, recettesFmt: C.euro(v.recettes), depensesFmt: C.euro(v.depenses),
         resultatFmt: C.euro(v.resultat), negatif: v.resultat < 0 })),
-      version,
+      version: version && { ...version, simulation: undefined },
+      simulation,
+      verrouillee: !!(version && version.verrouillee),
       precedent: base2.precedent,
       calcul: !!(version ? version.auto_variables : true),
       recettes: shown.filter(l => l.sens === 'recette').map(line),
@@ -1011,7 +1193,12 @@ router.get('/simulateur', isFinance, async (req, res, next) => {
     const base = { hideNav: true, noIndex: true, pageTitle: 'Simulateur de budget', tab: 'simulateur', editionView: true, pickerAction: '/admin/comptabilite/simulateur' };
     if (!edition) return res.render('compta-simulateur.hbs', { ...base, vide: true });
     req.session.comptaSimEditionId = edition.id;
-    const [base2, etat] = await Promise.all([G.simulateurBase(db, edition.id), G.simulateur(db, edition.id)]);
+    const [base2, etat, versionsList] = await Promise.all([G.simulateurBase(db, edition.id), G.simulateur(db, edition.id), G.versions(db, edition.id)]);
+    const exports = versionsList.filter(v => v.simulation).map(v => ({
+      id: v.id, nom: v.nom, reference: v.reference, verrouillee: v.verrouillee, resultatFmt: C.euro(v.resultat), negatif: v.resultat < 0,
+      exporteLe: v.simulation.exporte_le ? new Date(v.simulation.exporte_le).toLocaleString('fr-BE', { timeZone: C.TZ, day: '2-digit', month: '2-digit', year: 'numeric', hour: '2-digit', minute: '2-digit' }) : '',
+      etat: JSON.stringify(v.simulation.etat || null),
+    }));
     res.render('compta-simulateur.hbs', {
       ...base,
       ...viewOptions(ctx),
@@ -1021,6 +1208,9 @@ router.get('/simulateur', isFinance, async (req, res, next) => {
       precedentNom: base2.precedent ? base2.precedent.nom : null,
       precedentId: base2.precedent ? base2.precedent.id : null,
       arretFmt: C.frDate(base2.arret),
+      exports,
+      aReference: versionsList.some(v => v.reference),
+      nomExport: `Simulation du ${C.frDate(C.today())}`,
       simData: {
         editionId: edition.id,
         annee: edition.annee,
@@ -1028,6 +1218,7 @@ router.get('/simulateur', isFinance, async (req, res, next) => {
         ref: base2.ref, postes: base2.postes, dettes: base2.dettes,
         tresorerie: base2.tresorerie, tresorerieDetail: base2.tresorerieDetail, cotisations: base2.cotisations,
         etat: etat || base2.defaut, defaut: base2.defaut, enregistre: !!etat,
+        exports: exports.map(x => ({ id: x.id, nom: x.nom, etat: x.etat })),
       },
     });
   } catch (err) { next(err); }
@@ -1046,6 +1237,37 @@ router.post('/simulateur', isFinance, async (req, res) => {
     const etat = G.simulateurValide(req.body.etat);
     await G.setParametre(db, cle, JSON.stringify(etat));
     res.json({ ok: true });
+  } catch (err) {
+    userError(res, err, 'Simulateur');
+  }
+});
+
+// Export de la simulation dans le budget : nouvelle version (de référence et verrouillée au choix)
+router.post('/simulateur/exporter', isFinance, async (req, res) => {
+  try {
+    const edition = editions.list().find(e => e.id === parseInt(req.body.edition_id, 10));
+    if (!edition) throw new Error('Édition introuvable.');
+    const nom = C.text(req.body.nom, 120);
+    if (!nom) throw new Error('Nom de la version obligatoire.');
+    const etat = G.simulateurValide(req.body.etat);
+    await G.setParametre(db, `simulateur_${edition.id}`, JSON.stringify(etat));
+    const vrai = v => v === true || v === 'true' || v === 'on';
+    const r = await G.exporterSimulation(db, { editionId: edition.id, etat, nom, reference: vrai(req.body.reference), verrouiller: vrai(req.body.verrouiller), auteur: displayName(req.user) });
+    audit(req, 'compta_budget_version', `${edition.nom} : simulation exportée dans le budget « ${nom} » (résultat ${C.euro(r.resume.resultat)})${vrai(req.body.verrouiller) ? ', verrouillée' : ''}${vrai(req.body.reference) ? ', de référence' : ''}`);
+    res.json({ ok: true, id: r.id, resultat: r.resume.resultat });
+  } catch (err) {
+    userError(res, err, 'Export du simulateur');
+  }
+});
+
+// Reprendre dans le simulateur les hypothèses d'une version exportée
+router.post('/simulateur/reprendre', isFinance, async (req, res) => {
+  try {
+    const v = (await db.query('SELECT id, edition_id, nom, simulation FROM compta_budget_versions WHERE id = $1', [parseInt(req.body.version_id, 10)])).rows[0];
+    if (!v || !v.simulation || !v.simulation.etat) throw new Error('Cette version ne vient pas du simulateur.');
+    await G.setParametre(db, `simulateur_${v.edition_id}`, JSON.stringify(G.simulateurValide(v.simulation.etat)));
+    audit(req, 'compta_simulateur', `Hypothèses de « ${v.nom} » reprises dans le simulateur`);
+    res.json({ ok: true, edition_id: v.edition_id });
   } catch (err) {
     userError(res, err, 'Simulateur');
   }
@@ -1082,7 +1304,10 @@ router.get('/parametres', isFinance, async (req, res, next) => {
       utilise: count('p', p.id),
       rubriques: Object.entries(C.RUBRIQUES).filter(([, r]) => r.sens === p.sens).map(([key, r]) => ({ key, label: r.label, selected: key === p.rubrique })),
     }));
+    let ignores = 0;
+    try { ignores = Object.values(JSON.parse(await G.parametre(db, 'reprise_ignores', '{}'))).reduce((t, l) => t + (Array.isArray(l) ? l.length : 0), 0); } catch { ignores = 0; }
     res.render('compta-parametres.hbs', {
+      repriseIgnores: ignores,
       hideNav: true,
       noIndex: true,
       pageTitle: 'Paramètres comptables',
@@ -1112,6 +1337,7 @@ router.get('/parametres', isFinance, async (req, res, next) => {
         seuil_tresorerie: await G.parametre(db, 'seuil_tresorerie', '200'),
         cotisation_montant: await G.parametre(db, 'cotisation_montant', '12'),
         alerte_sponsor_jours: await G.parametre(db, 'alerte_sponsor_jours', '30'),
+        alerte_budget_pct: await G.parametre(db, 'alerte_budget_pct', '80'),
       },
       postesVariables: ctx.postes.filter(p => p.actif || p.variable),
     });

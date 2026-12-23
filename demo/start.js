@@ -45,7 +45,8 @@ async function ensureAdmin() {
     const ready = await withClient(c => c.query(
       `SELECT to_regclass('compta_echeances') IS NOT NULL AND to_regclass('settings') IS NOT NULL
               AND EXISTS (SELECT 1 FROM information_schema.columns WHERE table_name = 'compta_budget_lignes' AND column_name = 'par_personne')
-              AND EXISTS (SELECT 1 FROM compta_postes WHERE code = 'D-RETR') AND to_regclass('compta_biens') IS NOT NULL
+              AND EXISTS (SELECT 1 FROM compta_postes WHERE code = 'D-RETR') AND to_regclass('compta_biens') IS NOT NULL AND to_regclass('compta_prets') IS NOT NULL
+              AND EXISTS (SELECT 1 FROM information_schema.columns WHERE table_name = 'compta_budget_versions' AND column_name = 'verrouillee')
               AND EXISTS (SELECT 1 FROM pg_constraint WHERE conname = 'compta_frequentation_canal_check' AND pg_get_constraintdef(oid) LIKE '%absents%') AS compta,
               EXISTS (SELECT 1 FROM information_schema.columns WHERE table_name = 'users' AND column_name = 'email_verified') AS verified`
     )).then(r => r.rows[0]).catch(() => ({}));
@@ -78,7 +79,7 @@ async function importDonnees() {
       console.log('🧪 Démo : comptes 2026-2027 reconstruits depuis l\'extrait ING (solde 1 124,32 €)');
     }
     // Corrections du 22/12/2026 (une fois)
-    const { importGertrudeV3, importGertrudeV4, importGertrudeV5, importGertrudeV6, importGertrudeV7, importGertrudeV8, importGertrudeV9, importGertrudeV10, importGertrudeV11 } = require('./import-gertrude-v3');
+    const { importGertrudeV3, importGertrudeV4, importGertrudeV5, importGertrudeV6, importGertrudeV7, importGertrudeV8, importGertrudeV9, importGertrudeV10, importGertrudeV11, importGertrudeV12 } = require('./import-gertrude-v3');
     const journal = process.env.DEMO_CORRECTIONS === 'false' ? null : await importGertrudeV3(pool, require(path.join(root, 'utils/comptaGestion')));
     if (journal) {
       console.log('🧪 Démo : corrections du 22/12/2026 appliquées');
@@ -118,6 +119,11 @@ async function importDonnees() {
     if (journal11 && journal11.length) {
       console.log('🧪 Démo : stocks et matériel au patrimoine');
       for (const ligne of journal11) console.log(`   · ${ligne}`);
+    }
+    const journal12 = process.env.DEMO_CORRECTIONS === 'false' ? null : await importGertrudeV12(pool);
+    if (journal12 && journal12.length) {
+      console.log('🧪 Démo : matériel prêté');
+      for (const ligne of journal12) console.log(`   · ${ligne}`);
     }
     const journal9 = process.env.DEMO_CORRECTIONS === 'false' ? null : await importGertrudeV9(pool, require(path.join(root, 'utils/comptaGestion')));
     if (journal9 && journal9.length) {

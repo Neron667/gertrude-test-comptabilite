@@ -1,0 +1,43 @@
+{{> admin_theme}}
+<link rel="stylesheet" href="/stylesheets/admin.css?v={{buildId}}">
+<link rel="stylesheet" href="/stylesheets/depenses.css?v={{buildId}}">
+<link rel="stylesheet" href="/stylesheets/compta.css?v={{buildId}}">
+
+<div class="admin-layout">
+{{> admin_sidebar active="comptabilite"}}
+<main class="admin-main admin-main--page" id="adminMain" tabindex="-1">
+<div class="jourj-page" id="cpJustificatifs">
+  <a class="page-back" href="/admin/comptabilite/journal"><svg class="ic" aria-hidden="true"><use href="#i-arrow-left"/></svg>Journal</a>
+  {{> compta_tabs}}
+
+  <h2 class="section-subtitle">Justificatifs manquants · <span id="cpJustCount">{{ouvertes}}</span> à retrouver</h2>
+  <p class="page-sub">Dépenses payées sans ticket ni facture. Sur téléphone, « Ajouter une photo » ouvre l'appareil photo ou la galerie : la photo est jointe tout de suite à la dépense (réduite et sans ses métadonnées). Pour une dépense avancée par un membre, « Préparer la relance » ouvre un e-mail déjà rédigé avec la liste de ses tickets : rien n'est envoyé sans vous.</p>
+
+  {{#each groupes}}
+  <section class="cp-card">
+    <div class="cp-head">
+      <div><h3 class="section-subtitle">{{this.nom}}</h3><p class="page-sub">{{this.nombre}} dépense{{#if (gt this.nombre 1)}}s{{/if}} · {{this.totalFmt}}{{#if this.membre}} · avancé{{#if (gt this.nombre 1)}}es{{else}}e{{/if}} par ce membre{{/if}}</p></div>
+      {{#if this.relance}}
+        {{#if this.relance.mailto}}<a class="btn btn-sm btn-secondary" href="{{this.relance.mailto}}">Préparer la relance</a>{{else}}<button type="button" class="btn btn-sm btn-secondary" data-copier="cpRel{{@index}}">Copier la relance</button>{{/if}}
+      {{/if}}
+    </div>
+    {{#each this.pieces}}
+    <div class="cp-just-row">
+      <div><strong>{{this.libelle}}</strong> · {{this.montantFmt}}<br><span class="text-muted">{{this.dateFmt}}{{#if this.tiers}} · {{this.tiers}}{{/if}}{{#if this.poste}} · {{this.poste}}{{/if}} · <a class="dp-link" href="/admin/comptabilite/ecritures/{{this.id}}">{{this.piece}}</a></span></div>
+      {{#if this.cloture}}
+        <span class="badge badge-neutral">Exercice clôturé</span>
+      {{else}}
+        <label class="btn btn-sm btn-primary" data-just-btn><span data-just-label>Ajouter une photo</span><input class="cp-just-file" type="file" accept="image/*,application/pdf" data-just-input="{{this.id}}" aria-label="Justificatif de {{this.libelle}}"></label>
+      {{/if}}
+    </div>
+    {{/each}}
+    {{#if this.relance}}{{#unless this.relance.mailto}}<p class="page-sub fin-note">Pas d'adresse e-mail pour ce membre (onglet Membres). Message à copier :</p><div class="cp-pre-box" id="cpRel{{@index}}">{{this.relance.corps}}</div>{{/unless}}{{/if}}
+  </section>
+  {{else}}
+  <div class="empty-state"><p>Toutes les dépenses payées ont leur justificatif.</p></div>
+  {{/each}}
+</div>
+</main>
+</div>
+<script src="/javascripts/compta.js?v={{buildId}}"></script>
+<script src="/javascripts/compta-gestion.js?v={{buildId}}"></script>

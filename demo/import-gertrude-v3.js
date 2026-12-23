@@ -494,4 +494,21 @@ async function importGertrudeV11(db) {
   return journal;
 }
 
-module.exports = { importGertrudeV3, importGertrudeV4, importGertrudeV5, importGertrudeV6, importGertrudeV7, importGertrudeV8, importGertrudeV9, importGertrudeV10, importGertrudeV11 };
+// Prêt en cours : la cruche prêtée aux scouts en mai 2026 et pas encore rendue (fichier du trésorier)
+async function importGertrudeV12(db) {
+  const MARK = 'demo_import_gertrude_v12';
+  const done = await db.query('SELECT 1 FROM settings WHERE key = $1', [MARK]).catch(() => ({ rows: [] }));
+  if (done.rows.length) return null;
+  const journal = [];
+  const exists = (await db.query(`SELECT 1 FROM compta_prets WHERE objet = 'Cruche' AND emprunteur = 'Les scouts'`)).rows.length;
+  if (!exists) {
+    const bien = (await db.query(`SELECT id FROM compta_biens WHERE nom LIKE 'Matériel acheté en 2025%' LIMIT 1`)).rows[0];
+    await db.query(`INSERT INTO compta_prets (objet, bien_id, quantite, emprunteur, date_pret, note) VALUES ('Cruche', $1, 1, 'Les scouts', '2026-05-01', $2)`,
+      [bien ? bien.id : null, 'Prêtée en mai 2026 (jour à préciser), pas encore rendue selon le fichier du trésorier.']);
+    journal.push('Prêt en cours : une cruche aux scouts depuis mai 2026');
+  }
+  await db.query('INSERT INTO settings (key, value) VALUES ($1, $2)', [MARK, new Date().toISOString()]);
+  return journal;
+}
+
+module.exports = { importGertrudeV3, importGertrudeV4, importGertrudeV5, importGertrudeV6, importGertrudeV7, importGertrudeV8, importGertrudeV9, importGertrudeV10, importGertrudeV11, importGertrudeV12 };

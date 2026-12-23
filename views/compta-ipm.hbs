@@ -1,0 +1,69 @@
+{{> admin_theme}}
+<link rel="stylesheet" href="/stylesheets/admin.css?v={{buildId}}">
+<link rel="stylesheet" href="/stylesheets/depenses.css?v={{buildId}}">
+<link rel="stylesheet" href="/stylesheets/compta.css?v={{buildId}}">
+
+<div class="admin-layout">
+{{> admin_sidebar active="comptabilite"}}
+<main class="admin-main admin-main--page" id="adminMain" tabindex="-1">
+<div class="jourj-page">
+  <a class="page-back" href="/admin/comptabilite/echeances"><svg class="ic" aria-hidden="true"><use href="#i-arrow-left"/></svg>Échéances</a>
+  {{> compta_tabs}}
+
+  <div class="cp-head">
+    <div>
+      <h2 class="section-subtitle">Impôt des personnes morales · année civile {{a.annee}}</h2>
+      <p class="page-sub">Revenus {{a.annee}}, exercice d'imposition {{exerciceImposition}}. La période imposable d'une ASBL est l'année civile, du {{a.debutFmt}} au {{a.finFmt}}, même si l'exercice comptable est décalé (confirmé par le SPF Finances). Exercices comptables concernés : {{a.exercicesTexte}}.</p>
+    </div>
+    <form class="cp-exercice" method="GET" action="/admin/comptabilite/ipm">
+      <label class="admin-label" for="cpIpmAnnee">Année</label>
+      <select class="admin-input admin-input--select" id="cpIpmAnnee" name="annee" data-autosubmit>{{#each annees}}<option value="{{this.y}}"{{#if this.selected}} selected{{/if}}>{{this.y}}</option>{{/each}}</select>
+    </form>
+  </div>
+  {{#if a.enCours}}<p class="dp-notice cp-alert">Année en cours : chiffres arrêtés au {{a.arretFmt}}. Téléchargez le PDF définitif après le 31 décembre.</p>{{/if}}
+  <div class="page-actions cp-actions"><a class="btn btn-primary" href="/admin/comptabilite/ipm.pdf?annee={{a.annee}}"><svg class="ic" aria-hidden="true"><use href="#i-download"/></svg> Comptes de l'année civile (PDF)</a></div>
+
+  <div class="kpi-grid">
+    <div class="kpi"><span class="kpi-label">Recettes {{a.annee}}</span><span class="kpi-value">{{a.recettesFmt}}</span></div>
+    <div class="kpi"><span class="kpi-label">Dépenses {{a.annee}}</span><span class="kpi-value">{{a.depensesFmt}}</span></div>
+    <div class="kpi"><span class="kpi-label">Résultat</span><span class="kpi-value{{#if a.resultatNeg}} cp-neg{{/if}}">{{a.resultatFmt}}</span></div>
+    <div class="kpi"><span class="kpi-label">Patrimoine net au {{a.arretFmt}}</span><span class="kpi-value">{{a.patrimoineNetFmt}}</span></div>
+  </div>
+
+  <div class="cp-columns">
+    <section class="cp-card">
+      <h3 class="section-subtitle">Recettes et dépenses par rubrique</h3>
+      <table class="admin-table fin-table sim-table"><tbody>
+        {{#each a.rubriques}}<tr><td>{{this.label}} <span class="text-muted">({{#if (eq this.sens "recette")}}recette{{else}}dépense{{/if}})</span></td><td class="cp-num">{{this.montantFmt}}</td></tr>{{/each}}
+      </tbody></table>
+    </section>
+    <section class="cp-card">
+      <h3 class="section-subtitle">Situation</h3>
+      <table class="admin-table fin-table sim-table"><tbody>
+        <tr><td>Trésorerie au 1er janvier</td><td class="cp-num">{{a.tresoDebutFmt}}</td></tr>
+        <tr><td>Trésorerie au {{a.arretFmt}}</td><td class="cp-num">{{a.tresoFinFmt}}</td></tr>
+        <tr><td>Stocks et matériel</td><td class="cp-num">{{a.biensFmt}}</td></tr>
+        <tr><td>À encaisser</td><td class="cp-num">{{a.creancesFmt}}</td></tr>
+        <tr><td>À payer</td><td class="cp-num">{{a.dettesFmt}}</td></tr>
+        <tr><td>Avances de membres à rembourser</td><td class="cp-num">{{a.dettesMembresFmt}}</td></tr>
+      </tbody></table>
+    </section>
+  </div>
+
+  <h2 class="section-subtitle">Points à vérifier pour la déclaration</h2>
+  <div class="cp-card">
+    <ul class="cp-list">
+      <li><strong>Biens immobiliers.</strong> {{#if a.immobilier.length}}Inscrits au patrimoine : {{#each a.immobilier}}{{this.nom}}{{#unless @last}}, {{/unless}}{{/each}}. Leurs revenus (loyers, revenu cadastral) se déclarent.{{else}}Aucun bien immobilier au patrimoine : rien à déclarer à ce titre.{{/if}}</li>
+      <li><strong>Revenus de placements (intérêts, dividendes).</strong> {{#if a.interets.length}}{{#each a.interets}}{{this.dFmt}} : {{this.libelle}}, {{this.montantFmt}}{{#unless @last}} ; {{/unless}}{{/each}}. Vérifiez si un précompte mobilier a été retenu.{{else}}Aucune recette d'intérêts ou de dividendes repérée dans le journal (libellés contenant « intérêt »).{{/if}}</li>
+      <li><strong>Paiements à des personnes ou des prestataires (fiches 281.50).</strong> {{#if a.beneficiaires.length}}Sommes payées dans l'année en cachets, technique, sécurité ou frais administratifs, par bénéficiaire. Une ASBL qui paie des honoraires, commissions ou prestations à une personne doit en principe établir une fiche 281.50 au-delà d'un certain montant annuel ; un artiste payé via une structure (Smart, une société) ou une facture d'entreprise n'en demande en général pas. À vérifier une par une :{{else}}Aucun paiement important à une même personne repéré dans ces postes.{{/if}}
+        {{#if a.beneficiaires.length}}<table class="admin-table fin-table sim-table"><thead><tr><th scope="col">Bénéficiaire</th><th scope="col">Postes</th><th scope="col" class="cp-num">Payé en {{a.annee}}</th></tr></thead><tbody>{{#each a.beneficiaires}}<tr><td>{{this.tiers}}</td><td class="text-muted">{{this.postes}} ({{this.n}})</td><td class="cp-num">{{this.totalFmt}}</td></tr>{{/each}}</tbody></table>{{/if}}
+      </li>
+      <li><strong>Annexes.</strong> Le PDF « Comptes de l'année civile » donne l'état des recettes et dépenses et la situation au 31 décembre, à joindre si Biztax les demande.</li>
+      <li><strong>Date limite.</strong> Fixée chaque année par le SPF Finances (pour l'exercice d'imposition 2026 : le 30 novembre 2026). Une échéance indicative (30 novembre) est créée dans l'onglet Échéances : vérifiez la date officielle quand le SPF la publie.</li>
+    </ul>
+  </div>
+  <p class="page-sub fin-note">Aide à la préparation, tirée du journal : elle ne remplace pas l'avis d'un comptable ou du SPF Finances en cas de doute.</p>
+</div>
+</main>
+</div>
+<script src="/javascripts/compta.js?v={{buildId}}"></script>

@@ -61,8 +61,80 @@
     </table>
   </div>
   {{/if}}
+
+  <h2 class="section-subtitle" id="prets">Matériel prêté</h2>
+  <p class="page-sub">Ce que l'ASBL prête (cruches, gobelets, matériel…), à qui et jusqu'à quand. Un prêt sans date de retour est signalé après 60 jours. Une caution reçue en argent s'encode aussi au journal.</p>
+  <div class="page-actions cp-actions"><button type="button" class="btn btn-secondary" id="cpPretNew"><svg class="ic" aria-hidden="true"><use href="#i-plus"/></svg> Prêter du matériel</button></div>
+  {{#if pretsEnCours.length}}
+  <div class="admin-table-card">
+    <table class="admin-table admin-table--cards fin-table">
+      <thead><tr><th scope="col">Matériel</th><th scope="col">Emprunteur</th><th scope="col">Prêté le</th><th scope="col">Retour prévu</th><th scope="col"><span class="visually-hidden">Actions</span></th></tr></thead>
+      <tbody>
+        {{#each pretsEnCours}}
+        <tr>
+          <td data-label="Matériel"><strong>{{this.objet}}</strong>{{#if (gt this.quantite 1)}} × {{this.quantiteFmt}}{{/if}}{{#if this.enRetard}} <span class="badge badge-danger">À récupérer</span>{{/if}}{{#if this.cautionFmt}}<br><span class="text-muted">Caution {{this.cautionFmt}}</span>{{/if}}{{#if this.note}}<br><span class="text-muted">{{this.note}}</span>{{/if}}</td>
+          <td data-label="Emprunteur">{{this.emprunteur}}{{#if this.contact}}<br><span class="text-muted">{{this.contact}}</span>{{/if}}</td>
+          <td data-label="Prêté le">{{this.datePretFmt}}<br><span class="text-muted">il y a {{this.jours}} j</span></td>
+          <td data-label="Retour prévu"{{#if this.enRetard}} class="fin-negative"{{/if}}>{{#if this.retourPrevuFmt}}{{this.retourPrevuFmt}}{{else}}—{{/if}}</td>
+          <td class="py-actions"><button type="button" class="btn btn-sm btn-primary" data-pret-rendu="{{this.id}}" data-nom="{{this.objet}}">Rendu</button> <button type="button" class="btn btn-sm btn-secondary" data-pret-edit="{{safeJson this}}">Modifier</button></td>
+        </tr>
+        {{/each}}
+      </tbody>
+    </table>
+  </div>
+  {{else}}
+  <p class="page-sub">Aucun matériel prêté en ce moment.</p>
+  {{/if}}
+  {{#if pretsRendus.length}}
+  <details class="cp-card"><summary>Prêts rendus ({{pretsRendus.length}})</summary>
+    <ul class="cp-list">{{#each pretsRendus}}<li>{{this.objet}} · {{this.emprunteur}} · du {{this.datePretFmt}} au {{this.renduFmt}}{{#if this.etat_retour}} · {{this.etat_retour}}{{/if}} <button type="button" class="btn btn-sm btn-secondary" data-pret-retour="{{this.id}}">Pas rendu</button></li>{{/each}}</ul>
+  </details>
+  {{/if}}
 </div>
 </main>
+</div>
+
+<div id="cpPretModal" class="gf-modal-backdrop">
+  <div class="gf-modal">
+    <button type="button" class="gf-modal-close" data-cp-close aria-label="Fermer"><svg class="ic" aria-hidden="true"><use href="#i-x"/></svg></button>
+    <h3 id="cpPretTitle">Prêter du matériel</h3>
+    <form id="cpPretForm" class="gf-modal-fields" novalidate>
+      <input type="hidden" name="id" id="cpPId">
+      <div class="admin-field"><label class="admin-label" for="cpPObjet">Matériel prêté</label><input class="admin-input" id="cpPObjet" name="objet" type="text" maxlength="200" required placeholder="Cruche"></div>
+      {{#if biensOptions.length}}<div class="admin-field"><label class="admin-label" for="cpPBien">Bien du patrimoine <span class="admin-label-opt">(optionnel)</span></label><select class="admin-input admin-input--select" id="cpPBien" name="bien_id"><option value="">—</option>{{#each biensOptions}}<option value="{{this.id}}">{{this.nom}}</option>{{/each}}</select></div>{{/if}}
+      <div class="cp-row-form">
+        <div class="admin-field"><label class="admin-label" for="cpPQte">Quantité</label><input class="admin-input" id="cpPQte" name="quantite" type="text" inputmode="decimal" value="1"></div>
+        <div class="admin-field"><label class="admin-label" for="cpPCaution">Caution (€)</label><input class="admin-input" id="cpPCaution" name="caution" type="text" inputmode="decimal"></div>
+      </div>
+      <div class="admin-field"><label class="admin-label" for="cpPEmp">Emprunteur</label><input class="admin-input" id="cpPEmp" name="emprunteur" type="text" maxlength="200" required placeholder="Les scouts"></div>
+      <div class="admin-field"><label class="admin-label" for="cpPContact">Contact <span class="admin-label-opt">(optionnel)</span></label><input class="admin-input" id="cpPContact" name="contact" type="text" maxlength="200"></div>
+      <div class="cp-row-form">
+        <div class="admin-field"><label class="admin-label" for="cpPDate">Prêté le</label><input class="admin-input" id="cpPDate" name="date_pret" type="date"></div>
+        <div class="admin-field"><label class="admin-label" for="cpPRetour">Retour prévu</label><input class="admin-input" id="cpPRetour" name="retour_prevu" type="date"></div>
+      </div>
+      <div class="admin-field"><label class="admin-label" for="cpPNote">Note <span class="admin-label-opt">(optionnel)</span></label><textarea class="admin-input" id="cpPNote" name="note" rows="2" maxlength="2000"></textarea></div>
+      <p class="gf-modal-err" id="cpPretError" role="alert"></p>
+      <div class="gf-modal-actions">
+        <button type="button" class="btn btn-secondary" id="cpPretDelete" hidden>Supprimer</button>
+        <button type="button" class="btn btn-secondary" data-cp-close>Annuler</button>
+        <button type="submit" class="btn btn-primary" id="cpPretSave">Enregistrer</button>
+      </div>
+    </form>
+  </div>
+</div>
+
+<div id="cpRenduModal" class="gf-modal-backdrop">
+  <div class="gf-modal">
+    <button type="button" class="gf-modal-close" data-cp-close aria-label="Fermer"><svg class="ic" aria-hidden="true"><use href="#i-x"/></svg></button>
+    <h3 id="cpRenduTitle">Matériel rendu</h3>
+    <form id="cpRenduForm" class="gf-modal-fields" novalidate>
+      <div class="admin-field"><label class="admin-label" for="cpRDate">Rendu le</label><input class="admin-input" id="cpRDate" name="rendu_le" type="date" value="{{aujourdhui}}"></div>
+      <div class="admin-field"><label class="admin-label" for="cpREtat">État au retour <span class="admin-label-opt">(optionnel)</span></label><input class="admin-input" id="cpREtat" name="etat_retour" type="text" maxlength="300" placeholder="Bon état, une cruche fêlée…"></div>
+      <p class="page-sub">Si du matériel est perdu ou cassé, pensez à le sortir du patrimoine (et à garder la caution au journal).</p>
+      <p class="gf-modal-err" id="cpRenduError" role="alert"></p>
+      <div class="gf-modal-actions"><button type="button" class="btn btn-secondary" data-cp-close>Annuler</button><button type="submit" class="btn btn-primary" id="cpRenduSave">Enregistrer</button></div>
+    </form>
+  </div>
 </div>
 
 <div id="cpBienModal" class="gf-modal-backdrop">

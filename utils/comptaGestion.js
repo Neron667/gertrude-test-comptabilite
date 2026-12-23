@@ -65,7 +65,8 @@ const CATEGORIES_NOTES = {
   Sécurité: 'D-SECU', Restauration: 'D-BAR', Administratif: 'D-ADM', Autre: 'D-AUTR',
 };
 
-async function aReprendre(db) {
+// Les pièces écartées à l'import d'une sauvegarde (déjà au journal) ne sont plus proposées : clé reprise_ignores.
+async function aReprendre(db, { sansIgnores = false } = {}) {
   const q = async (sql) => (await db.query(sql).catch(err => {
     if (err.code === '42P01') return { rows: [] };
     throw err;
@@ -94,7 +95,15 @@ async function aReprendre(db) {
   ]);
   const n = s => String(s || '').toLowerCase().normalize('NFD').replace(/[̀-ͯ]/g, '').replace(/[^a-z0-9]+/g, ' ').trim();
   const dejaSaisi = s => manuels.some(m => m.edition_id === s.edition_id && n(m.tiers) && (n(m.tiers).includes(n(s.nom)) || n(s.nom).includes(n(m.tiers))));
-  return { notes, sponsors: sponsors.filter(s => !dejaSaisi(s)), demandes };
+  let ign = { note_de_frais: [], sponsor: [], demande_paiement: [] };
+  if (!sansIgnores) {
+    try { ign = { ...ign, ...JSON.parse(await parametre(db, 'reprise_ignores', '{}')) }; } catch { /* paramètre illisible : rien d'écarté */ }
+  }
+  return {
+    notes: notes.filter(d => !ign.note_de_frais.includes(d.id)),
+    sponsors: sponsors.filter(s => !dejaSaisi(s) && !ign.sponsor.includes(s.id)),
+    demandes: demandes.filter(d => !ign.demande_paiement.includes(d.id)),
+  };
 }
 
 async function reprendreModules(db, { auteur }) {
@@ -346,7 +355,8 @@ async function subsides(db) {
 
 async function versions(db, editionId) {
   const { rows } = await db.query(
-    `SELECT v.id, v.nom, v.reference, v.participants, v.note, v.auto_variables,
+    `SELECT v.id, v.nom, v.reference, v.participants, v.note, v.auto_variables, v.simulation, v.verrouillee, v.verrouillee_par_nom,
+            to_char(v.verrouillee_at AT TIME ZONE 'Europe/Brussels', 'DD/MM/YYYY à HH24:MI') AS verrouillee_le,
             COALESCE(SUM(l.montant) FILTER (WHERE p.sens = 'recette'), 0)::float AS recettes,
             COALESCE(SUM(l.montant) FILTER (WHERE p.sens = 'depense'), 0)::float AS depenses
        FROM compta_budget_versions v
@@ -383,7 +393,7 @@ async function tauxParPersonne(db, editionId) {
 // sur la ligne, sinon celui de l'édition précédente). Sans participants ou sans base, rien ne change.
 async function appliquerVariables(db, editionId, versionId = null) {
   const { rows: vs } = await db.query(
-    `SELECT id, participants FROM compta_budget_versions WHERE edition_id = $1 AND auto_variables AND participants > 0 ${versionId ? 'AND id = $2' : ''}`,
+    `SELECT id, participants FROM compta_budget_versions WHERE edition_id = $1 AND auto_variables AND NOT verrouillee AND participants > 0 ${versionId ? 'AND id = $2' : ''}`,
     versionId ? [editionId, versionId] : [editionId]
   );
   if (!vs.length) return 0;
@@ -483,6 +493,20 @@ async function genererEcheances(db) {
       );
     }
   }
+  // Déclaration à l'impôt des personnes morales : une par année civile dont la date limite indicative
+  // (30 novembre de l'année suivante, fixée chaque année par le SPF Finances) n'est pas encore passée
+  const an = Number(C.today().slice(0, 4));
+  const derniere = exercices.reduce((m, x) => Math.max(m, Number(x.fin.slice(0, 4))), an);
+  for (let y = an - 1; y <= derniere; y++) {
+    if (`${y + 1}-11-30` < C.today()) continue;
+    await db.query(
+      `INSERT INTO compta_echeances (titre, description, date_limite, categorie, cle_auto)
+       VALUES ($1, $2, $3, 'legal', $4) ON CONFLICT (cle_auto) DO NOTHING`,
+      [`Déclaration à l'impôt des personnes morales : revenus ${y}`,
+        `Biztax, période imposable du 01/01/${y} au 31/12/${y}. Date indicative : le SPF Finances fixe la date limite chaque année (30/11/2026 pour les revenus 2025). Chiffres et points à vérifier : /admin/comptabilite/ipm?annee=${y}`,
+        `${y + 1}-11-30`, `ipm-${y}`]
+    );
+  }
   // Une échéance de justification de subside apparaît d'elle-même
   await db.query(
     `INSERT INTO compta_echeances (titre, description, date_limite, categorie, cle_auto)
@@ -532,18 +556,21 @@ async function alertes(db) {
                            WHERE se.statut = 'accord' AND COALESCE(se.updated_at, se.created_at) < now() - ($1 || ' days')::interval`, [String(jours)])) {
     add('attention', `Sponsor à relancer : ${s.nom}`, `${s.edition}, ${s.montant === null ? 'montant non renseigné' : C.euro(s.montant)}, en accord depuis plus de ${jours} jours.`, '/admin/sponsors');
   }
-  // Postes de l'édition courante au-dessus du budget de référence
-  const ed = (await q('SELECT id, nom FROM editions WHERE courante LIMIT 1'))[0];
-  if (ed) {
-    const ref = await referenceId(db, ed.id);
-    if (ref) {
-      for (const p of await q(`SELECT p.libelle, l.montant::float AS budget,
-                                      COALESCE((SELECT SUM(e.montant) FROM compta_ecritures e WHERE e.poste_id = p.id AND e.edition_id = $1 AND NOT e.annulee), 0)::float AS reel
-                                 FROM compta_budget_lignes l JOIN compta_postes p ON p.id = l.poste_id
-                                WHERE l.version_id = $2 AND p.sens = 'depense' AND l.montant > 0`, [ed.id, ref])) {
-        if (p.reel > p.budget) add('attention', `Budget dépassé : ${p.libelle}`, `${ed.nom} : ${C.euro(p.reel)} pour un budget de ${C.euro(p.budget)}.`, `/admin/comptabilite/edition?edition=${ed.id}`);
-      }
+  // Budget de référence des éditions suivies (courante et à venir) : postes proches du seuil ou dépassés
+  const S = require('./comptaSuivi');
+  for (const ed of await S.editionsSuivies(db).catch(() => [])) {
+    const suivi = await S.suiviBudget(db, ed.id);
+    if (!suivi) continue;
+    for (const p of suivi.depasses) {
+      add('attention', `Budget dépassé : ${p.libelle}`, `${ed.nom} : ${C.euro(p.realise)} pour un budget de ${C.euro(p.budget)}${p.pct ? ` (${String(p.pct).replace('.', ',')} %)` : ''}.`, `/admin/comptabilite/budget?edition=${ed.id}#suivi`);
     }
+    for (const p of suivi.proches) {
+      add('attention', `Budget presque atteint : ${p.libelle}`, `${ed.nom} : ${C.euro(p.realise)} sur ${C.euro(p.budget)} (${String(p.pct).replace('.', ',')} %), reste ${C.euro(p.reste)}.`, `/admin/comptabilite/budget?edition=${ed.id}#suivi`);
+    }
+  }
+  // Matériel prêté et pas rendu à temps
+  for (const p of (await S.prets(db)).filter(x => x.enRetard)) {
+    add('attention', `Matériel à récupérer : ${p.objet}`, `Prêté à ${p.emprunteur} le ${C.frDate(p.date_pret)}${p.retour_prevu ? `, retour prévu le ${C.frDate(p.retour_prevu)}` : ` (il y a ${p.jours} jours)`}.`, '/admin/comptabilite/patrimoine#prets');
   }
   // Banque à rapprocher
   for (const b of await q(`SELECT c.nom, COUNT(*)::int AS n FROM compta_banque_lignes l JOIN compta_comptes c ON c.id = l.compte_id
@@ -571,7 +598,7 @@ async function alertes(db) {
   // Même compte que les contrôles de la vue d'ensemble : l'exercice en cours, toutes origines
   const sj = courant ? (await q(`SELECT COUNT(*)::int AS n FROM compta_ecritures e WHERE NOT e.annulee AND e.sens = 'depense' AND e.date_reglement IS NOT NULL
                                     AND e.justificatif_fichier IS NULL AND (e.date_piece BETWEEN $1 AND $2 OR e.date_reglement BETWEEN $1 AND $2)`, [courant.debut, courant.fin]))[0] : null;
-  if (sj && sj.n) add('attention', 'Justificatifs manquants', `${sj.n} dépense${sj.n > 1 ? 's' : ''} payée${sj.n > 1 ? 's' : ''} sans pièce justificative.`, '/admin/comptabilite/journal?filtre=sans_justificatif');
+  if (sj && sj.n) add('attention', 'Justificatifs manquants', `${sj.n} dépense${sj.n > 1 ? 's' : ''} payée${sj.n > 1 ? 's' : ''} sans pièce justificative.`, '/admin/comptabilite/justificatifs');
   // Dettes envers des membres
   for (const m of (await membres(db, null)).filter(x => x.du > 0.005)) {
     add('attention', `À rembourser : ${m.nom}`, `L'ASBL lui doit ${C.euro(m.du)}.`, '/admin/comptabilite/membres');
@@ -697,9 +724,80 @@ function simulateurValide(etat) {
   };
 }
 
+// Calcul du simulateur côté serveur (même modèle que public/javascripts/compta-simulateur.js) :
+// montant budgété par poste, détail des lignes libres et résumé (résultat, dette à rattraper).
+function calculSimulation(base, etat) {
+  const d = base.defaut;
+  const h = { ...d.hyp, ...(etat.hyp || {}) };
+  const postes = { ...d.postes, ...(etat.postes || {}) };
+  const extras = { recettes: (etat.extras && etat.extras.recettes) || [], depenses: (etat.extras && etat.extras.depenses) || [] };
+  const r2 = n => C.round(n);
+  const payants = Math.max(0, h.payants || 0);
+  const personnes = payants * (h.presence ?? 100) / 100 + (h.invites || 0);
+  const rBar = personnes * h.bar, rResto = personnes * h.resto;
+  const lignes = {
+    'R-BILL': r2(payants * h.prix), 'R-BAR': r2(rBar), 'R-REST': r2(rResto), 'R-INVD': r2(h.reprises27 || 0),
+    'R-COTI': r2((h.membres ?? 0) * (h.cotisation ?? 0)),
+    'D-BAR': r2(rBar * h.coutBar / 100), 'D-REST': r2(rResto * h.coutResto / 100),
+  };
+  for (const p of base.postes) lignes[p.code] = r2((lignes[p.code] || 0) + (postes[p.code] ?? p.ref));
+  // Lignes libres du simulateur : dans « Autres recettes » et « Autres dépenses »
+  const libres = [];
+  for (const [sens, code] of [['recettes', 'R-AUTR'], ['depenses', 'D-AUTR']]) {
+    for (const l of extras[sens]) {
+      if (!l.v) continue;
+      lignes[code] = r2((lignes[code] || 0) + l.v);
+      libres.push({ sens: sens === 'recettes' ? 'recette' : 'depense', code, nom: l.nom, montant: r2(l.v) });
+    }
+  }
+  const sum = prefix => r2(Object.entries(lignes).filter(([c]) => c.startsWith(prefix)).reduce((t, [, v]) => t + v, 0));
+  const recettes = sum('R-'), depenses = sum('D-');
+  const detteOn = x => (Object.prototype.hasOwnProperty.call(etat.dettes || {}, x.key) ? etat.dettes[x.key] : x.defautOn);
+  const dettes = [
+    ...base.dettes.filter(detteOn).map(x => ({ nom: x.nom, montant: r2(x.v) })),
+    ...(etat.dettesExtra || []).filter(x => x.on && x.v).map(x => ({ nom: x.nom, montant: r2(x.v) })),
+  ];
+  const totalDettes = r2(dettes.reduce((t, x) => t + x.montant, 0));
+  const objectif = r2(Math.max(0, totalDettes - Math.max(0, base.tresorerie - (h.reserve || 0))));
+  const resultat = r2(recettes - depenses);
+  return {
+    lignes, libres,
+    resume: {
+      payants, presence: h.presence ?? 100, invites: h.invites || 0, personnes: Math.round(personnes),
+      prix: h.prix, bar: h.bar, coutBar: h.coutBar, resto: h.resto, coutResto: h.coutResto,
+      membres: h.membres ?? 0, cotisation: h.cotisation ?? 0, reserve: h.reserve || 0,
+      recettes, depenses, resultat, dettes, totalDettes, tresorerie: base.tresorerie, objectif, reste: r2(resultat - objectif),
+    },
+  };
+}
+
+// Export du simulateur dans une nouvelle version du budget de l'édition, éventuellement de référence
+// et verrouillée. Les hypothèses et le résumé sont gardés avec la version.
+async function exporterSimulation(db, { editionId, etat, nom, reference, verrouiller, auteur }) {
+  const base = await simulateurBase(db, editionId);
+  const calc = calculSimulation(base, etat);
+  const ids = await posteIds(db);
+  return transaction(db, async client => {
+    if (reference) await client.query('UPDATE compta_budget_versions SET reference = false WHERE edition_id = $1', [editionId]);
+    const r = calc.resume;
+    const note = `Exporté du simulateur le ${C.frDate(C.today())} : ${r.payants} billets payés à ${C.euro(r.prix)}, ${String(r.presence).replace('.', ',')} % de présence (${r.personnes} personnes), bar ${C.euro(r.bar)} par présent.`;
+    const v = (await client.query(
+      `INSERT INTO compta_budget_versions (edition_id, nom, reference, participants, note, auto_variables, simulation, verrouillee, verrouillee_par_nom, verrouillee_at)
+       VALUES ($1, $2, $3, $4, $5, false, $6, $7, $8, ${verrouiller ? 'now()' : 'NULL'}) RETURNING id`,
+      [editionId, nom, !!reference, r.payants, note, JSON.stringify({ etat, resume: r, libres: calc.libres, exporte_le: new Date().toISOString(), exporte_par: auteur }),
+        !!verrouiller, verrouiller ? auteur : null]
+    )).rows[0].id;
+    for (const [code, montant] of Object.entries(calc.lignes)) {
+      if (!ids[code] || !montant) continue;
+      await client.query('INSERT INTO compta_budget_lignes (version_id, poste_id, montant) VALUES ($1, $2, $3)', [v, ids[code], Math.max(0, montant).toFixed(2)]);
+    }
+    return { id: v, ...calc };
+  });
+}
+
 module.exports = {
   parametre, setParametre, posteIds, insererEcriture, transaction, aReprendre, reprendreModules, CATEGORIES_NOTES,
   creerMembre, membres, caisses, cloturerCaisse, CANAUX, frequentation, SUBSIDE_STATUTS, subsides,
   versions, referenceId, lignesVersion, creerScenario, tauxParPersonne, appliquerVariables, seuil, echeancesLegales, genererEcheances, echeances, alertes,
-  simulateurBase, simulateur, simulateurValide, SIM_VARIABLES,
+  simulateurBase, simulateur, simulateurValide, SIM_VARIABLES, calculSimulation, exporterSimulation,
 };

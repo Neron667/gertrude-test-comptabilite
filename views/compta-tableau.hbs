@@ -1,0 +1,79 @@
+{{> admin_theme}}
+<link rel="stylesheet" href="/stylesheets/admin.css?v={{buildId}}">
+<link rel="stylesheet" href="/stylesheets/depenses.css?v={{buildId}}">
+<link rel="stylesheet" href="/stylesheets/compta.css?v={{buildId}}">
+
+<div class="admin-layout">
+{{> admin_sidebar active="comptabilite"}}
+<main class="admin-main admin-main--page" id="adminMain" tabindex="-1">
+<div class="jourj-page">
+  {{> compta_tabs}}
+
+  {{#if vide}}
+    <div class="empty-state"><p>Aucun exercice comptable : créez-en un dans les Paramètres.</p></div>
+  {{else}}
+  <div class="kpi-grid">
+    <div class="kpi kpi--main"><span class="kpi-label">Trésorerie</span><span class="kpi-value{{#if tresoNeg}} cp-neg{{/if}}">{{tresorerieFmt}}</span><span class="kpi-note">{{#each comptes}}{{this.nom}} {{this.soldeFmt}}{{#unless @last}} · {{/unless}}{{/each}}</span></div>
+    <div class="kpi"><span class="kpi-label">À rembourser aux membres</span><span class="kpi-value">{{dusFmt}}</span><span class="kpi-note">{{dus.length}} membre{{#if (gt dus.length 1)}}s{{/if}}</span></div>
+    <div class="kpi"><span class="kpi-label">À payer</span><span class="kpi-value">{{aPayerFmt}}</span><span class="kpi-note">{{nbAPayer}} pièce{{#if (gt nbAPayer 1)}}s{{/if}}</span></div>
+    <div class="kpi"><span class="kpi-label">À encaisser</span><span class="kpi-value">{{aEncaisserFmt}}</span><span class="kpi-note">{{nbAEncaisser}} pièce{{#if (gt nbAEncaisser 1)}}s{{/if}}</span></div>
+    <div class="kpi"><span class="kpi-label">Patrimoine net</span><span class="kpi-value{{#if netNeg}} cp-neg{{/if}}">{{netFmt}}</span><span class="kpi-note">Résultat de l'exercice {{resultatFmt}}</span></div>
+  </div>
+
+  <div class="cp-dash">
+    <section class="cp-card">
+      <h2 class="section-subtitle">À faire{{#if nbAlertes}} ({{nbAlertes}}){{/if}}</h2>
+      <ul class="cp-list">
+        {{#each alertes}}<li{{#if this.danger}} class="cp-danger"{{/if}}><a class="dp-link" href="{{this.url}}"><strong>{{this.titre}}</strong></a><br><span class="text-muted">{{this.detail}}</span></li>{{else}}<li>Rien d'urgent.</li>{{/each}}
+      </ul>
+    </section>
+
+    {{#each budgets}}
+    <section class="cp-card">
+      <h2 class="section-subtitle">Budget {{this.edition.nom}}</h2>
+      <p class="page-sub">« {{this.version.nom}} »{{#if this.version.verrouillee}} · verrouillé{{/if}} · résultat budgété {{this.resultatBudgetFmt}}</p>
+      <p>Dépenses : {{this.depensesFmt}} sur {{this.budgetDepensesFmt}}{{#if this.pctDepenses}} ({{this.pctDepenses}} %){{/if}}</p>
+      <div class="cp-bar{{#if (gt this.pctDepenses 100)}} is-depasse{{/if}}"><span style="width: {{this.barre}}%"></span></div>
+      <p>Recettes : {{this.recettesFmt}} sur {{this.budgetRecettesFmt}}{{#if this.pctRecettes}} ({{this.pctRecettes}} %){{/if}}</p>
+      <div class="cp-bar"><span style="width: {{this.barreR}}%"></span></div>
+      {{#if this.aSurveiller.length}}
+      <ul class="cp-list">{{#each this.aSurveiller}}<li{{#if this.depasse}} class="cp-danger"{{/if}}>{{this.libelle}} : {{this.realiseFmt}} / {{this.budgetFmt}} ({{this.pctFmt}})</li>{{/each}}</ul>
+      {{/if}}
+      <p><a class="dp-link" href="/admin/comptabilite/budget?edition={{this.edition.id}}#suivi">Suivi détaillé</a></p>
+    </section>
+    {{else}}
+    <section class="cp-card"><h2 class="section-subtitle">Budget</h2><p class="page-sub">Pas de budget de référence pour l'édition à venir. <a class="dp-link" href="/admin/comptabilite/simulateur">Préparez-le dans le simulateur</a> puis exportez-le.</p></section>
+    {{/each}}
+
+    <section class="cp-card">
+      <h2 class="section-subtitle">Prochaines échéances</h2>
+      <ul class="cp-list">{{#each echeances}}<li{{#if this.depassee}} class="cp-danger"{{/if}}><strong>{{this.dateFmt}}</strong> · {{this.titre}}</li>{{else}}<li>Aucune échéance en attente.</li>{{/each}}</ul>
+      <p><a class="dp-link" href="/admin/comptabilite/echeances">Toutes les échéances</a> · <a class="dp-link" href="/admin/comptabilite/assemblee">Assemblée générale</a> · <a class="dp-link" href="/admin/comptabilite/ipm">IPM</a></p>
+    </section>
+
+    <section class="cp-card">
+      <h2 class="section-subtitle">Membres</h2>
+      <p>Cotisations {{cotisations.periode}} : <strong>{{cotisations.payees}} / {{cotisations.membres}}</strong> payées{{#if cotisations.manquantes.length}} · manquent : {{#each cotisations.manquantes}}{{this}}{{#unless @last}}, {{/unless}}{{/each}}{{/if}}.</p>
+      {{#if dus.length}}<ul class="cp-list">{{#each dus}}<li>{{this.nom}} : on lui doit <strong>{{this.duFmt}}</strong></li>{{/each}}</ul>{{/if}}
+      <p><a class="dp-link" href="/admin/comptabilite/membres">Comptes des membres</a></p>
+    </section>
+
+    <section class="cp-card">
+      <h2 class="section-subtitle">Pièces et matériel</h2>
+      <p>{{#if justificatifs}}<a class="dp-link" href="/admin/comptabilite/justificatifs"><strong>{{justificatifs}}</strong> justificatif{{#if (gt justificatifs 1)}}s{{/if}} à retrouver</a>{{else}}Tous les justificatifs sont là.{{/if}}</p>
+      <p>{{#if prets.length}}{{prets.length}} prêt{{#if (gt prets.length 1)}}s{{/if}} de matériel en cours{{#if pretsEnRetard}}, <strong class="cp-neg">{{pretsEnRetard}} à récupérer</strong>{{/if}} :{{else}}Aucun matériel prêté.{{/if}}</p>
+      {{#if prets.length}}<ul class="cp-list">{{#each prets}}<li{{#if this.enRetard}} class="cp-danger"{{/if}}>{{this.objet}} · {{this.emprunteur}} · depuis le {{this.datePretFmt}}</li>{{/each}}</ul>{{/if}}
+      <p><a class="dp-link" href="/admin/comptabilite/patrimoine#prets">Patrimoine et prêts</a></p>
+    </section>
+
+    <section class="cp-card">
+      <h2 class="section-subtitle">Banque</h2>
+      <ul class="cp-list">{{#each banques}}<li>{{this.nom}} : extrait importé jusqu'au <strong>{{this.dernierFmt}}</strong>{{#if this.a_traiter}} · {{this.a_traiter}} mouvement{{#if (gt this.a_traiter 1)}}s{{/if}} à rapprocher{{/if}}</li>{{else}}<li>Aucun extrait importé.</li>{{/each}}</ul>
+      <p><a class="dp-link" href="/admin/comptabilite/banque">Importer un extrait</a></p>
+    </section>
+  </div>
+  {{/if}}
+</div>
+</main>
+</div>
+<script src="/javascripts/compta.js?v={{buildId}}"></script>

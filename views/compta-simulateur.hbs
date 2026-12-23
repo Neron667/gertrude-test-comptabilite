@@ -17,6 +17,7 @@
 
     <div class="page-actions cp-actions">
       <button type="button" class="btn btn-secondary" id="simReset">Repartir des comptes de {{anneePrec}}</button>
+      <button type="button" class="btn btn-primary" id="simExport"><svg class="ic" aria-hidden="true"><use href="#i-download"/></svg> Exporter vers le budget</button>
     </div>
 
     <div class="kpi-grid">
@@ -106,6 +107,39 @@
       <table class="admin-table fin-table sim-table"><thead><tr><th scope="col">Billets payés</th><th scope="col" class="cp-num">Recettes</th><th scope="col" class="cp-num">Dépenses</th><th scope="col" class="cp-num">Résultat</th><th scope="col" class="cp-num">Après dette</th></tr></thead><tbody id="scen"></tbody></table>
       <p class="page-sub fin-note">La billetterie suit les billets payés ; les boissons, la nourriture et leurs achats suivent les personnes présentes (billets payés × taux de présence + invités).</p>
     </section>
+
+    <section class="cp-card">
+      <h2 class="section-subtitle">Exports dans le budget</h2>
+      {{#if exports.length}}
+      <table class="admin-table fin-table sim-table"><thead><tr><th scope="col">Version du budget</th><th scope="col">Exportée le</th><th scope="col" class="cp-num">Résultat</th><th scope="col"><span class="visually-hidden">Ouvrir</span></th></tr></thead>
+        <tbody>
+          {{#each exports}}
+          <tr><td><strong>{{this.nom}}</strong>{{#if this.reference}} <span class="badge badge-success">Référence</span>{{/if}}{{#if this.verrouillee}} <span class="badge badge-neutral">Verrouillée</span>{{/if}} <span class="text-muted" data-export-diff="{{this.id}}"></span></td>
+            <td>{{this.exporteLe}}</td><td class="cp-num{{#if this.negatif}} cp-neg{{/if}}">{{this.resultatFmt}}</td>
+            <td class="py-actions"><a class="btn btn-sm btn-secondary" href="/admin/comptabilite/budget?edition={{../edition.id}}&version={{this.id}}">Voir le budget</a></td></tr>
+          {{/each}}
+        </tbody>
+      </table>
+      {{else}}
+      <p class="page-sub">Aucune simulation exportée. « Exporter vers le budget » crée une version du budget de {{edition.nom}} avec les montants affichés ici, poste par poste, et garde les hypothèses avec elle.</p>
+      {{/if}}
+    </section>
+  </div>
+
+  <div id="simExportModal" class="gf-modal-backdrop">
+    <div class="gf-modal">
+      <button type="button" class="gf-modal-close" data-cp-close aria-label="Fermer"><svg class="ic" aria-hidden="true"><use href="#i-x"/></svg></button>
+      <h3>Exporter la simulation vers le budget</h3>
+      <form id="simExportForm" class="gf-modal-fields" novalidate>
+        <p class="page-sub" id="simExportResume"></p>
+        <div class="admin-field"><label class="admin-label" for="simExportNom">Nom de la version du budget</label><input class="admin-input" id="simExportNom" name="nom" type="text" maxlength="120" value="{{nomExport}}" required></div>
+        <label class="py-check"><input type="checkbox" id="simExportRef" name="reference"{{#unless aReference}} checked{{/unless}}> En faire le budget de référence de {{edition.nom}} <span class="text-muted">(comparaisons, alertes de dépassement, budget de l'exercice)</span></label>
+        <label class="py-check"><input type="checkbox" id="simExportLock" name="verrouiller" checked> Verrouiller : les montants ne changent plus, même si le simulateur ou le journal bougent</label>
+        <p class="page-sub fin-note">Une nouvelle version est créée à chaque export ; les précédentes restent dans l'onglet Budget. Les lignes ajoutées à la main vont dans « Autres recettes » et « Autres dépenses ».</p>
+        <p class="gf-modal-err" id="simExportError" role="alert"></p>
+        <div class="gf-modal-actions"><button type="button" class="btn btn-secondary" data-cp-close>Annuler</button><button type="submit" class="btn btn-primary" id="simExportSave">Exporter</button></div>
+      </form>
+    </div>
   </div>
   <script type="application/json" id="cpSimData">{{{safeJson simData}}}</script>
   {{/if}}

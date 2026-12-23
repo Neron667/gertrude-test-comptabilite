@@ -14,6 +14,8 @@
   {{else}}
 
   <div class="page-actions cp-actions">
+    <a class="btn btn-secondary" href="/admin/comptabilite/assemblee">Dossier d'AG</a>
+    <a class="btn btn-secondary" href="/admin/comptabilite/archive.zip"><svg class="ic" aria-hidden="true"><use href="#i-download"/></svg> Archives (zip)</a>
     <a class="btn btn-secondary" href="/admin/comptabilite/cloture.pdf"><svg class="ic" aria-hidden="true"><use href="#i-download"/></svg> Dossier de clôture (PDF)</a>
     <a class="btn btn-secondary" href="/admin/comptabilite/export"><svg class="ic" aria-hidden="true"><use href="#i-download"/></svg> Comptes Excel</a>
     {{#unless exercice.cloture}}<a class="btn btn-primary" href="/admin/comptabilite/journal?nouvelle=1"><svg class="ic" aria-hidden="true"><use href="#i-plus"/></svg> Nouvelle écriture</a>{{/unless}}
